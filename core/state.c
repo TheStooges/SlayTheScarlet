@@ -173,20 +173,18 @@ int sts_state_parse(const char *text, size_t len, sts_state *out)
     }
     out->count = count;
 
-    /* The cards found, if the file has them. */
     consumed = 0;
-    if (sscanf(cursor, "found %d\n%n", &count, &consumed) == 1 && consumed > 0) {
-        if (count < 0 || count > STS_STATE_FOUND_SETS)
+    if (sscanf(cursor, "found %d\n%n", &count, &consumed) != 1 || consumed == 0 || count < 0
+        || count > STS_STATE_FOUND_SETS)
+        goto bad;
+    cursor += consumed;
+    for (wau = 0; wau < count; wau++)
+        if (!(cursor = parse_found_line(cursor, out)))
             goto bad;
-        cursor += consumed;
-        for (wau = 0; wau < count; wau++)
-            if (!(cursor = parse_found_line(cursor, out)))
-                goto bad;
-        consumed = 0;
-        if (sscanf(cursor, "gallery_unlocked %d\n%n", &out->gallery_unlocked, &consumed) == 1 && consumed > 0
-            && out->gallery_unlocked != 0 && out->gallery_unlocked != 1)
-            goto bad;
-    }
+    consumed = 0;
+    if (sscanf(cursor, "gallery_unlocked %d\n%n", &out->gallery_unlocked, &consumed) != 1 || consumed == 0
+        || (out->gallery_unlocked != 0 && out->gallery_unlocked != 1))
+        goto bad;
     free(copy);
     return 1;
 

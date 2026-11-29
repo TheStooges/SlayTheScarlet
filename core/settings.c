@@ -32,7 +32,7 @@ static const named_value g_replace[] = {
     {"random", STS_REPLACE_RANDOM}, {NULL, 0}
 };
 /* The card_types setting: which type each offer is. Each value sets the offer generator's style and
- * weights (see apply_card_types). Weighted is the default, and the same rules as before it existed. */
+ * weights (see apply_card_types). Weighted is the default. */
 enum {
     CARD_TYPES_RANDOM, CARD_TYPES_WEIGHTED, CARD_TYPES_MOSTLY_SYSTEM, CARD_TYPES_MOSTLY_SKILL,
     CARD_TYPES_MOSTLY_SPELL, CARD_TYPES_ONE_OF_EACH
@@ -83,6 +83,10 @@ static const named_value g_visibility[] = {
 };
 static const named_value g_opponent[] = {
     {"change", STS_OPPONENT_DECK_CHANGE}, {"full", STS_OPPONENT_DECK_FULL}, {NULL, 0}
+};
+/* The time limit is off or on, and on is STS_TIME_LIMIT_ON seconds. */
+static const named_value g_time_limits[] = {
+    {"false", 0}, {"true", STS_TIME_LIMIT_ON}, {NULL, 0}
 };
 static const named_value g_bool[] = {
     {"false", 0}, {"true", 1}, {NULL, 0}
@@ -223,28 +227,6 @@ static int find_named(const char *value, const named_value *table, int *out)
     return 0;
 }
 
-static char lower_case(char letter)
-{
-    return letter >= 'A' && letter <= 'Z' ? (char)(letter - 'A' + 'a') : letter;
-}
-
-/* Matches a key to a character's name, ignoring case: "reimu" or "Reimu". Returns -1 if none. */
-static int character_key(const char *key)
-{
-    int character;
-
-    for (character = 0; character < STS_NUM_CHARACTERS; character++) {
-        const char *name = sts_character_name(character);
-        size_t wau = 0;
-
-        while (key[wau] && lower_case(key[wau]) == lower_case(name[wau]))
-            wau++;
-        if (!key[wau] && !name[wau])
-            return character;
-    }
-    return -1;
-}
-
 int sts_settings_in_file(const char *section, const char *key)
 {
     static const char *const offer_keys[] = {
@@ -358,10 +340,8 @@ static int find_setting(sts_settings *settings, const char *section, const char 
             set_ref(ref, KIND_NAMED, &settings->offer_pick, g_offer_picks, 0, 0);
         else if (strcmp(key, "roulette") == 0)
             set_ref(ref, KIND_BOOL, &settings->reward_roulette, g_bool, 0, 0);
-        else if (strcmp(key, "time_limit") == 0) {
-            set_ref(ref, KIND_INT, &settings->time_limit, NULL, 0, STS_TIME_LIMIT_MAX);
-            ref->step_size = STS_TIME_LIMIT_STEP;
-        }
+        else if (strcmp(key, "time_limit") == 0)
+            set_ref(ref, KIND_NAMED, &settings->time_limit, g_time_limits, 0, 0);
         else if (strcmp(key, "replacement") == 0)
             set_ref(ref, KIND_NAMED, &settings->reward.replace, g_replace, 0, 0);
         else
@@ -521,28 +501,6 @@ static int set_key(sts_settings *settings, const char *section, const char *key,
     return set_from_text(&ref, value);
 }
 
-/* Settings that earlier versions had and that are now fixed or replaced: the draft adds one copy per
- * pick until the deck reaches size_min, the starter's cards are built in, and card_types replaced the
- * card type settings. Files from those versions still list them, so they are read and ignored rather
- * than refused as unknown. */
-static int replaced_type_key(const char *key)
-{
-    return strcmp(key, "types") == 0 || strcmp(key, "offer_style") == 0 || strcmp(key, "system_weight") == 0
-        || strcmp(key, "skill_weight") == 0 || strcmp(key, "spell_weight") == 0;
-}
-
-static int obsolete_key(const char *section, const char *key)
-{
-    if (strcmp(section, "draft") == 0)
-        return strcmp(key, "picks") == 0 || strcmp(key, "copies_min") == 0 || strcmp(key, "copies_max") == 0
-            || replaced_type_key(key);
-    if (strcmp(section, "reward") == 0)
-        return replaced_type_key(key);
-    if (strcmp(section, "starter") == 0)
-        return strcmp(key, "common") == 0 || character_key(key) >= 0;
-    return 0;
-}
-
 static int known_section(const char *name)
 {
     return strcmp(name, "deck") == 0 || strcmp(name, "draft") == 0 || strcmp(name, "reward") == 0
@@ -564,9 +522,6 @@ static char *trim(char *text)
 
 static sts_settings_status parse_line(char *line, char *section, size_t section_size, sts_settings *out, int all)
 {
-    static sts_settings scratch_settings;
-    setting_ref scratch_ref;
-    char before[VALUE_SIZE];
     char *equals, *key, *value;
     int result;
 
@@ -594,26 +549,17 @@ static sts_settings_status parse_line(char *line, char *section, size_t section_
     value = trim(equals + 1);
     if (!*section)
         return STS_SETTINGS_UNKNOWN_KEY;   /* a key before any section */
-    if (obsolete_key(section, key))
-        return STS_SETTINGS_OK;
-    /* The file has only what the screen has. A file listing one of the others still loads, as from
-     * the versions that had them, and the setting keeps its default. */
-    if (!all && find_setting(&scratch_settings, section, key, &scratch_ref) && !sts_settings_in_file(section, key))
-        return STS_SETTINGS_OK;
-    /* Up to 0.2, who_picks=nobody was an automatic swap. That is offer_pick and replacement now,
-     * and in 0.3's first builds it acted as both, so a file that still says it reads as both. */
-    if (strcmp(section, "reward") == 0 && strcmp(key, "who_picks") == 0 && strcmp(value, "nobody") == 0)
-        strcpy(value, "both");
-    if (!all && !sts_settings_get(out, section, key, before, sizeof before))
+    /* The file has only what the screen has: any other setting is unknown to it. */
+    if (!all && !sts_settings_in_file(section, key))
         return STS_SETTINGS_UNKNOWN_KEY;
     result = set_key(out, section, key, value);
     if (result < 0)
         return STS_SETTINGS_UNKNOWN_KEY;
     if (!result)
         return STS_SETTINGS_BAD_VALUE;
-    /* Likewise a value the screen does not offer: the setting stays as it was. */
+    /* Likewise only the values the screen offers. */
     if (!all && !sts_settings_value_offered(out, section, key))
-        set_key(out, section, key, before);
+        return STS_SETTINGS_BAD_VALUE;
     return STS_SETTINGS_OK;
 }
 
@@ -910,12 +856,11 @@ static uint32_t hash_starter_list(uint32_t hash, const sts_starter_list *list)
 uint32_t sts_settings_hash(const sts_settings *settings)
 {
     uint32_t hash = STS_FNV_START;
+    int character;
 
     hash = hash_int(hash, settings->rules.deck_min);
     hash = hash_int(hash, settings->rules.deck_max);
     hash = hash_int(hash, settings->rules.copy_limit);
-    /* Once the picks setting; now always the smallest deck. Still hashed, so runs keep their fingerprint. */
-    hash = hash_int(hash, settings->rules.deck_min);
     hash = hash_offer(hash, &settings->draft);
     hash = hash_offer(hash, &settings->reward);
     hash = hash_int(hash, settings->draft_rare_max);
@@ -923,37 +868,16 @@ uint32_t sts_settings_hash(const sts_settings *settings)
     hash = hash_int(hash, (int)settings->pick_visibility);
     hash = hash_int(hash, (int)settings->opponent_deck);
     hash = hash_int(hash, settings->items_enabled);
-
-    /* The lists only matter while the starter is on. Leaving them out otherwise keeps the
-     * fingerprint of runs made before the starter existed. */
-    if (settings->starter_enabled) {
-        int character;
-
-        hash = hash_int(hash, settings->starter_enabled);
-        hash = hash_starter_list(hash, &settings->starter_common);
-        for (character = 0; character < STS_NUM_CHARACTERS; character++)
-            hash = hash_starter_list(hash, &settings->starter[character]);
-    }
-
-    /* Only a rule while offers are at random, so other runs keep their fingerprint. */
-    if (settings->who_picks == STS_WHO_RANDOM)
-        hash = hash_int(hash, settings->random_chance);
-    /* Likewise, so runs from before it existed keep theirs. */
-    if (settings->offer_pick != STS_OFFER_PICK_CHOOSE)
-        hash = hash_int(hash, (int)settings->offer_pick + 1000);
-    /* And endless runs keep theirs. */
-    if (settings->match_limit != 0)
-        hash = hash_int(hash, settings->match_limit + 2000);
-    /* The time limit changes how a reward can turn out. Hashed only when set, so runs from before it
-     * keep their fingerprint. */
-    if (settings->time_limit != STS_TIME_LIMIT_DEFAULT)
-        hash = hash_int(hash, settings->time_limit + 4000);
-    /* And runs with a random seed. */
-    if (settings->seed[0]) {
-        hash = hash_int(hash, 3000);
-        hash = sts_fnv1a(hash, settings->seed, strlen(settings->seed));
-    }
-    return hash;
+    hash = hash_int(hash, settings->starter_enabled);
+    hash = hash_starter_list(hash, &settings->starter_common);
+    for (character = 0; character < STS_NUM_CHARACTERS; character++)
+        hash = hash_starter_list(hash, &settings->starter[character]);
+    hash = hash_int(hash, settings->random_chance);
+    hash = hash_int(hash, (int)settings->offer_pick);
+    hash = hash_int(hash, settings->match_limit);
+    hash = hash_int(hash, settings->time_limit);
+    hash = hash_int(hash, (int)strlen(settings->seed));
+    return sts_fnv1a(hash, settings->seed, strlen(settings->seed));
 }
 
 /* Every setting, in the order a new section lists them. */
@@ -1234,7 +1158,7 @@ static line_kind classify_line(const char *text, const text_line *line, int *sec
 
 /* Which of the KEY_COUNT settings a key line in this section is, or -1, matched by the field it
  * sets and its kind: card_types points at the whole offer settings, which start where the reward
- * mode does. Obsolete settings are none of them, so their lines are left as they are. */
+ * mode does. */
 static int key_index_of(sts_settings *scratch, const char *section, const char *key)
 {
     setting_ref ref, other;

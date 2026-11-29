@@ -884,52 +884,20 @@ static void test_save_text(const sts_run *run)
         memcpy(broken, text, body);
         broken[8] = '9';
         check = sts_fnv1a(STS_FNV_START, broken, body);
-        written_length = body + (size_t)sprintf(broken + body, "check %08x\n", (unsigned)check);
+        written_length = body + (size_t)snprintf(broken + body, sizeof broken - body, "check %08x\n", (unsigned)check);
         CHECK(sts_run_parse(broken, written_length, &loaded) == STS_RUN_BAD_VERSION);
     }
 
-    /* A version 2 save, from before the seed, rules and history, loads without them. */
-    {
-        uint32_t check;
-        size_t body, written_length;
-        char *seed_line;
-        static sts_run old;
-
-        memcpy(broken, text, count);
-        broken[count] = 0;
-        broken[8] = '2';
-        seed_line = strstr(broken, "seed ");
-        CHECK(seed_line != NULL);
-        if (seed_line) {
-            body = (size_t)(seed_line - broken);
-            check = sts_fnv1a(STS_FNV_START, broken, body);
-            written_length = body + (size_t)sprintf(broken + body, "check %08x\n", (unsigned)check);
-            CHECK(sts_run_parse(broken, written_length, &old) == STS_RUN_OK);
-            CHECK(old.owed_count == run->owed_count && old.deck.count == run->deck.count && old.seed == 0);
-            CHECK(!old.has_rules && !sts_run_rules_restorable(&old) && old.history_count == 0 && old.restarts == 0);
-        }
-    }
-
-    /* A version 1 save, from before owed rewards, loads with none owed. */
+    /* So is an older format: saves load only in the current one, as runs may reset between beta versions. */
     {
         uint32_t check;
         size_t body = count - 15, written_length;
-        char *owed_line;
-        static sts_run old;
 
         memcpy(broken, text, body);
-        broken[body] = 0;
-        broken[8] = '1';
-        owed_line = strstr(broken, "owed 0\n");
-        CHECK(owed_line != NULL);
-        if (owed_line) {
-            memmove(owed_line, owed_line + 7, strlen(owed_line + 7) + 1);
-            body -= 7;
-            check = sts_fnv1a(STS_FNV_START, broken, body);
-            written_length = body + (size_t)sprintf(broken + body, "check %08x\n", (unsigned)check);
-            CHECK(sts_run_parse(broken, written_length, &old) == STS_RUN_OK);
-            CHECK(old.owed_count == 0 && old.offer_count == run->offer_count && old.deck.count == run->deck.count);
-        }
+        broken[8] = '3';
+        check = sts_fnv1a(STS_FNV_START, broken, body);
+        written_length = body + (size_t)snprintf(broken + body, sizeof broken - body, "check %08x\n", (unsigned)check);
+        CHECK(sts_run_parse(broken, written_length, &loaded) == STS_RUN_BAD_VERSION);
     }
 }
 
@@ -1381,7 +1349,7 @@ static void test_reward_time_out(void)
     /* By type: the type chosen leaves, or a random type that can. */
     CHECK(parse_ini("[reward]\nreplacement=by_type\ncopies_max=1\n", &settings, &line) == STS_SETTINGS_OK);
     for (wau = 0; wau < 20; wau++) {
-        int type = wau % 2 ? -1 : STS_CARD_SYSTEM;
+        int type = (wau % 2) ? -1 : STS_CARD_SYSTEM;
 
         ready_run(&run, &settings, 2, (uint64_t)(160 + wau));
         CHECK_EACH(begin_reward(&run, &g_db, &settings, 1, &out) == STS_RUN_OK);

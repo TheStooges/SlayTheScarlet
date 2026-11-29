@@ -57,9 +57,7 @@ int sts_state_add_found(sts_state *state, int owner, unsigned id);
 size_t sts_state_serialize(const sts_state *state, char *buf, size_t cap);
 
 /* Reads text written by sts_state_serialize. Returns 1, or 0 (with *out as from sts_state_init) if
- * it cannot be read. The cards found and the gallery unlock come after everything else, so a file
- * without them (from before they were kept) reads with none found and the gallery locked, and older
- * builds read the rest and ignore them. */
+ * it cannot be read. */
 int sts_state_parse(const char *text, size_t len, sts_state *out);
 
 #endif

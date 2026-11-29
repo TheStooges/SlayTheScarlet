@@ -74,8 +74,6 @@ typedef struct {
     uint8_t owed_won[STS_RUN_OWED_MAX];
     uint32_t owed_roll[STS_RUN_OWED_MAX];   /* and each one's tier roll */
     int owed_count;
-    /* Added in save format 3; a save from before it loads with these zero, has_rules 0 and an
-     * empty history. */
     uint64_t seed;          /* what the run was started with */
     int restarts;           /* how many times this character's run was started over before this one */
     int offer_frames;       /* frames spent on the offers on screen; the mod counts, the core resets */
@@ -203,8 +201,8 @@ sts_run_status sts_run_validate(const sts_run *run, const sts_card_db *db, const
 sts_run_status sts_run_adopt_rules(sts_run *run, const sts_card_db *db, const sts_settings *settings);
 
 /* 1 if the run knows the rules it was made under and they still give its fingerprint, so putting
- * them back would let it carry on. A save from before format 3 cannot, and nor can a run whose
- * built-in starter cards have changed since. */
+ * them back would let it carry on. A run whose saved rules did not all read, or whose built-in
+ * starter cards have changed since, cannot. */
 int sts_run_rules_restorable(const sts_run *run);
 
 /* The deck as it was after history[index], or before history[0] for index -1 (the starting deck,

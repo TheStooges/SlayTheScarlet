@@ -26,20 +26,22 @@ Offers roll a card type first and a card within it second, because a flat roll o
 system cards (21 of them, against 12 skills and 9-14 spells: about 45-50% of offers). By decision
 (v0.3.1), one setting, `card_types`, picks how, separately for the draft and rewards: `random` (a flat
 roll over all cards, so system cards come up most; `STS_OFFER_BY_CARD`), `weighted` (each type equally
-likely, the default and the old 1/1/1 weights, so its fingerprint is unchanged), `mostly_system`,
-`mostly_skill`, `mostly_spell` (that type weighs 4 against 1 and 1: two offers in three) and
-`one_of_each` (system, skill, spell in turn). The old `types`, `offer_style` and `*_weight` keys are
-read and ignored. The offer generator still has `type_mask`, `style` and `weights` inside, which
-`card_types` fills in; only code can set other values (shown as "custom").
+likely, the default), `mostly_system`, `mostly_skill`, `mostly_spell` (that type weighs 4 against 1
+and 1: two offers in three) and `one_of_each` (system, skill, spell in turn). The offer generator
+still has `type_mask`, `style` and `weights` inside, which `card_types` fills in; only code can set
+other values.
 
 settings.ini matches the settings screen (by decision, 2026-11-26): it takes only the screen's
 settings, and only the values the screen offers. Deck size and copy limit, cards per pick and per
 offer, copies and copy odds, rarity and its weights, `random_chance`, `pick_visibility`,
 `opponent_deck`, items and `card_sounds` are settings only code sets, as are reward modes add and
-remove, `who_picks=random` and the mostly_* card types. A file from an older version that lists
-them still loads: the line is ignored and the setting keeps its default (`sts_settings_parse`).
-`sts_settings_parse_all` takes them all, for tests and for code such as items later. They are still
-in the fingerprint, and runs do not save them, since they cannot differ.
+remove, `who_picks=random` and the mostly_* card types. A file that lists them is refused, as with a
+typo (`sts_settings_parse`). `sts_settings_parse_all` takes them all, for tests and for code such as
+items later. They are still in the fingerprint, and runs do not save them, since they cannot differ.
+
+No compatibility before the open beta (by decision, 2026-11-28): a `settings.ini` with settings that
+are gone is refused, and run saves load only in the current format (`RUN_FORMAT_VERSION`). The
+fingerprint hashes every rule, always. Runs may reset between beta versions, and the README says so.
 
 Rarity (roadmap item 15, built after v0.6.1): every card has a rarity in `data/rarity.csv` (common,
 uncommon, rare or starter), built into the DLL like `cards.csv`, and the mod refuses to start if a
@@ -75,14 +77,13 @@ Rule interpretations in `core/` that may need revisiting with the community:
 - `who_picks`, by decision (v0.3), says when this player gets an offer, from their own result alone:
   `both` (win or lose), `winner` (only if they won), `loser` (only if they lost), `random` (a
   `random_chance` in 100 chance, win or lose, 50 by default and stepping by 25 on the screen, from the
-  run's saved RNG so a restart cannot reroll it; hashed only while `who_picks=random`). Each player's mod
+  run's saved RNG so a restart cannot reroll it). Each player's mod
   applies it alone and nothing is exchanged, which avoids any chance of a desync. With no offer the
   deck stays unchanged. Which card comes in is a separate setting, `offer_pick`: `choose`, or `random`
   (one offer is kept, saved as the only offer so a restart cannot change it). With `replacement=random`
-  as well, the swap makes itself and the deck screen shows it. The old `who_picks=nobody` was that
-  automatic swap; it is gone, and a file that says it reads as `both`.
+  as well, the swap makes itself and the deck screen shows it.
 - The draft adds one copy per pick until the deck reaches `size_min` (by decision, v0.3: `picks`,
-  `copies_min` and `copies_max` left `[draft]`; older files still list them and they are ignored).
+  `copies_min` and `copies_max` left `[draft]`).
   Rewards keep their copy range, and add/remove grow or shrink the deck towards `size_max`/`size_min`.
 - `copy_limit` is refused above 4 until the game's limit is patched (an illegal deck silently means
   no deck in game).
@@ -102,7 +103,7 @@ the new rules if the deck is legal under them; offers on screen survive this if 
 editing the settings is not a free reroll.
 
 A match finished while an offer still waits (see the disconnect finding in findings.md, under netplay) does not lose
-its reward: it is owed, saved with the run (`owed` line, save format 2; version 1 saves still load),
+its reward: it is owed, saved with the run (the `owed` line, with each match's tier roll),
 and its offers come up once the waiting offer is taken, after the deck screen shows that change.
 
 Save format 3 (v0.4) adds, after the `owed` line: the run's `seed`, `restarts` (starts over before

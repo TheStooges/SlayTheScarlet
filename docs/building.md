@@ -40,9 +40,8 @@ Run these before a release, each in a build folder of its own (`build-*/` is git
   the run with a report naming the file and line.
 - **MSVC's static analyser** on both targets: configure with `"-DCMAKE_C_FLAGS=/analyze"
   "-DCMAKE_CXX_FLAGS=/analyze /EHsc"` and build `sts_tests` and `SlayTheScarlet`. Look at the C6xxx
-  warnings in `core/`, `mod/` and `tests/`. Known false positives: C6200 in `rule_table_line_count`
-  (the index is guarded by `wau == 0 ||`), C6262 (a large stack frame in `core/run.c`), and C6320 and
-  C6322 (the deliberate exception guards around reading game memory).
+  warnings in `core/`, `mod/` and `tests/`. Known false positives: C6262 (a large stack frame in
+  `core/run.c`), and C6320 and C6322 (the deliberate exception guards around reading game memory).
 
 The DLL itself cannot run under ASan inside the game, so `mod/` relies on `mod/format.h` for its text
 buffers (see `CLAUDE.md`).

@@ -134,9 +134,9 @@ static int build_menu_rows(int menu, settings_row *rows)
         add_value_help(row, "choose", tr("Choose cards: pick exactly which cards leave."));
         add_value_help(row, "by_type", tr("Choose a type: random cards of the chosen type leave."));
         add_value_help(row, "random", tr("Random: the cards that leave are chosen at random."));
-        row = add_row("reward", "time_limit", tr("Time limit"),
-                      tr("Seconds to take an offer. When it runs out, what is left is chosen at random."));
-        add_value_help(row, "0", tr("No limit: take as long as you like."));
+        row = add_row("reward", "time_limit", tr("Time limit"), NULL);
+        add_value_help(row, "true", tr("On: 30 seconds to take an offer. When they run out, what is left is chosen at random."));
+        add_value_help(row, "false", tr("Off: take as long as you like."));
         add_offer_rows("reward");
         break;
     case SETTINGS_MENU_RUN:
@@ -171,7 +171,7 @@ static int build_menu_rows(int menu, settings_row *rows)
         add_value_help(row, "false", tr("Off: the result shows straight away."));
         add_help_line(row, tr("Only for random picks: by a setting, when time runs out, or Random on the menu."));
         add_help_line(row, tr("Cosmetic, not a rule: the pick is the same either way."));
-        row = add_row("draft", "show_deck", tr("Show the deck so far"), NULL);
+        row = add_row("draft", "show_deck", tr("Show the deck while drafting"), NULL);
         add_value_help(row, "true", tr("On: the deck so far is shown beside the draft's offers."));
         add_value_help(row, "false", tr("Off: a blind draft."));
         add_help_line(row, tr("This is not a rule, so changing it is always safe."));
@@ -230,8 +230,6 @@ void settings_value_text(const settings_row *row, char *out, size_t size)
         words = tr("Choose an offer");
     else if (strcmp(row->key, "matches") == 0 && strcmp(raw, "0") == 0)
         words = tr("Endless");
-    else if (strcmp(row->key, "time_limit") == 0 && strcmp(raw, "0") == 0)
-        words = tr("No limit");
     else if (strcmp(row->key, "seed") == 0)
         words = raw[0] ? raw : tr("Off");
     else if (strcmp(row->section, "run") == 0 && strcmp(row->key, "deck") == 0)
@@ -670,10 +668,13 @@ int rule_table_rows(void)
 
 int rule_table_line_count(void)
 {
-    int wau, count = 0;
+    int wau, count = 0, menu = -1;
 
-    for (wau = 0; wau < g_rule_change_count; wau++)
-        count += 1 + (wau == 0 || g_rule_changes[wau].menu != g_rule_changes[wau - 1].menu);
+    /* A line for each change, and one for each menu's name above its changes. */
+    for (wau = 0; wau < g_rule_change_count; wau++) {
+        count += 1 + (g_rule_changes[wau].menu != menu);
+        menu = g_rule_changes[wau].menu;
+    }
     return count;
 }
 

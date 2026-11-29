@@ -653,9 +653,9 @@ static int read_cards(reader *stream, uint16_t *ids, uint8_t *count)
     return 1;
 }
 
-/* The lines version 3 added. Rules this version does not know (or values it refuses) are not
+/* The lines after the owed rewards. Rules this build does not know (or values it refuses) are not
  * damage: the run just cannot put its rules back. */
-static int parse_version_3(reader *stream, sts_run *out)
+static int parse_run_details(reader *stream, sts_run *out)
 {
     uint32_t seed_high, seed_low;
     int count, wau, value;
@@ -734,7 +734,7 @@ sts_run_status sts_run_parse(const char *text, size_t len, sts_run *out)
     stream.end = text + body;
     if (!expect(&stream, "sts_run") || !read_int(&stream, 1000000, &version))
         return STS_RUN_DAMAGED;
-    if (version < 1 || version > RUN_FORMAT_VERSION)
+    if (version != RUN_FORMAT_VERSION)
         return STS_RUN_BAD_VERSION;
 
     if (!expect(&stream, "settings") || !read_hex32(&stream, &out->settings_hash)
@@ -769,21 +769,15 @@ sts_run_status sts_run_parse(const char *text, size_t len, sts_run *out)
     }
     out->offer_count = count;
 
-    /* Version 1 had no owed rewards. */
-    if (version >= 2) {
-        if (!expect(&stream, "owed") || !read_int(&stream, STS_RUN_OWED_MAX, &count))
+    if (!expect(&stream, "owed") || !read_int(&stream, STS_RUN_OWED_MAX, &count))
+        return STS_RUN_DAMAGED;
+    for (wau = 0; wau < count; wau++) {
+        if (!read_int(&stream, 1, &value) || !read_hex32(&stream, &out->owed_roll[wau]))
             return STS_RUN_DAMAGED;
-        for (wau = 0; wau < count; wau++) {
-            if (!read_int(&stream, 1, &value))
-                return STS_RUN_DAMAGED;
-            out->owed_won[wau] = (uint8_t)value;
-            /* Version 4 added each owed match's tier roll. */
-            if (version >= 4 && !read_hex32(&stream, &out->owed_roll[wau]))
-                return STS_RUN_DAMAGED;
-        }
-        out->owed_count = count;
+        out->owed_won[wau] = (uint8_t)value;
     }
-    if (version >= 3 && !parse_version_3(&stream, out))
+    out->owed_count = count;
+    if (!parse_run_details(&stream, out))
         return STS_RUN_DAMAGED;
     return STS_RUN_OK;
 }

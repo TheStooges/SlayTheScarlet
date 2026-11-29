@@ -18,10 +18,11 @@
 /* A set seed: up to this many letters, digits, '-' and '_', and a NUL. */
 #define STS_SEED_SIZE 25
 
-/* The reward's time limit, in seconds: the longest, the default, and its step on the settings screen. */
+/* The reward's time limit, in seconds: the longest code may set, the default, and the length when the
+ * setting is on. By decision (2026-11-28), the setting is only off or on. */
 #define STS_TIME_LIMIT_MAX 90
-#define STS_TIME_LIMIT_DEFAULT 0   /* no limit, for now */
-#define STS_TIME_LIMIT_STEP 15
+#define STS_TIME_LIMIT_DEFAULT 0   /* no limit */
+#define STS_TIME_LIMIT_ON 30
 
 /* The longest match limit. A run's history keeps more (STS_RUN_HISTORY_MAX), so a finished run
  * always has every match. */
@@ -141,12 +142,12 @@ sts_settings_status sts_settings_parse_all(const char *text, size_t len, sts_set
  * settings screen has. The others (deck size and copy limit, cards per pick and per offer, copies
  * and copy odds, rarity, random_chance, pick_visibility, opponent_deck, items, card_sounds) keep
  * their defaults unless code sets them, and the code behind them stays, for later use such as
- * items. A file that lists one still loads, and the line is ignored. Runs do not save them. */
+ * items. A file that lists one is refused, as with a typo. Runs do not save them. */
 int sts_settings_in_file(const char *section, const char *key);
 
-/* 1 if the setting's value is one the settings screen offers. The file takes only those, and keeps
- * the setting as it was for any other: reward mode replace or skip, who_picks anything but random,
- * card_types weighted, one_of_each or random. */
+/* 1 if the setting's value is one the settings screen offers. The file takes only those, and refuses
+ * any other as a bad value: reward mode replace or skip, who_picks anything but random, card_types
+ * weighted, one_of_each or random. */
 int sts_settings_value_offered(const sts_settings *settings, const char *section, const char *key);
 
 sts_settings_status sts_settings_load(const char *path, sts_settings *out, int *err_line);

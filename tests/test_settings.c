@@ -60,18 +60,12 @@ static void test_settings_every_key(void)
     CHECK(settings.draft.offer_count == 4);
     CHECK(sts_settings_validate(&settings) == NULL);
 
-    /* The draft's picks and copies are fixed now. Files from 0.2 and before list them, and they are
-     * read and ignored; they are not settings any more. */
-    CHECK(parse_ini("[draft]\npicks=15\ncopies_min=2\ncopies_max=3\n", &settings, &line) == STS_SETTINGS_OK);
-    {
-        sts_settings defaults;
-
-        sts_settings_defaults(&defaults);
-        CHECK(sts_settings_equal(&settings, &defaults) && sts_settings_hash(&settings) == sts_settings_hash(&defaults));
-        CHECK(sts_settings_set(&settings, "draft", "picks", "15") == STS_SETTINGS_UNKNOWN_KEY);
-        CHECK(sts_settings_set(&settings, "draft", "copies_max", "2") == STS_SETTINGS_UNKNOWN_KEY);
-        CHECK(sts_settings_set(&settings, "reward", "picks", "15") == STS_SETTINGS_UNKNOWN_KEY);
-    }
+    /* The draft's picks and copies are fixed: they are not settings. */
+    CHECK(parse_ini("[draft]\npicks=15\n", &settings, &line) == STS_SETTINGS_UNKNOWN_KEY);
+    CHECK(parse_ini("[draft]\ncopies_min=2\n", &settings, &line) == STS_SETTINGS_UNKNOWN_KEY);
+    CHECK(sts_settings_set(&settings, "draft", "picks", "15") == STS_SETTINGS_UNKNOWN_KEY);
+    CHECK(sts_settings_set(&settings, "draft", "copies_max", "2") == STS_SETTINGS_UNKNOWN_KEY);
+    CHECK(sts_settings_set(&settings, "reward", "picks", "15") == STS_SETTINGS_UNKNOWN_KEY);
     CHECK(parse_ini("[reward]\npicks=15\n", &settings, &line) == STS_SETTINGS_UNKNOWN_KEY);
     CHECK(parse_ini("[draft]\nsize_min=15\ncopies_min=2\ncopies_max=3\n", &settings, &line) == STS_SETTINGS_UNKNOWN_KEY);
 
@@ -150,10 +144,9 @@ static void test_settings_offer_style(void)
         CHECK(hashes[1] == sts_settings_hash(&defaults));
     }
 
-    /* The type settings it replaced are read and ignored, so files from 0.3 still load. */
-    CHECK(parse_ini("[draft]\ntypes=spell\noffer_style=one_of_each\nsystem_weight=0\n"
-                    "[reward]\ntypes=system,skill\nskill_weight=9\nspell_weight=0\n", &settings, &line) == STS_SETTINGS_OK);
-    CHECK(sts_settings_equal(&settings, &defaults) && sts_settings_hash(&settings) == sts_settings_hash(&defaults));
+    /* The type settings it replaced are gone. */
+    CHECK(parse_ini("[draft]\ntypes=spell\n", &settings, &line) == STS_SETTINGS_UNKNOWN_KEY);
+    CHECK(parse_ini("[reward]\nskill_weight=9\n", &settings, &line) == STS_SETTINGS_UNKNOWN_KEY);
     CHECK(sts_settings_set(&settings, "draft", "types", "spell") == STS_SETTINGS_UNKNOWN_KEY);
 }
 
@@ -195,7 +188,7 @@ static void test_settings_validation(void)
     } while (0)
     BAD_INI("[deck]\nsize_min=30\nsize_max=20\n");
     BAD_INI("[deck]\nsize_min=0\n");
-    BAD_INI("[deck]\nsize_max=300\n[draft]\npicks=300\n");
+    BAD_INI("[deck]\nsize_max=300\n");
     BAD_INI("[deck]\ncopy_limit=5\n");
     BAD_INI("[deck]\ncopy_limit=0\n");
     BAD_INI("[draft]\noffers=0\n");
@@ -308,10 +301,8 @@ static void test_settings_compatible(void)
         CHECK(settings.items_enabled == 0);
         CHECK(settings.reward.mode == STS_REWARD_REPLACE || settings.reward.mode == STS_REWARD_SKIP);
     }
-    CHECK(parse_ini("[reward]\nwho_picks=nobody\n", &settings, &line) == STS_SETTINGS_OK);
-    sts_settings_force_compatible(&settings);
-    CHECK(settings.who_picks == STS_WHO_BOTH);
-    /* An old file's nobody reads as both, and random needs nothing from the other player. */
+    CHECK(parse_ini("[reward]\nwho_picks=nobody\n", &settings, &line) == STS_SETTINGS_BAD_VALUE);
+    /* Random needs nothing from the other player. */
     CHECK(parse_ini("[reward]\nwho_picks=random\n", &settings, &line) == STS_SETTINGS_OK);
     sts_settings_force_compatible(&settings);
     CHECK(settings.who_picks == STS_WHO_RANDOM);
@@ -372,15 +363,9 @@ static void test_settings_starter(void)
     defaults.starter_enabled = 0;
     CHECK(sts_settings_draft_length(&defaults, 0) == 20);
 
-    /* Lists change nothing while the starter is off, so runs made before it keep their rules. */
-    settings = defaults;
-    settings.starter[0].count = 0;
-    settings.starter_common.count = 1;
-    CHECK(sts_settings_hash(&settings) == sts_settings_hash(&defaults));
-
-    /* Files from 0.2 list the cards. They are read and ignored: the lists are not settings now. */
-    CHECK(parse_ini("[starter]\nreimu=\ncommon=1\nSuwako=201\nmarisa=abc,\n", &settings, &line) == STS_SETTINGS_OK);
-    CHECK(sts_settings_equal(&settings, &defaults) && settings.starter[0].count == 4);
+    /* The lists are built in, not settings. */
+    CHECK(parse_ini("[starter]\nreimu=101\n", &settings, &line) == STS_SETTINGS_UNKNOWN_KEY);
+    CHECK(parse_ini("[starter]\ncommon=1\n", &settings, &line) == STS_SETTINGS_UNKNOWN_KEY);
 
     /* On, it is part of the rules, and so is every list. Patchouli's default skill on 214 is 103,
      * and A Penny Saved (12) is not in it. */
@@ -397,10 +382,6 @@ static void test_settings_starter(void)
         settings.starter[19].count = 1;
         CHECK(sts_settings_hash(&settings) != enabled_hash);
     }
-
-    /* Only character names and common are old list keys; anything else is still unknown. */
-    CHECK(parse_ini("[starter]\nrumia=200\n", &settings, &line) == STS_SETTINGS_UNKNOWN_KEY);
-    CHECK(parse_ini("[starter]\nreimux=200\n", &settings, &line) == STS_SETTINGS_UNKNOWN_KEY);
 
     /* The starter must leave a legal deck in reach. */
     sts_settings_defaults(&settings);
@@ -471,11 +452,7 @@ static void test_settings_one_value(void)
         CHECK(sts_settings_step(&settings, "draft", "offers", 1));
     CHECK(sts_settings_step(&settings, "draft", "offers", 1) && settings.draft.offer_count == 1);
     CHECK(sts_settings_step(&settings, "draft", "offers", -1) && settings.draft.offer_count == STS_OFFER_MAX);
-    CHECK(sts_settings_step(&settings, "reward", "time_limit", -1) && settings.time_limit == 90);
-    CHECK(sts_settings_step(&settings, "reward", "time_limit", 1) && settings.time_limit == 0);
-    /* A value from the file between steps stops at the end before going round. */
-    CHECK(sts_settings_set(&settings, "reward", "time_limit", "80") == STS_SETTINGS_OK);
-    CHECK(sts_settings_step(&settings, "reward", "time_limit", 1) && settings.time_limit == 90);
+    CHECK(sts_settings_step(&settings, "reward", "time_limit", -1) && settings.time_limit == STS_TIME_LIMIT_ON);
     CHECK(sts_settings_step(&settings, "reward", "time_limit", 1) && settings.time_limit == 0);
     sts_settings_defaults(&settings);
 
@@ -525,12 +502,10 @@ static void test_settings_one_value(void)
     CHECK(sts_settings_hash(&settings) != sts_settings_hash(&before));
     CHECK(sts_settings_get(&settings, "reward", "offer_pick", value, sizeof value) && strcmp(value, "random") == 0);
 
-    /* It only counts towards the fingerprint while offers are at random. */
+    /* It counts towards the fingerprint, as every rule does. */
     sts_settings_defaults(&settings);
     before = settings;
     settings.random_chance = 75;
-    CHECK(sts_settings_hash(&settings) == sts_settings_hash(&before));
-    settings.who_picks = before.who_picks = STS_WHO_RANDOM;
     CHECK(sts_settings_hash(&settings) != sts_settings_hash(&before));
 
     /* Fewest and most copies cannot pass each other: each goes round within the other's bound. The
@@ -607,41 +582,39 @@ static void test_settings_rewrite(void)
     settings.draft_show_deck = 0;
     settings.reward.replace = STS_REPLACE_RANDOM;
     settings.starter_enabled = 1;
-    result = rewrite_checked("[draft]\npicks=20\n\n# rewards\n[reward]\nmode=replace\n", &settings);
+    result = rewrite_checked("[draft]\ncard_types=weighted\n\n# rewards\n[reward]\nmode=replace\n", &settings);
     if (result) {
-        CHECK(strcmp(result, "[draft]\npicks=20\nshow_deck=false\n\n# rewards\n[reward]\nmode=replace\nreplacement=random\n"
-                             "\n[starter]\nenabled=true\n") == 0);
+        CHECK(strcmp(result, "[draft]\ncard_types=weighted\nshow_deck=false\n\n# rewards\n[reward]\nmode=replace\n"
+                             "replacement=random\n\n[starter]\nenabled=true\n") == 0);
         free(result);
     }
 
     /* Windows line endings are kept, for changed and added lines alike. */
-    result = rewrite_checked("[draft]\r\npicks = 20\r\n[reward]\r\nreplacement=choose\r\n", &settings);
+    result = rewrite_checked("[draft]\r\ncard_types = weighted\r\n[reward]\r\nreplacement=choose\r\n", &settings);
     if (result) {
-        CHECK(strcmp(result, "[draft]\r\npicks = 20\r\nshow_deck=false\r\n[reward]\r\nreplacement=random\r\n"
+        CHECK(strcmp(result, "[draft]\r\ncard_types = weighted\r\nshow_deck=false\r\n[reward]\r\nreplacement=random\r\n"
                              "\r\n[starter]\r\nenabled=true\r\n") == 0);
         free(result);
     }
 
-    /* A last line without a newline, and spacing around the value. A setting the file no longer has
-     * is copied as it is, and never written. */
+    /* A last line without a newline, and spacing around the value. */
     sts_settings_defaults(&settings);
     settings.match_limit = 4;
-    result = rewrite_checked("[run]\n  matches =  6\n[deck]\nsize_max=30", &settings);
+    result = rewrite_checked("[run]\n  matches =  6\n[draft]\nshow_deck=true", &settings);
     if (result) {
-        CHECK(strcmp(result, "[run]\n  matches =  4\n[deck]\nsize_max=30") == 0);
+        CHECK(strcmp(result, "[run]\n  matches =  4\n[draft]\nshow_deck=true") == 0);
         free(result);
     }
-    settings.rules.deck_max = 25;
-    result = sts_settings_rewrite("[draft]\noffers=3\n", strlen("[draft]\noffers=3\n"), &settings, NULL);
-    CHECK(result && strcmp(result, "[draft]\noffers=3\n\n[run]\nmatches=4\n") == 0);
-    free(result);
+    /* A file listing a setting it does not have is not rewritten. */
+    CHECK(sts_settings_rewrite("[deck]\nsize_max=30\n", strlen("[deck]\nsize_max=30\n"), &settings, NULL) == NULL);
 
-    /* Old card lists in a file are left as they are, and new settings go after them. */
+    /* New settings go after the section's last setting. */
     sts_settings_defaults(&settings);
     settings.starter_enabled = 1;
-    result = rewrite_checked("[starter]\nReimu=101,101\n", &settings);
+    settings.draft_show_deck = 0;
+    result = rewrite_checked("[draft]\ncard_types=weighted\n[starter]\n", &settings);
     if (result) {
-        CHECK(strcmp(result, "[starter]\nReimu=101,101\nenabled=true\n") == 0);
+        CHECK(strcmp(result, "[draft]\ncard_types=weighted\nshow_deck=false\n[starter]\nenabled=true\n") == 0);
         free(result);
     }
 
@@ -789,7 +762,8 @@ static void test_settings_seed(void)
     CHECK(sts_settings_set_rule(&copy, "run.seed=") == STS_SETTINGS_OK && copy.seed[0] == 0);
 }
 
-/* The reward's time limit: none by default, in the fingerprint only when set, 0 to 90 in steps of 15. */
+/* The reward's time limit: off by default, in the fingerprint only when on. The setting is off or on (30
+ * seconds); code may set other lengths, up to 90. */
 static void test_settings_time_limit(void)
 {
     sts_settings settings, before;
@@ -798,22 +772,23 @@ static void test_settings_time_limit(void)
     sts_settings_defaults(&settings);
     before = settings;
     CHECK(settings.time_limit == STS_TIME_LIMIT_DEFAULT && STS_TIME_LIMIT_DEFAULT == 0);
-    CHECK(parse_ini("[reward]\ntime_limit=0\n", &settings, &line) == STS_SETTINGS_OK);
+    CHECK(parse_ini("[reward]\ntime_limit=false\n", &settings, &line) == STS_SETTINGS_OK);
     CHECK(sts_settings_hash(&settings) == sts_settings_hash(&before));
-    CHECK(parse_ini("[reward]\ntime_limit=60\n", &settings, &line) == STS_SETTINGS_OK && settings.time_limit == 60);
+    CHECK(parse_ini("[reward]\ntime_limit=true\n", &settings, &line) == STS_SETTINGS_OK
+          && settings.time_limit == STS_TIME_LIMIT_ON && STS_TIME_LIMIT_ON == 30);
     CHECK(sts_settings_hash(&settings) != sts_settings_hash(&before) && sts_settings_validate(&settings) == NULL);
-    CHECK(parse_ini("[reward]\ntime_limit=90\n", &settings, &line) == STS_SETTINGS_OK && sts_settings_validate(&settings) == NULL);
-    CHECK(parse_ini("[reward]\ntime_limit=91\n", &settings, &line) == STS_SETTINGS_OK);
+    CHECK(parse_ini("[reward]\ntime_limit=30\n", &settings, &line) == STS_SETTINGS_BAD_VALUE);
+    /* Code may set other lengths, up to 90. */
+    settings.time_limit = 90;
+    CHECK(sts_settings_validate(&settings) == NULL);
+    settings.time_limit = 91;
     CHECK(sts_settings_check(&settings, NULL) == STS_PROBLEM_TIME_LIMIT && sts_settings_validate(&settings) != NULL);
 
+    /* The screen goes between off and on, both ways. */
     sts_settings_defaults(&settings);
-    settings.time_limit = 60;
-    CHECK(sts_settings_step(&settings, "reward", "time_limit", 1) && settings.time_limit == 75);
-    CHECK(sts_settings_step(&settings, "reward", "time_limit", 1) && settings.time_limit == 90);
+    CHECK(sts_settings_step(&settings, "reward", "time_limit", 1) && settings.time_limit == STS_TIME_LIMIT_ON);
     CHECK(sts_settings_step(&settings, "reward", "time_limit", 1) && settings.time_limit == 0);
-    settings.time_limit = 15;
-    CHECK(sts_settings_step(&settings, "reward", "time_limit", -1) && settings.time_limit == 0);
-    CHECK(sts_settings_step(&settings, "reward", "time_limit", -1) && settings.time_limit == 90);
+    CHECK(sts_settings_step(&settings, "reward", "time_limit", -1) && settings.time_limit == STS_TIME_LIMIT_ON);
 }
 
 /* The roulette is only for show: on by default, and neither in the fingerprint nor in a run's rules. */
@@ -893,8 +868,8 @@ static void test_settings_share_changes(void)
     CHECK(parse_ini("[netplay]\nshare_changes=maybe\n", &settings, &line) != STS_SETTINGS_OK);
 }
 
-/* settings.ini has what the settings screen has, no more: the others load from an older file but are
- * ignored, as are values the screen does not offer. */
+/* settings.ini has what the settings screen has, no more: any other setting, or a value the screen does not
+ * offer, is refused. */
 static void test_settings_file_matches_screen(void)
 {
     static const char *const screen[][2] = {
@@ -915,8 +890,12 @@ static void test_settings_file_matches_screen(void)
     int line = 0, wau, settings_in_file = 0;
 
     sts_settings_defaults(&defaults);
-    CHECK(sts_settings_parse(old_file, strlen(old_file), &settings, &line) == STS_SETTINGS_OK);
-    CHECK(sts_settings_equal(&settings, &defaults) && sts_settings_hash(&settings) == sts_settings_hash(&defaults));
+    /* The file refuses them, as it does a typo, and values the screen does not offer. */
+    CHECK(sts_settings_parse(old_file, strlen(old_file), &settings, &line) == STS_SETTINGS_UNKNOWN_KEY && line == 2);
+    CHECK(sts_settings_parse("[reward]\nmode=add\n", strlen("[reward]\nmode=add\n"), &settings, &line)
+          == STS_SETTINGS_BAD_VALUE);
+    CHECK(sts_settings_parse("[draft]\ncard_types=mostly_spell\n", strlen("[draft]\ncard_types=mostly_spell\n"),
+                             &settings, &line) == STS_SETTINGS_BAD_VALUE);
     /* Other values are still checked, and typos still refused. */
     CHECK(sts_settings_parse("[reward]\nmode=often\n", strlen("[reward]\nmode=often\n"), &settings, &line)
           == STS_SETTINGS_BAD_VALUE);

@@ -69,15 +69,17 @@ void test_state(void)
 
     /* Anything else reads as a fresh state. */
     CHECK(!sts_state_parse("", 0, &loaded) && loaded.active == -1 && loaded.count == 0);
-    CHECK(!sts_state_parse("3\n", 2, &loaded) && loaded.active == -1);   /* the old active.txt */
+    CHECK(!sts_state_parse("3\n", 2, &loaded) && loaded.active == -1);   /* not a state file at all */
     CHECK(!parse_text("sts_state 2\nactive 1\nrestarts 0\n", &loaded));
     CHECK(!parse_text("sts_state 1\nactive 99\nrestarts 0\n", &loaded));
     CHECK(!parse_text("sts_state 1\nactive 1\nrestarts 2\n0 00000001 1\n", &loaded) && loaded.count == 0);
     CHECK(!parse_text("sts_state 1\nactive 1\nrestarts 1\n0 00000001 -1\n", &loaded));
-    CHECK(parse_text("sts_state 1\nactive 1\nrestarts 1\n0 0000000a 4\n", &loaded));
+    CHECK(parse_text("sts_state 1\nactive 1\nrestarts 1\n0 0000000a 4\nfound 0\ngallery_unlocked 0\n", &loaded));
     CHECK(loaded.active == 1 && sts_state_restarts(&loaded, 0, 10) == 4);
-    /* A file from before the cards found were kept has none found. */
     CHECK(!sts_state_found(&loaded, 0, 100) && !sts_state_found(&loaded, STS_STATE_FOUND_SYSTEM, 0));
+    /* The cards found and the gallery's unlock are part of the file. */
+    CHECK(!parse_text("sts_state 1\nactive 1\nrestarts 0\n", &loaded));
+    CHECK(!parse_text("sts_state 1\nactive 1\nrestarts 0\nfound 0\n", &loaded));
 
     /* Cards found: per character and for the system cards, each counted once. */
     sts_state_init(&state);
@@ -102,7 +104,7 @@ void test_state(void)
     CHECK(!parse_text("sts_state 1\nactive 1\nrestarts 0\nfound 1\n0 300\n", &loaded));
     CHECK(!parse_text("sts_state 1\nactive 1\nrestarts 0\nfound 1\n0 1x\n", &loaded));
     CHECK(!parse_text("sts_state 1\nactive 1\nrestarts 0\nfound 99\n", &loaded));
-    CHECK(parse_text("sts_state 1\nactive 1\nrestarts 0\nfound 1\n3 104 200\n", &loaded));
+    CHECK(parse_text("sts_state 1\nactive 1\nrestarts 0\nfound 1\n3 104 200\ngallery_unlocked 0\n", &loaded));
     CHECK(sts_state_found(&loaded, 3, 104) && sts_state_found(&loaded, 3, 200) && !sts_state_found(&loaded, 3, 105));
     CHECK(!loaded.gallery_unlocked);
 
