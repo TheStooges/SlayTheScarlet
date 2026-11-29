@@ -6,13 +6,15 @@ Hisoutensoku community's "Slay the Scarlet" wauvent.
 You draft a deck for one character, one card at a time. After each match you are offered new cards
 to swap in, so the deck changes as the run goes on.
 
-**This is a test release.** Online play has been tested over a real network, both against a player
-without the mod and between two players who have it. Spectating with the mod has not been tested
-with other people yet. Expect rough edges, and please report problems.
+**This is a beta.** Expect rough edges, and please tell us what you find: problems (see
+[Reporting problems](#reporting-problems)), and above all how the card rarities feel. They are a
+first draft, and the community will balance them. Runs may be reset between beta versions: when an
+update changes the rules, your runs need starting over.
 
 ## Requirements
 
 - Hisoutensoku **v1.10a**. The English translation (`th123e`) is fine.
+- Windows 8 or newer.
 - **SWRSToys**, the mod loader included in the usual community bundles.
 - A fully unlocked save (`score123.dat`), as the community normally uses. Other saves have not
   been tested.
@@ -44,7 +46,8 @@ under the English translation (`th123e`).
 
 **To update**, delete the `SlayTheScarlet` folder and unzip the new one in its place. This also
 deletes your rules (`settings.ini`) and your decks and progress (the `runs` folder), so copy those
-back afterwards to keep them.
+back afterwards to keep them. During the beta, an update may still need your runs started over.
+Online, both players should use the same version: character select warns you when they differ.
 
 ## How to play
 
@@ -136,7 +139,7 @@ Press F7 and choose **Settings**, under the characters. The settings are in five
   what leaves the deck (cards you choose, a type you choose, or random cards), a time limit, and
   which card types are offered.
 - **Runs:** a set seed, a match limit (up to 20), which deck slot is used, and whether a deck
-  carries on after a rule change.
+  continues after a rule change.
 - **Netplay:** sharing deck changes with your opponent, and showing them when spectating.
 - **Display:** the roulette animation for random picks, and whether the deck so far is shown while
   drafting.
@@ -152,8 +155,8 @@ The defaults are provisional, until the community has played with them.
 copies each of Spiritual Strike Talisman, Divine Raiment of the Dragon Fish, a default skill, and a
 spell card. 12 picks fill the rest.
 
-**Time limit** (off by default): when it runs out, any choices you made are kept and the rest are
-made at random. The time spent is saved, so closing the game does not give you more.
+**Time limit** (off by default): 30 seconds to take an offer. When it runs out, any choices you
+made are kept and the rest are made at random. The time spent is saved, so closing the game does not give you more.
 
 **Set seed**, for events: a word such as `OCE2026`, typed with the keyboard (Enter to keep it, Esc
 to cancel; capitals count). Everyone on the same character then gets the same draft, and starting
@@ -162,14 +165,15 @@ times that character's run was started over, for a screenshot.
 
 **Rule changes:** a run made under other rules can go back to its own rules, which puts them back
 in `settings.ini`. It first lists each setting that would change, and any other characters that
-would then need the same. Otherwise it can only start over, unless "Carry on after rule changes" is
+would then need the same. Otherwise it can only start over, unless "Continue after rule changes" is
 on and the deck is still legal.
 
 ## Reporting problems
 
-Send `sts.log` from the `SlayTheScarlet` folder, along with what you were doing. It is rewritten
-each time the game starts, so copy it before restarting. It contains no IP addresses or player
-names.
+Send `sts.log` from the `SlayTheScarlet` folder, along with what you were doing, through the
+[Issues page](https://github.com/TheStooges/SlayTheScarlet/issues) or to the OCE Hisoutensoku
+community. It is rewritten each time the game starts, so copy it before restarting. It contains no IP
+addresses or player names.
 
 ## Building from source
 

@@ -279,7 +279,7 @@ above 4; both need patches to the game's checks, and full mode online.
    the final deck by `sts_run_deck_after`), with the cards it brought in outlined in green and the ones it took out in a row beside it in red;
    A opens that deck on the deck screen (g_run.deck stands in for it until B). A finished run
    skips the rules check (its rules no longer matter), and a rule change that lowers the limit to the
-   matches played finishes the run when it carries on. By decision, no history files: a run's record
+   matches played finishes the run when it continues. By decision, no history files: a run's record
    lives in its save until it is started over. Original plan: `[run] matches`, part of
    the fingerprint. Counts finished VS matches with the run deck, as `matches_played` does now (a
    disconnect before the result screen does not count). The last match skips the offer, since the
@@ -327,7 +327,8 @@ above 4; both need patches to the game's checks, and full mode online.
    rules fingerprint and that count on item 12's score screen, for players to submit as a screenshot.
    Decided (2026-11-25): starting over is never allowed in an event, so an event's rules must be
    able to turn it off (not built yet). A player can still delete the run's save by hand; that stays
-   the way out of an emergency such as a misclick, and is not counted.
+   the way out of an emergency such as a misclick, and is not counted. Decided (2026-11-28), after
+   building it: not worth having. Starting over stays allowed, and counted on the score screen.
 
 15. (idea, 2026-11-25; offers built 2026-11-26, the look not yet) Card rarity, as in Slay the
    Spire: Common, Uncommon and Rare, a tier for every card chosen and balanced by the community for strength, NOT the game's own rarity

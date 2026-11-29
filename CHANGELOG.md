@@ -3,6 +3,19 @@
 What changed in each release of Slay the Scarlet. Releases are on the
 [Releases page](https://github.com/TheStooges/SlayTheScarlet/releases).
 
+## Unreleased
+
+### Changed
+
+- **The time limit is on or off** (`time_limit=true` or `false`). On, there are 30 seconds to take an
+  offer.
+- "Show the deck so far" is now "Show the deck while drafting", to say where it applies.
+- **Runs and `settings.ini` from 0.7 need starting over.** The rules are counted more simply, so every
+  run shows that its rules have changed, and a `settings.ini` that lists settings no longer on the
+  Settings screen is refused: take the new one and set it again.
+- The README is ready for the open beta: what to report, and that runs may be reset between beta
+  versions.
+
 ## 0.7 - 2026-11-26
 
 ### Added
