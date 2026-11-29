@@ -393,7 +393,7 @@ int activate_run_deck(void)
     int fresh = !g_active || g_active_character != g_run.character;
 
     if (blocking_mod()) {
-        set_error(tr("Cannot use this deck"), tr("a mod is loaded that this one does not work with"));
+        set_error(tr("Cannot use this deck"), tr("an incompatible mod is loaded"));
         return 0;
     }
     if (g_run.phase == STS_PHASE_FINISHED)

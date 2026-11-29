@@ -23,7 +23,7 @@
 #define NOTICE_FADE_MS 1000
 /* Cards per side: each copy that came in or left is a card of its own, at half size, under that
  * player's half of the screen. What came in comes first and what left after it, on one row of 8, as a
- * reward swaps at most 4 copies. More (owed rewards, or a different deck slot) carry on to further rows. */
+ * reward swaps at most 4 copies. More (owed rewards, or a different deck slot) continue to further rows. */
 #define NOTICE_CARDS 16
 #define NOTICE_ROW_CARDS 8
 #define NOTICE_TOP 61

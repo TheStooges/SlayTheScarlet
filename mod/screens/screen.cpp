@@ -1004,7 +1004,7 @@ rules_option rules_option_at(int index)
     return g_rules_options[index];
 }
 
-/* Works out whether g_run, made under other rules, can carry on under the current ones. */
+/* Works out whether g_run, made under other rules, can continue under the current ones. */
 static void enter_rules_screen(void)
 {
     static sts_run trial;
@@ -1031,11 +1031,11 @@ static void enter_rules_screen(void)
         g_rules_options[g_rules_option_count++] = RULES_RESTORE;
     g_rules_options[g_rules_option_count++] = RULES_START_OVER;
     if (!g_settings.allow_rule_changes) {
-        format_text(g_rules_problem, tr("The current settings do not allow a run to carry on under new rules."));
+        format_text(g_rules_problem, tr("The current settings do not allow a run to continue under new rules."));
     } else if (status != STS_RUN_OK) {
         sts_deck_status deck = sts_deck_validate(&g_run.deck, &g_settings.rules, NULL);
 
-        _snprintf(g_rules_problem, sizeof g_rules_problem - 1, tr("It cannot carry on under them: %s."),
+        _snprintf(g_rules_problem, sizeof g_rules_problem - 1, tr("It cannot continue under them: %s."),
                   deck != STS_DECK_OK ? sts_deck_status_str(deck) : sts_run_status_str(status));
         g_rules_problem[sizeof g_rules_problem - 1] = 0;
     }
@@ -1330,7 +1330,7 @@ static void switch_player(void)
 
     if (!player_available(other)) {
         SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CANCEL);
-        set_error(tr("Player 2"), tr("on the same profile as player 1, so the runs are player 1's"));
+        set_error(tr("Player 2"), tr("on the same profile as player 1"));
         g_dirty = 1;
         return;
     }
@@ -1793,7 +1793,7 @@ static void carry_on_under_new_rules(void)
     sts_run_status status = sts_run_adopt_rules(&g_run, &g_db, &g_settings);
 
     if (status != STS_RUN_OK) {
-        set_error(tr("Could not carry on"), sts_run_status_str(status));
+        set_error(tr("Could not continue"), sts_run_status_str(status));
         return;
     }
     slog("run for character %d now follows the current rules", g_run.character);
@@ -1827,7 +1827,7 @@ static void ask_to_go_back_to_run_rules(void)
     SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CONFIRM);
 }
 
-/* Puts the rules the run was made under back into settings.ini, so it carries on as it was. */
+/* Puts the rules the run was made under back into settings.ini, so it continues as it was. */
 static void go_back_to_run_rules(void)
 {
     sts_run_status status;
@@ -1840,11 +1840,11 @@ static void go_back_to_run_rules(void)
     /* The restored file is loaded and checked like any other, so check the run fits it. */
     status = sts_run_validate(&g_run, &g_db, &g_settings);
     if (status != STS_RUN_OK) {
-        set_error(tr("Could not carry on"), sts_run_status_str(status));
+        set_error(tr("Could not continue"), sts_run_status_str(status));
         SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CANCEL);
         return;
     }
-    slog("run for character %d carries on under its own rules again", g_run.character);
+    slog("run for character %d continues under its own rules again", g_run.character);
     SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CONFIRM);
     enter_phase();
 }

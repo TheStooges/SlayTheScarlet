@@ -201,7 +201,7 @@ sts_run_status sts_run_validate(const sts_run *run, const sts_card_db *db, const
 sts_run_status sts_run_adopt_rules(sts_run *run, const sts_card_db *db, const sts_settings *settings);
 
 /* 1 if the run knows the rules it was made under and they still give its fingerprint, so putting
- * them back would let it carry on. A run whose saved rules did not all read, or whose built-in
+ * them back would let it continue. A run whose saved rules did not all read, or whose built-in
  * starter cards have changed since, cannot. */
 int sts_run_rules_restorable(const sts_run *run);
 

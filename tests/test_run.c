@@ -1516,7 +1516,7 @@ void test_run_adopt_rules(void)
     CHECK(parse_ini("[run]\nallow_rule_changes=1\n", &changed, &line) == STS_SETTINGS_BAD_VALUE);
     CHECK(parse_ini("[run]\nnope=true\n", &changed, &line) == STS_SETTINGS_UNKNOWN_KEY);
 
-    /* A ready run carries on under compatible rules and then validates. */
+    /* A ready run continues under compatible rules and then validates. */
     ready_run(&run, &settings, 0, 51);
     before = run;
     changed = settings;

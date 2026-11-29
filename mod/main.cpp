@@ -310,7 +310,7 @@ static int __fastcall on_result_process(SokuLib::MenuResult *This)
     }
     if (g_result_closing) {
         /* Leave through the game's own exit path by pressing its confirm button for it. That
-         * waits for the player to let go first, or the same press carries on into the next
+         * waits for the player to let go first, or the same press continues into the next
          * screen. Online character select cannot be paused to wait for it there. */
         SokuLib::KeyInput saved = SokuLib::inputMgrs.input;
         int result;

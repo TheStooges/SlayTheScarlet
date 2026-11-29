@@ -173,7 +173,7 @@ static int roll_tier(const sts_offer_settings *offer_settings, const uint32_t *t
     return -1;
 }
 
-/* The tier to carry on from once this one has no cards left: the nearest with any, the lower one
+/* The tier to continue from once this one has no cards left: the nearest with any, the lower one
  * first. Tiers with weight 0 were never filled, so they are never used. Returns -1 if none has. */
 static int fallback_tier(const tier_candidates *tiers, int tier)
 {

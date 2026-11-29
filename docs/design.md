@@ -98,7 +98,7 @@ start over, or go back to the run's own rules (suggested by a community member, 
 It first shows each setting that would change (named as the settings screen names it) and the other
 runs that would then show Rules changed, then rewrites `settings.ini` with those rules, keeping the
 settings that are not rules. With
-`allow_rule_changes=true` (off by default, not part of the fingerprint) they may also carry on under
+`allow_rule_changes=true` (off by default, not part of the fingerprint) they may also continue under
 the new rules if the deck is legal under them; offers on screen survive this if still possible, so
 editing the settings is not a free reroll.
 

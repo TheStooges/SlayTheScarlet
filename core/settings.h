@@ -86,7 +86,7 @@ typedef struct {
     int starter_enabled;
     sts_starter_list starter_common;
     sts_starter_list starter[STS_NUM_CHARACTERS];
-    /* May a run made under other rules carry on under these? This says how to treat a
+    /* May a run made under other rules continue under these? This says how to treat a
      * rule change rather than being a rule, so it is not part of the fingerprint. */
     int allow_rule_changes;
     int run_deck;   /* the deck slot a run deck takes over while in use: 1 to 4 (green, red, blue, yellow) */
@@ -97,7 +97,7 @@ typedef struct {
      * and small letters differ. */
     char seed[STS_SEED_SIZE];
     /* Is the deck so far shown while drafting? It changes nothing about the deck or what is
-     * offered, so a run can carry on when it changes: not part of the fingerprint. */
+     * offered, so a run can continue when it changes: not part of the fingerprint. */
     int draft_show_deck;
     /* Does a random pick spin through the offers before it lands? Only for show: not a rule. */
     int reward_roulette;

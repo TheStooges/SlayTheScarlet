@@ -638,13 +638,13 @@ static void rebuild_choose(void)
         add_label(tr("Slay the Scarlet"), g_font_big, 20, 16, 600, 30, COLOR_WHITE);
         format_text(line, tr("Slay the Scarlet does not work alongside %s."), blocking_mod());
         add_label(line, g_font_small, 20, 200, 600, 20, COLOR_RED);
-        add_label(tr("Disable it in SWRSToys.ini, then restart the game."), g_font_small, 20, 218,
+        add_label(tr("Disable it, then restart the game."), g_font_small, 20, 218,
                   600, 20, COLOR_RED);
         format_text(line, tr("%s: close"), BUTTON_B);
         add_prompts(NULL, line);
         return;
     }
-    add_label(choose_roulette_running() ? tr("Slay the Scarlet: a character is picked at random")
+    add_label(choose_roulette_running() ? tr("Slay the Scarlet: a choice overflowing with romance")
                                         : tr("Slay the Scarlet: choose a character"), g_font_big, 20, 16, 600, 30, COLOR_WHITE);
     if (g_settings.seed[0]) {
         _snprintf(line, sizeof line - 1, tr("Currently set seed: %s."), g_settings.seed);
@@ -652,7 +652,7 @@ static void rebuild_choose(void)
         add_label(line, g_font_small, 20, 396, 600, 20, COLOR_GOLD);
     }
     if (g_settings.starter_enabled)
-        add_label(tr("Starting decks are on: each draft begins with set cards for the character."),
+        add_label(tr("Starting decks are on."),
                   g_font_small, 20, 396, 600, 20, COLOR_GOLD);   /* above three lines of key prompts */
     /* Whose runs these are: the selected player in gold, and their profile. */
     add_label(tr("Player 1"), g_font_big, CELL_X(0) + 6, CHOOSE_PLAYER_Y, 110, 26, g_player == 0 ? COLOR_GOLD : COLOR_GREY);
@@ -942,10 +942,6 @@ static void rebuild_rules_restore(void)
         add_label(change->restored, g_font_small, RULE_TABLE_RUN_X, pos_y, 610 - RULE_TABLE_RUN_X, 20, COLOR_GREEN);
     }
     pos_y = RULE_TABLE_Y + (lines < rule_table_rows() ? lines : rule_table_rows()) * RULE_TABLE_ROW_H;
-    if (g_rule_changes_hidden > 0) {
-        add_label(tr("Settings that are only in settings.ini change too."), g_font_small, 40, pos_y + 4, 580, 20, COLOR_GREY);
-        pos_y += 23;
-    }
     if (g_rules_restore_others > 0) {
         _snprintf(line, sizeof line - 1, tr("Then these runs would show Rules changed: %s"), g_settings_affected);
         line[sizeof line - 1] = 0;
@@ -962,7 +958,7 @@ static void rebuild_rules(void)
 
     format_text(line, tr("%s: the rules have changed"), character_label(g_run.character));
     add_label(line, g_font_big, 20, 16, 600, 30, COLOR_WHITE);
-    add_label(tr("This run was made under different rules from the current settings."),
+    add_label(tr("This run was made under different rules."),
               g_font_small, 40, 80, 580, 20, COLOR_WHITE);
     add_label(g_rules_problem, g_font_small, 40, 106, 580, 20, COLOR_RED);
 
@@ -972,7 +968,7 @@ static void rebuild_rules(void)
 
         switch (rules_option_at(wau)) {
         case RULES_CARRY_ON:
-            add_label(tr("Carry on under the current rules"), g_font_big, 56, pos_y, 500, 28, COLOR_WHITE);
+            add_label(tr("Continue under the current rules"), g_font_big, 56, pos_y, 500, 28, COLOR_WHITE);
             note = tr("Your deck and progress stay as they are.");
             break;
         case RULES_RESTORE:
@@ -1251,10 +1247,10 @@ static void add_settings_confirm(void)
 {
     char line[256];
 
-    _snprintf(line, sizeof line - 1, tr("Saving changes the rules of: %s."), g_settings_affected);
+    _snprintf(line, sizeof line - 1, tr("Saving would change the rules of: %s."), g_settings_affected);
     line[sizeof line - 1] = 0;
     add_help(line, 348, 2, COLOR_GOLD);
-    add_help(tr("Those runs will need to start over, or carry on if that is allowed."), 383, 2, COLOR_WHITE);
+    add_help(tr("Those runs will need to start over, or continue if that is allowed."), 383, 2, COLOR_WHITE);
     format_text(line, tr("%s: save anyway   %s: keep editing"), BUTTON_A, BUTTON_B);
     add_prompts(NULL, line);
 }
@@ -1286,7 +1282,7 @@ static void add_seed_entry(void)
     line[sizeof line - 1] = 0;
     add_label(tr("Type a seed:"), g_font_small, 36, SEED_BOX_Y + 8, 140, 20, COLOR_WHITE);
     add_label(line, g_font_big, 176, SEED_BOX_Y + 4, 420, 28, COLOR_GOLD);
-    add_label(tr("Letters, digits, - and _, up to 24, and capitals count. Empty turns the seed off."), g_font_small, 36,
+    add_label(tr("Up to 24 case-sensitive letters, digits, - and _. Empty turns the seed off."), g_font_small, 36,
               SEED_BOX_Y + 38, 580, 20, COLOR_GREY);
     add_prompts(NULL, tr("Enter: done   Esc: cancel   Backspace: delete"));
 }
@@ -1499,7 +1495,7 @@ static void rebuild_gallery_cards(void)
     if (rows > 2)
         rows = 2;
     if (g_cursor < g_gallery_count && !gallery_card_shown(g_cursor)) {
-        add_label(tr("Not found yet: this card shows once it has been offered to you, or was in a starting deck."), g_font_small, 24,
+        add_label(tr("Not found yet."), g_font_small, 24,
                   DECK_Y + rows * DECK_PITCH_Y + 8, 592, 20, COLOR_GREY);
     } else if (g_cursor < g_gallery_count) {
         add_card_details(character, g_gallery_cards[g_cursor].id, DECK_Y + rows * DECK_PITCH_Y + 8);

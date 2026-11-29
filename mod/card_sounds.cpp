@@ -34,7 +34,7 @@ static int g_first_frame = 0;   /* the earliest play's frame, which plays as soo
 static int g_last_frame = 0;
 static int g_outcome = 0;       /* which of the card's outcomes, for a card whose sounds vary */
 /* How many times each row's card has played, for its outcomes in turn. Kept until the DLL
- * unloads, so leaving the screen and coming back carries on where it was. */
+ * unloads, so leaving the screen and coming back continues where it was. */
 static unsigned g_turns[STS_SOUNDS_MAX_ROWS];
 static sts_sound_play g_fallback;
 

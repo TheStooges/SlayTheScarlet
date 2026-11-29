@@ -72,8 +72,8 @@ static void add_offer_rows(const char *section)
     settings_row *row;
 
     row = add_row(section, "card_types", tr("Card types"), NULL);
-    add_value_help(row, "random", tr("Random: every card is equally likely."));
-    add_value_help(row, "weighted", tr("Weighted: each type comes up about as often as the others."));
+    add_value_help(row, "random", tr("Random: every individual card is equally likely."));
+    add_value_help(row, "weighted", tr("Weighted: each card type appears roughly as often as the others."));
     add_value_help(row, "one_of_each", tr("One of each: every offer shows a system card, a skill card, and a spell card."));
 }
 
@@ -92,10 +92,10 @@ const char *settings_menu_name(int menu)
 const char *settings_menu_help(int menu)
 {
     switch (menu) {
-    case SETTINGS_MENU_DRAFT:  return tr("Building the deck, one card per pick until it is full: the starting deck, and what each pick offers.");
-    case SETTINGS_MENU_REWARD: return tr("The card offer after each match, and what it changes in the deck.");
-    case SETTINGS_MENU_RUN:    return tr("How long a run lasts, and what happens to it when the rules change.");
-    case SETTINGS_MENU_NETPLAY: return tr("Playing and watching online, when the others have the mod too.");
+    case SETTINGS_MENU_DRAFT:  return tr("Building the deck.");
+    case SETTINGS_MENU_REWARD: return tr("Card rewards and deck changes.");
+    case SETTINGS_MENU_RUN:    return tr("General run settings.");
+    case SETTINGS_MENU_NETPLAY: return tr("Online play and spectating.");
     case SETTINGS_MENU_DISPLAY: return tr("What the screens show and how. None of these are rules.");
     }
     return tr("Writes the changes from every menu to settings.ini.");
@@ -119,9 +119,9 @@ static int build_menu_rows(int menu, settings_row *rows)
         break;
     case SETTINGS_MENU_REWARD:
         row = add_row("reward", "mode", tr("Reward mode"), NULL);
-        add_value_help(row, "replace", tr("Replace a card: a card comes in and the same number leave."));
+        add_value_help(row, "replace", tr("Replace a card: the deck size stays a fixed 20, like the base game."));
         add_value_help(row, "skip", tr("No offers: the deck never changes after a match."));
-        add_help_line(row, tr("Adding and removing change the deck size, which the mod cannot do yet."));
+        add_help_line(row, tr("Variable deck size coming soon, please wait warmly..."));
         row = add_row("reward", "who_picks", tr("When you get an offer"), NULL);
         add_value_help(row, "both", tr("After every match: you get an offer, win or lose."));
         add_value_help(row, "winner", tr("Only if you win: no offer after a loss."));
@@ -135,7 +135,7 @@ static int build_menu_rows(int menu, settings_row *rows)
         add_value_help(row, "by_type", tr("Choose a type: random cards of the chosen type leave."));
         add_value_help(row, "random", tr("Random: the cards that leave are chosen at random."));
         row = add_row("reward", "time_limit", tr("Time limit"), NULL);
-        add_value_help(row, "true", tr("On: 30 seconds to take an offer. When they run out, what is left is chosen at random."));
+        add_value_help(row, "true", tr("On: 30 seconds to take an offer. When time runs out, what is left is chosen at random."));
         add_value_help(row, "false", tr("Off: take as long as you like."));
         add_offer_rows("reward");
         break;
@@ -150,31 +150,31 @@ static int build_menu_rows(int menu, settings_row *rows)
         row = add_row("run", "deck", tr("Deck slot"),
                       tr("Which of the character's four decks the mod's deck replaces while in use."));
         add_help_line(row, tr("Your own deck stays safe in your profile and comes back afterwards."));
-        row = add_row("run", "allow_rule_changes", tr("Carry on after rule changes"), NULL);
-        add_value_help(row, "true", tr("On: a run made under other rules carries on if its deck is legal under them."));
+        row = add_row("run", "allow_rule_changes", tr("Continue after rule changes"), NULL);
+        add_value_help(row, "true", tr("On: a run made under other rules continues if its deck is legal under them."));
         add_value_help(row, "false", tr("Off: a run made under other rules can only start over."));
         break;
     case SETTINGS_MENU_NETPLAY:
         row = add_row("netplay", "share_changes", tr("Share deck changes with your opponent"), NULL);
         add_value_help(row, "true", tr("On: after a match, you and your opponent see each other's deck changes."));
         add_value_help(row, "false", tr("Off: neither of you sees the other's deck changes."));
-        add_help_line(row, tr("Only when both players have it on. The first to finish waits for the other."));
-        add_help_line(row, tr("This is not a rule, so changing it is always safe."));
+        add_help_line(row, tr("Requires both players to have it enabled."));
+        add_help_line(row, tr("This is not a rule."));
         row = add_row("netplay", "spectator_changes", tr("Show deck changes when spectating"), NULL);
         add_value_help(row, "true", tr("On: the cards each player's deck gained and lost show while you watch."));
         add_value_help(row, "false", tr("Off: deck changes are not shown."));
-        add_help_line(row, tr("This is not a rule, so changing it is always safe."));
+        add_help_line(row, tr("This is not a rule."));
         break;
     case SETTINGS_MENU_DISPLAY:
         row = add_row("reward", "roulette", tr("Roulette animation"), NULL);
-        add_value_help(row, "true", tr("On: the cursor runs over the choices, then stops on the pick."));
+        add_value_help(row, "true", tr("On: the cursor runs over the choices."));
         add_value_help(row, "false", tr("Off: the result shows straight away."));
-        add_help_line(row, tr("Only for random picks: by a setting, when time runs out, or Random on the menu."));
+        add_help_line(row, tr("Only for random picks, or when time runs out."));
         add_help_line(row, tr("Cosmetic, not a rule: the pick is the same either way."));
         row = add_row("draft", "show_deck", tr("Show the deck while drafting"), NULL);
         add_value_help(row, "true", tr("On: the deck so far is shown beside the draft's offers."));
         add_value_help(row, "false", tr("Off: a blind draft."));
-        add_help_line(row, tr("This is not a rule, so changing it is always safe."));
+        add_help_line(row, tr("This is not a rule."));
         break;
     }
     return g_build_count;
@@ -417,7 +417,7 @@ const char *offers_off_screen(const sts_settings *settings)
     if (settings->draft.offer_count <= OFFERS_ON_SCREEN
         && (settings->reward.mode == STS_REWARD_SKIP || settings->reward.offer_count <= OFFERS_ON_SCREEN))
         return NULL;
-    _snprintf(message, sizeof message - 1, tr("Cards per pick and cards per offer can be at most %d, as many as the screen fits."),
+    _snprintf(message, sizeof message - 1, tr("Cards per pick and cards per offer can be at most %d."),
               OFFERS_ON_SCREEN);
     message[sizeof message - 1] = 0;
     return message;
@@ -538,14 +538,14 @@ static int write_settings_file(void)
     if (!read_settings_file(&on_disk))
         return 0;
     if (!sts_settings_equal(&on_disk, &g_settings_file)) {
-        set_error(tr("Cannot save"), tr("settings.ini was changed outside the game. Leave and open Settings again."));
+        set_error(tr("Cannot save"), tr("Settings were changed outside the game. Leave and open Settings again."));
         return 0;
     }
     text = sts_read_file(path, &length);
     rewritten = sts_settings_rewrite(text, text ? length : 0, &g_settings_edit, &rewritten_length);
     free(text);
     if (!rewritten) {
-        set_error(tr("Cannot save"), tr("settings.ini could not be read"));
+        set_error(tr("Cannot save"), tr("Settings could not be read."));
         return 0;
     }
     /* A new file replaces the old one in one step, so a failed write cannot leave half a file. */
@@ -559,7 +559,7 @@ static int write_settings_file(void)
         ok = MoveFileExA(temporary, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
     if (!ok) {
         remove(temporary);
-        set_error(tr("Cannot save"), tr("settings.ini could not be written"));
+        set_error(tr("Cannot save"), tr("Settings could not be written."));
         return 0;
     }
     return 1;
@@ -659,11 +659,10 @@ int runs_following_other_rules(const sts_settings *rules)
 
 rule_change g_rule_changes[RULE_CHANGE_MAX];
 int g_rule_change_count = 0;
-int g_rule_changes_hidden = 0;
 
 int rule_table_rows(void)
 {
-    return 16 - (g_rule_changes_hidden > 0) - 2 * (g_rules_restore_others > 0);
+    return 16 - 2 * (g_rules_restore_others > 0);
 }
 
 int rule_table_line_count(void)
@@ -706,11 +705,10 @@ void describe_rule_changes(const sts_settings *rules)
     static sts_settings current, changed;
     static settings_row rows[MAX_SETTINGS_ROWS];
     const char *seen_section[SETTINGS_MENU_COUNT * MAX_SETTINGS_ROWS], *seen_key[SETTINGS_MENU_COUNT * MAX_SETTINGS_ROWS];
-    int seen_count = 0, described = 0, differing = 0;
+    int seen_count = 0;
     int menu, pass, wau;
 
     g_rule_change_count = 0;
-    g_rule_changes_hidden = 0;
     if (!read_settings_file(&current) || !file_with_rules(rules, &changed))
         return;
     /* Some rows only show for some values (the chance of an offer), so the rows under both settings. */
@@ -736,18 +734,9 @@ void describe_rule_changes(const sts_settings *rules)
                 if (strcmp(before, after) == 0)
                     continue;
                 add_rule_change(menu, &rows[wau], before, after);
-                described++;
             }
         }
     }
-    for (wau = 0; wau < sts_settings_rule_count(); wau++) {
-        char before[64], after[64];
-
-        sts_settings_rule_text(&current, wau, before, sizeof before);
-        sts_settings_rule_text(&changed, wau, after, sizeof after);
-        differing += strcmp(before, after) != 0;
-    }
-    g_rule_changes_hidden = differing > described ? differing - described : 0;
     g_settings_edit = current;
 }
 

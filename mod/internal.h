@@ -81,7 +81,7 @@ typedef enum {
     ST_REWARD_CONFIRM,  /* REPLACE by choice: last check before the swap */
     ST_ROULETTE,        /* a pick made at random, shown by the cursor running through the offers */
     ST_SWEEP,           /* cards that left at random, shown by the cursor running over the deck */
-    ST_RULES,           /* the run was made under other rules: carry on or start over? */
+    ST_RULES,           /* the run was made under other rules: continue or start over? */
     ST_RULES_RESTORE,   /* going back to the run's own rules: what settings.ini would change */
     ST_SETTINGS,        /* settings.ini as a list to change */
     ST_SETTINGS_CONFIRM,/* saving would change the rules of saved runs: save anyway? */
@@ -382,7 +382,6 @@ typedef struct {
 void describe_rule_changes(const sts_settings *rules);
 extern rule_change g_rule_changes[RULE_CHANGE_MAX];
 extern int g_rule_change_count;
-extern int g_rule_changes_hidden;   /* changes to settings only settings.ini has */
 /* The table's lines: a heading for each menu, then its settings. It scrolls when they are more than
  * fit above the notes under it. */
 int rule_table_line_count(void);
