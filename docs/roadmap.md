@@ -207,8 +207,10 @@ above 4; both need patches to the game's checks, and full mode online.
    first. Details: play only once the cursor settles, so fast scrolling does not stack sounds; a
    setting to turn it off, cosmetic so not in the fingerprint (like `show_deck`). Cheaper fallback
    if it stalls: one shared game sound per card type (e.g. `SFX_SPELL_ACTIVATE` for spells).
-9. (built for v0.4, played online between two copies on one PC, 2026-11-20) Time limit: `[reward] time_limit`, off (0) by default for now
-   (the developer's choice), 0 to 90 in steps of 15, hashed only when set. Counted in frames in the run's `offer_frames` (saved every second),
+9. (built for v0.4, played online between two copies on one PC, 2026-11-20) Time limit: `[reward] time_limit`,
+   off by default (the developer's choice). Decided (2026-11-28): only off or on (`false` or `true`), on
+   being 30 seconds; it was 0 to 90 in steps of 15, and code may still set other lengths up to 90. In the
+   fingerprint, as every rule is. Counted in frames in the run's `offer_frames` (saved every second),
    on every offer screen. On time-out `sts_run_reward_time_out` keeps the offer and cards already
    chosen and rolls the rest from the run's RNG. With a limit, the deck screen after a reward moves on
    by itself after 15 s (not saved; it only shows a change already made). Original plan: Not needed technically (vanilla waited 28 minutes);
@@ -330,7 +332,7 @@ above 4; both need patches to the game's checks, and full mode online.
    the way out of an emergency such as a misclick, and is not counted. Decided (2026-11-28), after
    building it: not worth having. Starting over stays allowed, and counted on the score screen.
 
-15. (idea, 2026-11-25; offers built 2026-11-26, the look not yet) Card rarity, as in Slay the
+15. (idea, 2026-11-25; offers and look built 2026-11-26, released in v0.7) Card rarity, as in Slay the
    Spire: Common, Uncommon and Rare, a tier for every card chosen and balanced by the community for strength, NOT the game's own rarity
    column (that drives unlocks and says nothing about strength). Rare cards are the strong ones a deck is
    built around (e.g. Sakuya's Killing Doll and Private Square); without tiers a strong card turns up as

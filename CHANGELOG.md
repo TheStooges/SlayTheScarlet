@@ -10,6 +10,9 @@ What changed in each release of Slay the Scarlet. Releases are on the
 - **The time limit is on or off** (`time_limit=true` or `false`). On, there are 30 seconds to take an
   offer.
 - "Show the deck so far" is now "Show the deck while drafting", to say where it applies.
+- **Shorter, clearer text** on the Settings screen and elsewhere, with the Japanese to match. The
+  settings' text in the translation file is grouped by menu, in the order the screen shows them.
+- The README now says the mod needs Windows 8 or newer, which 0.7 already did.
 - **Runs and `settings.ini` from 0.7 need starting over.** The rules are counted more simply, so every
   run shows that its rules have changed, and a `settings.ini` that lists settings no longer on the
   Settings screen is refused: take the new one and set it again.
