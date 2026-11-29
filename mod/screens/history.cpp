@@ -1,6 +1,5 @@
 /* A run's record as the score screen shows it: each match and what its reward changed. */
 #include <stdio.h>
-#include <string.h>
 #include "internal.h"
 
 void count_results(const sts_run *run, int *won, int *lost, int *rounds_won, int *rounds_lost)

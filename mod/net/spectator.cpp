@@ -12,7 +12,6 @@
  * A spectator is sometimes sent back to the last match to catch up on it, so the notice is tied to
  * the match the spectator is watching (the number in its replay requests, which counts the same way as
  * GAME_MATCH), not to the battle scene starting. */
-#include <stdio.h>
 #include <string.h>
 #include "internal.h"
 #include "peers.h"

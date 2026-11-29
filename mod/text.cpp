@@ -2,13 +2,11 @@
  * translation (th123e) replaced its data files, so the card names tell which one is running.
  * Translations are written in data/lang/<code>.txt, in UTF-8, built into the DLL (embedded.cpp),
  * and converted to the game's Shift-JIS when loaded. Without a translation, text stays in English. */
-#include <stdio.h>
 #include <stdlib.h>
 #include "internal.h"
 
 extern "C" {
 #include "lang.h"
-#include "util.h"
 }
 
 #define SHIFT_JIS_CODE_PAGE 932

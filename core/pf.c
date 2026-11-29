@@ -107,25 +107,3 @@ sts_pf_status sts_pf_load(const char *path, sts_profile *out, size_t *consumed)
     free(buf);
     return status;
 }
-
-sts_pf_status sts_pf_save(const char *path, const sts_profile *profile)
-{
-    size_t count = sts_pf_size(profile);
-    uint8_t *buf = (uint8_t *)malloc(count);
-    FILE *file;
-    sts_pf_status status = STS_PF_OK;
-
-    if (!buf)
-        return STS_PF_IO;
-    if (sts_pf_serialize(profile, buf, count) != count) {
-        free(buf);
-        return STS_PF_IO;
-    }
-    file = fopen(path, "wb");
-    if (!file || fwrite(buf, 1, count, file) != count)
-        status = STS_PF_IO;
-    if (file)
-        fclose(file);
-    free(buf);
-    return status;
-}

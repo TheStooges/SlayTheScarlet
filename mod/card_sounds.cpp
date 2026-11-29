@@ -4,8 +4,6 @@
  *
  * The files load through the game's sound manager the first time they are needed, and stay loaded
  * until card_sounds_release. */
-#include <stdio.h>
-#include <string.h>
 #include "internal.h"
 
 /* The game's sound manager, which SokuLib keeps with its texture functions (load 0x401AF0, play

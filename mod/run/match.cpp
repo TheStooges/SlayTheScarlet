@@ -1,6 +1,5 @@
 /* Keeping the run deck in place from one scene to the next, and working out whether a
  * finished match earned a reward. */
-#include <stdio.h>
 #include <string.h>
 #include "internal.h"
 #include "netlog.h"

@@ -517,18 +517,6 @@ int peers_opponent_shares(void)
     return found;
 }
 
-int peers_has_mod(peer_relation relation)
-{
-    int wau, found = 0;
-
-    EnterCriticalSection(&g_lock);
-    for (wau = 0; wau < MAX_PEERS && !found; wau++)
-        found = g_peers[wau].used && g_peers[wau].relation == relation && g_peers[wau].heard_from
-            && g_peers[wau].same_protocol;
-    LeaveCriticalSection(&g_lock);
-    return found;
-}
-
 static void write_header(unsigned char *packet, int kind)
 {
     packet[0] = MOD_PACKET_TYPE;

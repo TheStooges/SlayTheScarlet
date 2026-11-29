@@ -2,7 +2,6 @@
  * IPs: only packet types, lengths and the decks in GAME_MATCH. */
 #include <SokuLib.hpp>
 #include <windows.h>
-#include <stdio.h>
 #include <string.h>
 #include "format.h"
 #include "netlog.h"

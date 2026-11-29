@@ -1,7 +1,6 @@
 /* sts.log, next to the DLL. */
 #include <stdarg.h>
 #include <stdio.h>
-#include <string.h>
 #include "internal.h"
 
 /* The log is also written from the threads that handle packets. */

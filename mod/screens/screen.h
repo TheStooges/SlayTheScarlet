@@ -5,7 +5,7 @@
 
 #include <SokuLib.hpp>
 
-/* Sets the folder holding cards.csv, settings.ini and run saves. Ends in a backslash. */
+/* Sets the folder holding settings.ini, the log and the run saves. Ends in a backslash. */
 void screen_set_dir(const char *dir);
 
 int screen_is_open(void);

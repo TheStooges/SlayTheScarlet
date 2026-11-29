@@ -1419,7 +1419,6 @@ static int count_of_kind(int character, int kind)
 /* The rows of the gallery's first screen. Unlock the gallery sits apart from the kinds of card. */
 #define GALLERY_KIND_Y(index) (70 + (index) * 44 + ((index) == GALLERY_UNLOCK_ROW ? 16 : 0))
 
-
 static void rebuild_gallery_kinds(void)
 {
     char line[128];

@@ -23,7 +23,7 @@ typedef struct {
 typedef enum {
     STS_PF_OK = 0,
     STS_PF_TRUNCATED,  /* data ended before all 80 decks were read */
-    STS_PF_IO          /* file could not be opened, read or written */
+    STS_PF_IO          /* file could not be opened or read */
 } sts_pf_status;
 
 /* Parses a profile from memory. *consumed (if non-NULL) is set to the number of bytes
@@ -38,7 +38,6 @@ size_t sts_pf_size(const sts_profile *profile);
 size_t sts_pf_serialize(const sts_profile *profile, uint8_t *buf, size_t cap);
 
 sts_pf_status sts_pf_load(const char *path, sts_profile *out, size_t *consumed);
-sts_pf_status sts_pf_save(const char *path, const sts_profile *profile);
 
 /* "Reimu" ... "Suwako", or "?" for an out-of-range index. */
 const char *sts_character_name(int index);

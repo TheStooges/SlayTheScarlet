@@ -94,7 +94,7 @@ static void test_lang_shipped(void)
     size_t length = 0;
     char *text = sts_read_file(STS_LANG_JA_PATH, &length);
     char sources[2048];
-    char *path;
+    char *path, *next_path;
     int line = 0, character, found = 0, wau;
     int *used;
 
@@ -119,11 +119,17 @@ static void test_lang_shipped(void)
 
     /* Every tr("...") in the mod has a translation, and every translation is still used. */
     CHECK(strlen(STS_MOD_SOURCES) > 0 && strlen(STS_MOD_SOURCES) < sizeof sources);
-    strncpy(sources, STS_MOD_SOURCES, sizeof sources - 1);
-    sources[sizeof sources - 1] = 0;
-    for (path = strtok(sources, "|"); path; path = strtok(NULL, "|")) {
-        char *source = sts_read_file(path, &length);
-        const char *cursor = source;
+    snprintf(sources, sizeof sources, "%s", STS_MOD_SOURCES);
+    /* The paths are separated by '|'. */
+    for (path = sources; path && *path; path = next_path) {
+        char *source;
+        const char *cursor;
+
+        next_path = strchr(path, '|');
+        if (next_path)
+            *next_path++ = 0;
+        source = sts_read_file(path, &length);
+        cursor = source;
         char literal[256];
 
         CHECK(source != NULL);

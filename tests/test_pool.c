@@ -5,21 +5,21 @@ static sts_card_db g_db2;
 static char g_text[8 * 1024];
 
 /* Writes the smallest complete table: one system card and one spell per character. */
-static size_t minimal_db_text(char *out)
+static size_t minimal_db_text(char *out, size_t size)
 {
     size_t count = 0;
     int character;
-    count += (size_t)sprintf(out + count, "system,0,system,1\n");
+    count += (size_t)snprintf(out + count, size - count, "system,0,system,1\n");
     for (character = 0; character < STS_NUM_CHARACTERS; character++)
-        count += (size_t)sprintf(out + count, "%s,200,spell,3\n", sts_character_name(character));
+        count += (size_t)snprintf(out + count, size - count, "%s,200,spell,3\n", sts_character_name(character));
     return count;
 }
 
 /* Parses the minimal table plus one extra line. Returns the status. */
 static sts_db_status parse_with_extra(const char *extra, int *err_line)
 {
-    size_t count = minimal_db_text(g_text);
-    count += (size_t)sprintf(g_text + count, "%s", extra);
+    size_t count = minimal_db_text(g_text, sizeof g_text);
+    count += (size_t)snprintf(g_text + count, sizeof g_text - count, "%s", extra);
     return sts_card_db_parse(g_text, count, &g_db2, err_line);
 }
 
@@ -29,8 +29,8 @@ void test_card_db_parse(void)
     size_t count;
 
     /* Comments, blank lines, CRLF endings and a missing final newline are all fine. */
-    count = minimal_db_text(g_text);
-    count += (size_t)sprintf(g_text + count, "# comment\n\r\n\nReimu,100,skill,2\r\nCirno,213,spell,5");
+    count = minimal_db_text(g_text, sizeof g_text);
+    count += (size_t)snprintf(g_text + count, sizeof g_text - count, "# comment\n\r\n\nReimu,100,skill,2\r\nCirno,213,spell,5");
     CHECK(sts_card_db_parse(g_text, count, &g_db2, &err) == STS_DB_OK);
     CHECK(g_db2.system.count == 1 && g_db2.characters[0].count == 2 && g_db2.characters[16].count == 2);
     CHECK(sts_card_db_find(&g_db2, 0, 100) != NULL && sts_card_db_find(&g_db2, 0, 100)->cost_or_slot == 2);
@@ -56,13 +56,13 @@ void test_card_db_parse(void)
     CHECK(sts_card_db_parse(g_text, 301, &g_db2, &err) == STS_DB_BAD_LINE && err == 1);
 
     /* Too many cards for one owner. */
-    count = minimal_db_text(g_text);
+    count = minimal_db_text(g_text, sizeof g_text);
     for (wau = 0; wau < STS_POOL_MAX_CARDS; wau++)
-        count += (size_t)sprintf(g_text + count, "Reimu,%d,spell,1\n", 300 + wau);
+        count += (size_t)snprintf(g_text + count, sizeof g_text - count, "Reimu,%d,spell,1\n", 300 + wau);
     CHECK(sts_card_db_parse(g_text, count, &g_db2, &err) == STS_DB_OVERFLOW);
 
     /* A table missing a character or the system list is rejected. */
-    count = (size_t)sprintf(g_text, "system,0,system,1\nReimu,100,skill,0\n");
+    count = (size_t)snprintf(g_text, sizeof g_text, "system,0,system,1\nReimu,100,skill,0\n");
     CHECK(sts_card_db_parse(g_text, count, &g_db2, &err) == STS_DB_INCOMPLETE);
     CHECK(sts_card_db_parse("", 0, &g_db2, &err) == STS_DB_INCOMPLETE);
 
@@ -169,17 +169,17 @@ void test_card_db_file(void)
 
 /* Writes rarities for the minimal table: Spiritual Strike Talisman a starter, each character's spell
  * rare, except that `reimu` replaces Reimu's line (an empty string leaves it out). */
-static size_t minimal_rarity_text(char *out, const char *reimu)
+static size_t minimal_rarity_text(char *out, size_t size, const char *reimu)
 {
     size_t count = 0;
     int character;
 
-    count += (size_t)sprintf(out + count, "# owner,id,rarity,name\nsystem,0,starter,Spiritual Strike Talisman\n");
+    count += (size_t)snprintf(out + count, size - count, "# owner,id,rarity,name\nsystem,0,starter,Spiritual Strike Talisman\n");
     for (character = 0; character < STS_NUM_CHARACTERS; character++) {
         if (character == 0)
-            count += (size_t)sprintf(out + count, "%s", reimu);
+            count += (size_t)snprintf(out + count, size - count, "%s", reimu);
         else
-            count += (size_t)sprintf(out + count, "%s,200,rare,Sign \"One, Two\"\r\n", sts_character_name(character));
+            count += (size_t)snprintf(out + count, size - count, "%s,200,rare,Sign \"One, Two\"\r\n", sts_character_name(character));
     }
     return count;
 }
@@ -188,12 +188,12 @@ static size_t minimal_rarity_text(char *out, const char *reimu)
 static sts_db_status parse_rarity_with(const char *reimu, int *err_line)
 {
     static char rarity[4096];
-    size_t count = minimal_db_text(g_text);
+    size_t count = minimal_db_text(g_text, sizeof g_text);
     size_t rarity_count;
 
     if (sts_card_db_parse(g_text, count, &g_db2, NULL) != STS_DB_OK)
         return STS_DB_IO;
-    rarity_count = minimal_rarity_text(rarity, reimu);
+    rarity_count = minimal_rarity_text(rarity, sizeof rarity, reimu);
     return sts_rarity_parse(rarity, rarity_count, &g_db2, err_line);
 }
 
@@ -202,7 +202,7 @@ void test_rarity_parse(void)
     int err = 0;
 
     /* Before any rarity, every card is common. */
-    CHECK(sts_card_db_parse(g_text, minimal_db_text(g_text), &g_db2, &err) == STS_DB_OK);
+    CHECK(sts_card_db_parse(g_text, minimal_db_text(g_text, sizeof g_text), &g_db2, &err) == STS_DB_OK);
     CHECK(sts_card_db_find(&g_db2, 0, 200)->rarity == STS_RARITY_COMMON);
 
     /* Names may hold commas and quotes, or be left out. */

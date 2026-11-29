@@ -1,6 +1,5 @@
 /* Card names and descriptions, read from the game's own files, so they are in
  * whatever language the player launched with. */
-#include <stdio.h>
 #include <string.h>
 #include "internal.h"
 
