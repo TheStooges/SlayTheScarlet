@@ -96,7 +96,7 @@ const char *settings_menu_help(int menu)
     case SETTINGS_MENU_REWARD: return tr("Card rewards and deck changes.");
     case SETTINGS_MENU_RUN:    return tr("General run settings.");
     case SETTINGS_MENU_NETPLAY: return tr("Online play and spectating.");
-    case SETTINGS_MENU_DISPLAY: return tr("What the screens show and how. None of these are rules.");
+    case SETTINGS_MENU_DISPLAY: return tr("Display settings.");
     }
     return tr("Writes the changes from every menu to settings.ini.");
 }
@@ -151,8 +151,8 @@ static int build_menu_rows(int menu, settings_row *rows)
                       tr("Which of the character's four decks the mod's deck replaces while in use."));
         add_help_line(row, tr("Your own deck stays safe in your profile and comes back afterwards."));
         row = add_row("run", "allow_rule_changes", tr("Continue after rule changes"), NULL);
-        add_value_help(row, "true", tr("On: a run made under other rules continues if its deck is legal under them."));
-        add_value_help(row, "false", tr("Off: a run made under other rules can only start over."));
+        add_value_help(row, "true", tr("On: a run made under different rules continues if its deck is still legal."));
+        add_value_help(row, "false", tr("Off: a run made under different rules can only start over."));
         break;
     case SETTINGS_MENU_NETPLAY:
         row = add_row("netplay", "share_changes", tr("Share deck changes with your opponent"), NULL);
@@ -170,7 +170,7 @@ static int build_menu_rows(int menu, settings_row *rows)
         add_value_help(row, "true", tr("On: the cursor runs over the choices."));
         add_value_help(row, "false", tr("Off: the result shows straight away."));
         add_help_line(row, tr("Only for random picks, or when time runs out."));
-        add_help_line(row, tr("Cosmetic, not a rule: the pick is the same either way."));
+        add_help_line(row, tr("This is not a rule. The roulette is cosmetic; the pick is the same either way."));
         row = add_row("draft", "show_deck", tr("Show the deck while drafting"), NULL);
         add_value_help(row, "true", tr("On: the deck so far is shown beside the draft's offers."));
         add_value_help(row, "false", tr("Off: a blind draft."));
