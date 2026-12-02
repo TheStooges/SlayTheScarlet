@@ -32,4 +32,19 @@ void test_rng(void)
         if (!seen[wau]) all_seen = 0;
     CHECK(all_seen);
     CHECK(sts_rng_below(&rng_a, 1) == 0);
+
+    /* Past 32 bits: below the bound, and reaching above 32 bits. */
+    {
+        const uint64_t bound = 0x500000003ull;
+        int above_32_bits = 0;
+
+        for (wau = 0; wau < 1000; wau++) {
+            uint64_t value = sts_rng_below64(&rng_a, bound);
+            CHECK_EACH(value < bound);
+            if (value > 0xFFFFFFFFull) above_32_bits = 1;
+        }
+        CHECK_EACH_DONE();
+        CHECK(above_32_bits);
+        CHECK(sts_rng_below64(&rng_a, 1) == 0);
+    }
 }

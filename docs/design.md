@@ -57,11 +57,11 @@ and Divine Raiment of the Dragon Fish as rare, the starter skills and spells as 
 comes from the weights alone, whatever cards are left, and a tier with no card (or that runs out
 part way) hands over to the nearest one with a weight, the lower first (rare to uncommon, then
 common), so a pick is only short when no tier has cards left. A tier with weight 0 is never offered,
-and `sts_offer_is_valid` refuses a saved offer of one. Defaults, by decision: the draft 75/24/1 with
-at most one rare card (`draft_rare_max`; worked out from the deck, so the starter's rare cards do
-not count and nothing is saved), rewards 60/30/10. The settings are always hashed, since rarity on
-is the new default; the tiers themselves are not, being built into the DLL, which the version
-handshake covers.
+and `sts_offer_is_valid` refuses a saved offer of one. Defaults, by decision: the draft 70/25/5
+(75/24/1 until 2026-12-03) with at most one rare card (`draft_rare_max`; worked out from the deck, so
+the starter's rare cards do not count and nothing is saved), rewards 60/30/10. The settings are
+always hashed, since rarity on is the new default; the tiers themselves are not, being built into
+the DLL, which the version handshake covers.
 
 A reward's tier is the same for both players of a match (by decision, 2026-11-26): if the host is
 offered rare, so is the client. The match's tier roll comes from the `u32 seed` of the host's
@@ -69,13 +69,21 @@ offered rare, so is the client. The match's tier roll comes from the `u32 seed` 
 get it without any packet of the mod's; offline, player 1 and player 2 share one local roll. Its
 remainder by the total weight picks the tier, so players with the same weights agree even when one
 of them has no cards of that tier and falls back. A match played while offers wait keeps its roll
-with the owed reward (save format 4). Only the tier is shared: cards and copies still come from each
-run's own random state. Re-rolled offers after a rule change use the run's own state.
+with the owed reward (save format 4). Re-rolled offers after a rule change use the run's own state.
 
-Copy odds (`copy_odds`, built with rarity): `even`, `falling` (4:3:2:1) or `halving` (8:4:2:1, the
-developer's choice for the default), over the copy range. A card that can only take part of the range
-(near the copy limit, or by_type's largest type) keeps the proportions of the numbers that fit:
-halving gives 1 or 2 copies 2:1, falling 4:3. The draft has none, its copies being always 1.
+The total of copies over a reward's offers is shared too (by decision, 2026-12-03), but not how it is
+spread: 4/1/1 for one player can be 2/2/2 for the other. The total is `offer_count` offers' copies
+rolled with the copy odds from the match's roll, on a stream of its own so it says nothing about the
+tier. Each player's own random state then spreads it over their offers, each way as likely as the
+copy odds would make it offer by offer, so each offer's copies still follow the copy odds. A player
+whose cards cannot take the total (near the copy limit, or with fewer offers than `offer_count`)
+gets the nearest total they can take, the lower one if two are as near. The cards come from each
+run's own random state.
+
+Copy odds (`copy_odds`, built with rarity): `even`, `falling` (4:3:2:1) or `tapering` (6:3:2:1, the
+developer's choice for the default since 2026-12-03, in place of 8:4:2:1), over the copy range. A
+card that can only take part of the range (near the copy limit, or by_type's largest type) keeps the
+proportions of the numbers that fit: tapering gives 1 or 2 copies 2:1, falling 4:3. The draft has none, its copies being always 1.
 
 Rule interpretations in `core/` that may need revisiting with the community:
 

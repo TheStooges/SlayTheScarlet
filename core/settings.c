@@ -75,7 +75,7 @@ static int card_types_of(const sts_offer_settings *offer_settings)
     return -1;
 }
 static const named_value g_copy_odds[] = {
-    {"even", STS_COPY_ODDS_EVEN}, {"falling", STS_COPY_ODDS_FALLING}, {"halving", STS_COPY_ODDS_HALVING}, {NULL, 0}
+    {"even", STS_COPY_ODDS_EVEN}, {"falling", STS_COPY_ODDS_FALLING}, {"tapering", STS_COPY_ODDS_TAPERING}, {NULL, 0}
 };
 /* The time limit is off or on, and on is STS_TIME_LIMIT_ON seconds. */
 static const named_value g_time_limits[] = {
@@ -160,9 +160,9 @@ void sts_settings_defaults(sts_settings *settings)
     settings->draft.replace = STS_REPLACE_RANDOM;
     /* Rare seldom in the draft, and at most once (draft_rare_max), by decision. */
     settings->draft.rarity = 1;
-    settings->draft.rarity_weights[STS_RARITY_COMMON] = 75;
-    settings->draft.rarity_weights[STS_RARITY_UNCOMMON] = 24;
-    settings->draft.rarity_weights[STS_RARITY_RARE] = 1;
+    settings->draft.rarity_weights[STS_RARITY_COMMON] = 70;
+    settings->draft.rarity_weights[STS_RARITY_UNCOMMON] = 25;
+    settings->draft.rarity_weights[STS_RARITY_RARE] = 5;
     settings->draft_rare_max = 1;
 
     settings->reward.mode = STS_REWARD_REPLACE;
@@ -175,7 +175,7 @@ void sts_settings_defaults(sts_settings *settings)
     settings->reward.rarity_weights[STS_RARITY_COMMON] = 60;
     settings->reward.rarity_weights[STS_RARITY_UNCOMMON] = 30;
     settings->reward.rarity_weights[STS_RARITY_RARE] = 10;
-    settings->reward.copy_odds = STS_COPY_ODDS_HALVING;
+    settings->reward.copy_odds = STS_COPY_ODDS_TAPERING;
 
     settings->who_picks = STS_WHO_BOTH;
     settings->random_chance = 50;

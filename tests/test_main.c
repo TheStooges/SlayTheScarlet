@@ -26,6 +26,7 @@ int main(void)
     test_offer_one_of_each();
     test_offer_rarity();
     test_offer_copy_odds();
+    test_offer_shared_copies();
     test_offer_no_self_replace();
     test_offer_runs();
     test_offer_apply();

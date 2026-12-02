@@ -30,3 +30,14 @@ uint32_t sts_rng_below(sts_rng *rng, uint32_t bound)
             return value % bound;
     }
 }
+
+uint64_t sts_rng_below64(sts_rng *rng, uint64_t bound)
+{
+    uint64_t threshold = (0u - bound) % bound;
+
+    for (;;) {
+        uint64_t value = ((uint64_t)sts_rng_next(rng) << 32) | sts_rng_next(rng);
+        if (value >= threshold)
+            return value % bound;
+    }
+}

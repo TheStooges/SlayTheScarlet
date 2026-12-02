@@ -965,14 +965,14 @@ static void test_settings_rarity(void)
     char text[64];
     int line = 0, wau, found;
 
-    /* Defaults: rarity on for both; the draft never offers rare; rewards halve the odds of each extra copy. */
+    /* Defaults: rarity on for both, with at most one rare card in the draft; each extra copy less likely in rewards. */
     sts_settings_defaults(&defaults);
     CHECK(defaults.draft.rarity == 1 && defaults.reward.rarity == 1);
-    CHECK(defaults.draft.rarity_weights[STS_RARITY_COMMON] == 75 && defaults.draft.rarity_weights[STS_RARITY_UNCOMMON] == 24
-          && defaults.draft.rarity_weights[STS_RARITY_RARE] == 1 && defaults.draft_rare_max == 1);
+    CHECK(defaults.draft.rarity_weights[STS_RARITY_COMMON] == 70 && defaults.draft.rarity_weights[STS_RARITY_UNCOMMON] == 25
+          && defaults.draft.rarity_weights[STS_RARITY_RARE] == 5 && defaults.draft_rare_max == 1);
     CHECK(defaults.reward.rarity_weights[STS_RARITY_COMMON] == 60 && defaults.reward.rarity_weights[STS_RARITY_UNCOMMON] == 30
           && defaults.reward.rarity_weights[STS_RARITY_RARE] == 10);
-    CHECK(defaults.reward.copy_odds == STS_COPY_ODDS_HALVING);
+    CHECK(defaults.reward.copy_odds == STS_COPY_ODDS_TAPERING);
 
     /* The file sets each of them; the draft has no copy odds, its copies being always 1. */
     CHECK(parse_ini("[draft]\nrarity=false\nrare_weight=5\n[reward]\ncopy_odds=falling\ncommon_weight=1\n"
@@ -984,8 +984,8 @@ static void test_settings_rarity(void)
     CHECK(parse_ini("[reward]\ncopy_odds=steep\n", &settings, &line) == STS_SETTINGS_BAD_VALUE);
     CHECK(parse_ini("[reward]\nrare_weight=-1\n", &settings, &line) == STS_SETTINGS_BAD_VALUE);
     CHECK(parse_ini("[draft]\ncopy_odds=even\n", &settings, &line) == STS_SETTINGS_UNKNOWN_KEY);
-    CHECK(sts_settings_get(&defaults, "reward", "copy_odds", text, sizeof text) && strcmp(text, "halving") == 0);
-    CHECK(sts_settings_get(&defaults, "draft", "uncommon_weight", text, sizeof text) && strcmp(text, "24") == 0);
+    CHECK(sts_settings_get(&defaults, "reward", "copy_odds", text, sizeof text) && strcmp(text, "tapering") == 0);
+    CHECK(sts_settings_get(&defaults, "draft", "uncommon_weight", text, sizeof text) && strcmp(text, "25") == 0);
 
     /* With rarity on, some tier needs a weight; with it off the weights do not matter. */
     settings = defaults;

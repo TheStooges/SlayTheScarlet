@@ -40,7 +40,7 @@ typedef enum {
 typedef enum {
     STS_COPY_ODDS_EVEN,     /* every number as likely */
     STS_COPY_ODDS_FALLING,  /* 4:3:2:1 for 1 to 4 copies */
-    STS_COPY_ODDS_HALVING   /* 8:4:2:1: each extra copy half as likely as one fewer */
+    STS_COPY_ODDS_TAPERING  /* 6:3:2:1: one copy half the time, each more copies less likely */
 } sts_copy_odds;
 
 /* Most offers one pick can show. */
@@ -93,10 +93,14 @@ int sts_offer_generate(const sts_card_db *db, int character, const sts_deck *dec
                        const sts_rules *rules, const sts_offer_settings *settings,
                        sts_rng *rng, sts_offer *out, int max_out);
 
-/* As sts_offer_generate, but the tier comes from tier_roll (any number; its remainder by the total
- * weight picks the tier) instead of rng. Two players given the same roll and weights get the same
- * tier, even when one of them then falls back for lack of cards. Cards and copies still come
- * from rng. */
+/* As sts_offer_generate, for the reward after a match: the tier, and the total of copies over all
+ * the offers, come from tier_roll (any number) instead of rng, so the two players of a match get the
+ * same. Its remainder by the total weight picks the tier: two players with the same weights get the
+ * same tier, even when one of them then falls back for lack of cards. The total is offer_count
+ * offers' copies rolled from tier_roll with the copy odds; each player's own rng then spreads it over
+ * their offers, weighted by the copy odds, so 4/1/1 for one player can be 2/2/2 for the other. If a
+ * player's cards cannot take that total (near the copy limit, or with fewer offers), theirs is the
+ * nearest total they can take, the lower one if two are as near. Cards still come from rng. */
 int sts_offer_generate_rolled(const sts_card_db *db, int character, const sts_deck *deck,
                               const sts_rules *rules, const sts_offer_settings *settings, uint32_t tier_roll,
                               sts_rng *rng, sts_offer *out, int max_out);

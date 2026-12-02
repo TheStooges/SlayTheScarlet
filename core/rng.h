@@ -19,4 +19,7 @@ uint32_t sts_rng_next(sts_rng *rng);
 /* Uniform value in [0, bound), without modulo bias. bound must be at least 1. */
 uint32_t sts_rng_below(sts_rng *rng, uint32_t bound);
 
+/* As sts_rng_below, for a bound past 32 bits. */
+uint64_t sts_rng_below64(sts_rng *rng, uint64_t bound);
+
 #endif

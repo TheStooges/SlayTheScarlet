@@ -887,14 +887,14 @@ void test_offer_copy_odds(void)
     CHECK(near_share(counts[1], OFFERS, 4, 10) && near_share(counts[2], OFFERS, 3, 10));
     CHECK(near_share(counts[3], OFFERS, 2, 10) && near_share(counts[4], OFFERS, 1, 10));
 
-    /* Halving: 8:4:2:1. */
-    offer_settings.copy_odds = STS_COPY_ODDS_HALVING;
+    /* Tapering: 6:3:2:1. */
+    offer_settings.copy_odds = STS_COPY_ODDS_TAPERING;
     count_copies(&rules, &offer_settings, ROLLS, counts);
-    CHECK(near_share(counts[1], OFFERS, 8, 15) && near_share(counts[2], OFFERS, 4, 15));
-    CHECK(near_share(counts[3], OFFERS, 2, 15) && near_share(counts[4], OFFERS, 1, 15));
+    CHECK(near_share(counts[1], OFFERS, 6, 12) && near_share(counts[2], OFFERS, 3, 12));
+    CHECK(near_share(counts[3], OFFERS, 2, 12) && near_share(counts[4], OFFERS, 1, 12));
 
     /* A card that can take only some of the range keeps the proportions: at most 2 copies fit with a
-     * copy limit of 2, so halving gives 1 or 2 copies 2:1, and falling 4:3. */
+     * copy limit of 2, so tapering gives 1 or 2 copies 2:1, and falling 4:3. */
     rules.copy_limit = 2;
     count_copies(&rules, &offer_settings, ROLLS, counts);
     CHECK(counts[3] == 0 && counts[4] == 0);
@@ -905,11 +905,75 @@ void test_offer_copy_odds(void)
 
     /* A fixed count stays fixed, and a range that starts above 1 is weighed from its start. */
     rules.copy_limit = 4;
-    offer_settings.copy_odds = STS_COPY_ODDS_HALVING;
+    offer_settings.copy_odds = STS_COPY_ODDS_TAPERING;
     offer_settings.copies_min = offer_settings.copies_max = 2;
     count_copies(&rules, &offer_settings, ROLLS, counts);
     CHECK(counts[2] == OFFERS);
     offer_settings.copies_max = 3;
     count_copies(&rules, &offer_settings, ROLLS, counts);
     CHECK(counts[1] == 0 && counts[4] == 0 && near_share(counts[2], OFFERS, 2, 3));
+}
+
+/* The copies of all the offers, added up. */
+static int copies_total(const sts_offer *offer, int count)
+{
+    int wau, total = 0;
+
+    for (wau = 0; wau < count; wau++)
+        total += offer[wau].copies;
+    return total;
+}
+
+/* The two players of a match get the same total of copies from the same roll, spread their own way. */
+void test_offer_shared_copies(void)
+{
+    enum { ROLLS = 20000, OFFERS = ROLLS * 3 };
+    sts_rules rules = open_rules(), capped_rules = open_rules();
+    sts_offer_settings offer_settings = add_settings();
+    sts_offer first[8], second[8], capped[8];
+    sts_deck deck;
+    sts_rng first_rng, second_rng, capped_rng;
+    int counts[5];
+    int wau, roll, first_count, second_count, capped_count, target, spreads_differ = 0;
+
+    sts_deck_clear(&deck);
+    sts_rng_seed(&first_rng, 11, 1);
+    sts_rng_seed(&second_rng, 22, 2);
+    sts_rng_seed(&capped_rng, 33, 3);
+    offer_settings.copies_max = 4;
+    offer_settings.copy_odds = STS_COPY_ODDS_TAPERING;
+    capped_rules.copy_limit = 2;   /* this player's offers take 1 or 2 copies, 3 to 6 in all */
+    memset(counts, 0, sizeof counts);
+
+    for (roll = 0; roll < ROLLS; roll++) {
+        first_count = sts_offer_generate_rolled(&g_db, 3, &deck, &rules, &offer_settings, (uint32_t)roll * 2654435761u,
+                                                &first_rng, first, 8);
+        second_count = sts_offer_generate_rolled(&g_db, 3, &deck, &rules, &offer_settings, (uint32_t)roll * 2654435761u,
+                                                 &second_rng, second, 8);
+        capped_count = sts_offer_generate_rolled(&g_db, 3, &deck, &capped_rules, &offer_settings,
+                                                 (uint32_t)roll * 2654435761u, &capped_rng, capped, 8);
+        CHECK_EACH(first_count == 3 && second_count == 3 && capped_count == 3);
+        target = copies_total(first, first_count);
+        CHECK_EACH(target >= 3 && target <= 12);
+        CHECK_EACH(copies_total(second, second_count) == target);
+        /* Too many for the capped player: the nearest total they can take. */
+        CHECK_EACH(copies_total(capped, capped_count) == (target < 6 ? target : 6));
+        for (wau = 0; wau < first_count; wau++) {
+            CHECK_EACH(first[wau].copies >= 1 && first[wau].copies <= 4);
+            CHECK_EACH(capped[wau].copies >= 1 && capped[wau].copies <= 2);
+            if (first[wau].copies != second[wau].copies)
+                spreads_differ = 1;
+            counts[first[wau].copies]++;
+        }
+    }
+    CHECK_EACH_DONE();
+    CHECK(spreads_differ);
+    /* A shared total, then a spread weighted by the odds, still gives each offer the copy odds. */
+    CHECK(near_share(counts[1], OFFERS, 6, 12) && near_share(counts[2], OFFERS, 3, 12));
+    CHECK(near_share(counts[3], OFFERS, 2, 12) && near_share(counts[4], OFFERS, 1, 12));
+
+    /* A fixed count of copies has nothing to spread. */
+    offer_settings.copies_max = 1;
+    first_count = sts_offer_generate_rolled(&g_db, 3, &deck, &rules, &offer_settings, 99, &first_rng, first, 8);
+    CHECK(first_count == 3 && copies_total(first, first_count) == 3);
 }
