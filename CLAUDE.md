@@ -39,8 +39,9 @@ them with `sts_settings_parse_all`.
 - Opponent visibility of picks: dropped by decision (2026-11-25). Seeing the changes afterwards
   (`[netplay] share_changes`, v0.6) is enough; live picks would be much work for little gain.
 - Opponent deck display: change only / full deck. Kept, undecided; perhaps only at the end of a run,
-  beside the run endings of item 12 in docs/roadmap.md.
-- Items on/off; item definitions loaded from a data file, not compiled in
+  beside the run endings of item 12 in docs/roadmap.md. Not in the code until it is built.
+- Items on/off; item definitions loaded from a data file, not compiled in. Not in the code until
+  items are built.
 
 Offer generation must filter the card pool *before* rolling (never offer a card that would break
 the copy limit or deck bounds), rather than rerolling on failure.

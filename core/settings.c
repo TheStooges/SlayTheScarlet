@@ -77,9 +77,6 @@ static int card_types_of(const sts_offer_settings *offer_settings)
 static const named_value g_copy_odds[] = {
     {"even", STS_COPY_ODDS_EVEN}, {"falling", STS_COPY_ODDS_FALLING}, {"halving", STS_COPY_ODDS_HALVING}, {NULL, 0}
 };
-static const named_value g_opponent[] = {
-    {"change", STS_OPPONENT_DECK_CHANGE}, {"full", STS_OPPONENT_DECK_FULL}, {NULL, 0}
-};
 /* The time limit is off or on, and on is STS_TIME_LIMIT_ON seconds. */
 static const named_value g_time_limits[] = {
     {"false", 0}, {"true", STS_TIME_LIMIT_ON}, {NULL, 0}
@@ -183,8 +180,6 @@ void sts_settings_defaults(sts_settings *settings)
     settings->who_picks = STS_WHO_BOTH;
     settings->random_chance = 50;
     settings->time_limit = STS_TIME_LIMIT_DEFAULT;
-    settings->opponent_deck = STS_OPPONENT_DECK_CHANGE;
-    settings->items_enabled = 0;
     settings->allow_rule_changes = 0;
     settings->run_deck = 1;
     settings->run_ends = STS_RUN_ENDS_NEVER;
@@ -290,10 +285,8 @@ static const setting_def g_setting_defs[] = {
     NAMED_SETTING("reward", "replacement", USE_RULE, reward.replace, g_replace),
     NAMED_SETTING("reward", "time_limit", USE_RULE, time_limit, g_time_limits),
     BOOL_SETTING("reward", "roulette", USE_PREFERENCE, reward_roulette),
-    NAMED_SETTING("netplay", "opponent_deck", USE_CODE_ONLY, opponent_deck, g_opponent),
     BOOL_SETTING("netplay", "share_changes", USE_PREFERENCE, share_changes),
     BOOL_SETTING("netplay", "spectator_changes", USE_PREFERENCE, spectator_changes),
-    BOOL_SETTING("items", "enabled", USE_CODE_ONLY, items_enabled),
     NAMED_SETTING("run", "ends", USE_RULE, run_ends, g_run_ends),
     INT_SETTING("run", "ends_after", USE_RULE, run_ends_after, 1, STS_RUN_ENDS_AFTER_MAX),
     {"run", "seed", USE_RULE, KIND_SEED, FIELD(seed), NULL, 0, 0, 1, NO_FIELD, NO_FIELD},
@@ -305,7 +298,7 @@ static const setting_def g_setting_defs[] = {
 #define KEY_NAME_SIZE 24
 
 /* The sections, in the order the file has them. */
-static const char *const g_sections[] = {"deck", "draft", "starter", "reward", "netplay", "items", "run", "sound"};
+static const char *const g_sections[] = {"deck", "draft", "starter", "reward", "netplay", "run", "sound"};
 #define SECTION_COUNT ((int)(sizeof g_sections / sizeof g_sections[0]))
 
 static int section_index(const char *name)
@@ -765,7 +758,6 @@ void sts_settings_force_compatible(sts_settings *settings)
 
     sts_settings_defaults(&defaults);
     settings->rules = defaults.rules;
-    settings->items_enabled = 0;
 
     /* Add and remove change the deck size, which a vanilla opponent cannot accept. */
     if (settings->reward.mode == STS_REWARD_ADD || settings->reward.mode == STS_REWARD_REMOVE)
@@ -834,8 +826,6 @@ uint32_t sts_settings_hash(const sts_settings *settings)
     hash = hash_offer(hash, &settings->reward);
     hash = hash_int(hash, settings->draft_rare_max);
     hash = hash_int(hash, (int)settings->who_picks);
-    hash = hash_int(hash, (int)settings->opponent_deck);
-    hash = hash_int(hash, settings->items_enabled);
     hash = hash_int(hash, settings->starter_enabled);
     hash = hash_starter_list(hash, &settings->starter_common);
     for (character = 0; character < STS_NUM_CHARACTERS; character++)

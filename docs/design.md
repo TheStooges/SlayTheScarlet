@@ -33,11 +33,13 @@ other values.
 
 settings.ini matches the settings screen (by decision, 2026-11-26): it takes only the screen's
 settings, and only the values the screen offers. Deck size and copy limit, cards per pick and per
-offer, copies and copy odds, rarity and its weights, `random_chance`,
-`opponent_deck`, items and `card_sounds` are settings only code sets, as are reward modes add and
-remove, `who_picks=random` and the mostly_* card types. A file that lists them is refused, as with a
-typo (`sts_settings_parse`). `sts_settings_parse_all` takes them all, for tests and for code such as
-items later. They are still in the fingerprint, and runs do not save them, since they cannot differ.
+offer, copies and copy odds, rarity and its weights, `random_chance`, and `card_sounds` are settings
+only code sets, as are reward modes add and remove, `who_picks=random` and the mostly_* card types. A
+file that lists them is refused, as with a typo (`sts_settings_parse`). `sts_settings_parse_all` takes
+them all, for tests and for code such as items later. They are still in the fingerprint, and runs do
+not save them, since they cannot differ. Settings for features not built yet stay out of the code (by
+decision, 2026-12-02): items on/off and the opponent's deck display (`[items] enabled`, `[netplay]
+opponent_deck`) were removed, and come back with their features.
 Every setting is one row of `g_setting_defs` in `core/settings.c`: its section and key, whether it is
 code-only, a rule (which runs save), or a preference, its kind, its field, and its step range. Parsing,
 the screen, the rules a run saves, and rewriting the file all read that table.

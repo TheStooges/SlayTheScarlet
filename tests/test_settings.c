@@ -33,7 +33,6 @@ static void test_settings_defaults(void)
     CHECK(defaults.draft.offer_count == 3 && defaults.draft.mode == STS_REWARD_ADD);
     CHECK(defaults.draft.copies_min == 1 && defaults.draft.copies_max == 1);
     CHECK(sts_settings_draft_length(&defaults, 0) == 20);
-    CHECK(defaults.opponent_deck == STS_OPPONENT_DECK_CHANGE && defaults.items_enabled == 0);
     CHECK(sts_settings_load(STS_SETTINGS_PATH, &settings, &line) == STS_SETTINGS_OK);
     CHECK(sts_settings_hash(&settings) == sts_settings_hash(&defaults));
 
@@ -63,8 +62,7 @@ static void test_settings_every_key(void)
                     "[draft]\noffers=4\ncard_types=mostly_spell\n"
                     "[reward]\nmode=add\nwho_picks=loser\noffers=5\ncopies_min=2\ncopies_max=3\n"
                     "card_types=one_of_each\nreplacement=by_type\n"
-                    "[netplay]\nopponent_deck=full\n"
-                    "[items]\nenabled=true\n", &settings, &line) == STS_SETTINGS_OK);
+                    "[netplay]\nshare_changes=true\n", &settings, &line) == STS_SETTINGS_OK);
     CHECK(settings.rules.deck_min == 15 && settings.rules.deck_max == 25 && settings.rules.copy_limit == 3);
     CHECK(settings.draft.offer_count == 4);
     CHECK(settings.draft.style == STS_OFFER_WEIGHTED && settings.draft.weights[STS_CARD_SPELL] == 4
@@ -73,8 +71,7 @@ static void test_settings_every_key(void)
           && settings.reward.offer_count == 5);
     CHECK(settings.reward.copies_min == 2 && settings.reward.copies_max == 3);
     CHECK(settings.reward.style == STS_OFFER_ONE_OF_EACH && settings.reward.replace == STS_REPLACE_BY_TYPE);
-    CHECK(settings.opponent_deck == STS_OPPONENT_DECK_FULL);
-    CHECK(settings.items_enabled == 1);
+    CHECK(settings.share_changes == 1);
     CHECK(sts_settings_validate(&settings) == NULL);
 }
 
@@ -161,7 +158,10 @@ static void test_settings_errors(void)
     CHECK(parse_ini("[deck]\nsize_min=99999\n", &settings, &line) == STS_SETTINGS_BAD_VALUE);
     CHECK(parse_ini("[reward]\nmode=gamble\n", &settings, &line) == STS_SETTINGS_BAD_VALUE);
     CHECK(parse_ini("[reward]\ncard_types=trap\n", &settings, &line) == STS_SETTINGS_BAD_VALUE);
-    CHECK(parse_ini("[items]\nenabled=1\n", &settings, &line) == STS_SETTINGS_BAD_VALUE);
+    CHECK(parse_ini("[netplay]\nshare_changes=1\n", &settings, &line) == STS_SETTINGS_BAD_VALUE);
+    /* Settings that are not built yet are unknown, as is their section. */
+    CHECK(parse_ini("[netplay]\nopponent_deck=full\n", &settings, &line) == STS_SETTINGS_UNKNOWN_KEY);
+    CHECK(parse_ini("[items]\nenabled=true\n", &settings, &line) == STS_SETTINGS_UNKNOWN_SECTION);
     CHECK(sts_settings_load("no/such/file.ini", &settings, &line) == STS_SETTINGS_IO);
     CHECK(sts_settings_hash(&settings) == sts_settings_hash(&defaults));    /* defaults even so */
     CHECK(strcmp(sts_settings_status_str(STS_SETTINGS_BAD_VALUE), "bad value") == 0);
@@ -262,8 +262,6 @@ static void test_settings_fingerprint(void)
     HASH_DIFFERS(draft.style, STS_OFFER_ONE_OF_EACH);
     HASH_DIFFERS(draft.weights[STS_CARD_SPELL], 2);
     HASH_DIFFERS(who_picks, STS_WHO_WINNER);
-    HASH_DIFFERS(opponent_deck, STS_OPPONENT_DECK_FULL);
-    HASH_DIFFERS(items_enabled, 1);
 #undef HASH_DIFFERS
 }
 
@@ -277,8 +275,8 @@ static void test_settings_compatible(void)
         "[deck]\nsize_min=15\nsize_max=30\n[reward]\nmode=add\n",
         "[deck]\nsize_min=10\nsize_max=10\n",
         "[deck]\nsize_max=40\n[reward]\ncopies_min=2\ncopies_max=2\n",
-        "[deck]\ncopy_limit=2\n[reward]\nmode=remove\ncopies_max=2\n[items]\nenabled=true\n",
-        "[deck]\nsize_min=15\nsize_max=30\n[reward]\nmode=skip\n[netplay]\nopponent_deck=full\n",
+        "[deck]\ncopy_limit=2\n[reward]\nmode=remove\ncopies_max=2\n",
+        "[deck]\nsize_min=15\nsize_max=30\n[reward]\nmode=skip\n",
     };
     size_t wau;
 
@@ -288,7 +286,6 @@ static void test_settings_compatible(void)
         sts_settings_force_compatible(&settings);
         CHECK(sts_settings_validate(&settings) == NULL);
         CHECK(settings.rules.deck_min == 20 && settings.rules.deck_max == 20 && settings.rules.copy_limit == 4);
-        CHECK(settings.items_enabled == 0);
         CHECK(settings.reward.mode == STS_REWARD_REPLACE || settings.reward.mode == STS_REWARD_SKIP);
     }
     CHECK(parse_ini("[reward]\nwho_picks=nobody\n", &settings, &line) == STS_SETTINGS_BAD_VALUE);
@@ -896,8 +893,8 @@ static void test_settings_file_matches_screen(void)
     static const char *const old_file =
         "[deck]\nsize_min=15\nsize_max=25\ncopy_limit=2\n[draft]\noffers=2\nrare_weight=50\n"
         "[reward]\nmode=add\nwho_picks=random\nrandom_chance=10\noffers=2\ncopies_min=2\ncopies_max=3\n"
-        "copy_odds=even\ncard_types=mostly_spell\nrarity=false\n[netplay]\n"
-        "opponent_deck=full\n[items]\nenabled=true\n[sound]\ncard_sounds=off\n";
+        "copy_odds=even\ncard_types=mostly_spell\nrarity=false\n"
+        "[sound]\ncard_sounds=off\n";
     sts_settings defaults, settings;
     size_t length = 0;
     char *shipped = sts_read_file(STS_SETTINGS_PATH, &length);
@@ -917,7 +914,8 @@ static void test_settings_file_matches_screen(void)
           == STS_SETTINGS_UNKNOWN_KEY);
     /* Code can still set them all. */
     CHECK(parse_ini(old_file, &settings, &line) == STS_SETTINGS_OK);
-    CHECK(settings.rules.copy_limit == 2 && settings.reward.mode == STS_REWARD_ADD && settings.items_enabled == 1);
+    CHECK(settings.rules.copy_limit == 2 && settings.reward.mode == STS_REWARD_ADD
+          && settings.card_sounds == STS_CARD_SOUNDS_OFF);
 
     for (wau = 0; wau < (int)(sizeof screen / sizeof screen[0]); wau++)
         CHECK_EACH(sts_settings_in_file(screen[wau][0], screen[wau][1]));
