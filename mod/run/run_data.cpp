@@ -11,7 +11,7 @@ sts_run g_run;
 
 void screen_set_dir(const char *dir)
 {
-    strncpy(g_dir, dir, sizeof g_dir - 1);
+    format_text(g_dir, "%s", dir);
 }
 
 /* A save of the selected player's, in their profile's folder. */
@@ -20,8 +20,7 @@ void run_path(char *out, size_t size, int character)
     char folder[MAX_PATH + 80];
 
     player_runs_folder(folder, sizeof folder);
-    _snprintf(out, size - 1, "%srun_%02d.sav", folder, character);
-    out[size - 1] = 0;
+    format_bounded(out, size, "%srun_%02d.sav", folder, character);
 }
 
 /* Whether a save file is there at all, even a damaged one that will not load. */

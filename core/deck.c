@@ -22,6 +22,19 @@ int sts_deck_count_of(const sts_deck *deck, uint16_t id)
     return count;
 }
 
+int sts_deck_remove_one(sts_deck *deck, uint16_t id)
+{
+    int wau;
+
+    for (wau = 0; wau < deck->count; wau++) {
+        if (deck->ids[wau] == id) {
+            deck->ids[wau] = deck->ids[--deck->count];
+            return 1;
+        }
+    }
+    return 0;
+}
+
 void sts_deck_sort(sts_deck *deck)
 {
     int wau, j;

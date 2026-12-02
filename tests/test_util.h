@@ -98,5 +98,6 @@ void test_real_profile_cards(void);
 void test_state(void);
 void test_sounds_parse(void);
 void test_sounds_file(void);
+void test_util(void);
 
 #endif

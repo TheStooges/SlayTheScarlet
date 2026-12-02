@@ -27,6 +27,9 @@ int sts_deck_add(sts_deck *deck, uint16_t id);
 
 int sts_deck_count_of(const sts_deck *deck, uint16_t id);
 
+/* Takes one copy of id out (the last card takes its place). Returns 0 if the deck has none. */
+int sts_deck_remove_one(sts_deck *deck, uint16_t id);
+
 /* Ascending by ID, as the game itself stores decks. */
 void sts_deck_sort(sts_deck *deck);
 

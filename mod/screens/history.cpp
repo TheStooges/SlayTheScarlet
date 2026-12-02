@@ -17,15 +17,14 @@ static void card_list(const uint16_t *ids, int count, char *out, size_t size)
         while (wau + copies < count && ids[wau + copies] == ids[wau])
             copies++;
         if (copies > 1)
-            written = _snprintf(out + used, size - used - 1, "%s%s x%d", used ? ", " : "", entry ? entry->name : "?", copies);
+            written = format_bounded(out + used, size - used, "%s%s x%d", used ? ", " : "", entry ? entry->name : "?", copies);
         else
-            written = _snprintf(out + used, size - used - 1, "%s%s", used ? ", " : "", entry ? entry->name : "?");
-        if (written < 0)
-            break;
+            written = format_bounded(out + used, size - used, "%s%s", used ? ", " : "", entry ? entry->name : "?");
         used += (size_t)written;
+        if (used + 1 >= size)
+            break;
         wau += copies;
     }
-    out[size - 1] = 0;
 }
 
 void describe_match(const sts_run *run, int index, char *result, size_t result_size, char *change, size_t change_size)
@@ -36,31 +35,29 @@ void describe_match(const sts_run *run, int index, char *result, size_t result_s
     char added[256], removed[256];
 
     if (final_match && record->opponent >= 0)
-        _snprintf(result, result_size - 1, record->won ? tr("Final match: won %d-%d against %s") : tr("Final match: lost %d-%d against %s"),
-                  record->rounds_won, record->rounds_lost, character_label(record->opponent));
+        format_bounded(result, result_size, record->won ? tr("Final match: won %d-%d against %s") : tr("Final match: lost %d-%d against %s"),
+                       record->rounds_won, record->rounds_lost, character_label(record->opponent));
     else if (final_match)
-        _snprintf(result, result_size - 1, record->won ? tr("Final match: won %d-%d") : tr("Final match: lost %d-%d"),
-                  record->rounds_won, record->rounds_lost);
+        format_bounded(result, result_size, record->won ? tr("Final match: won %d-%d") : tr("Final match: lost %d-%d"),
+                       record->rounds_won, record->rounds_lost);
     else if (record->opponent >= 0)
-        _snprintf(result, result_size - 1, record->won ? tr("Match %d: won %d-%d against %s") : tr("Match %d: lost %d-%d against %s"),
-                  number, record->rounds_won, record->rounds_lost, character_label(record->opponent));
+        format_bounded(result, result_size, record->won ? tr("Match %d: won %d-%d against %s") : tr("Match %d: lost %d-%d against %s"),
+                       number, record->rounds_won, record->rounds_lost, character_label(record->opponent));
     else
-        _snprintf(result, result_size - 1, record->won ? tr("Match %d: won %d-%d") : tr("Match %d: lost %d-%d"),
-                  number, record->rounds_won, record->rounds_lost);
-    result[result_size - 1] = 0;
+        format_bounded(result, result_size, record->won ? tr("Match %d: won %d-%d") : tr("Match %d: lost %d-%d"),
+                       number, record->rounds_won, record->rounds_lost);
 
     card_list(record->added, record->added_count, added, sizeof added);
     card_list(record->removed, record->removed_count, removed, sizeof removed);
     if (record->pending)
-        _snprintf(change, change_size - 1, "%s", tr("Reward still to come"));
+        format_bounded(change, change_size, "%s", tr("Reward still to come"));
     else if (final_match)
         change[0] = 0;   /* no offer, which goes without saying */
     /* What left is shown as cards on the score screen, so the line only names what came in. */
     else if (record->added_count)
-        _snprintf(change, change_size - 1, tr("In: %s"), added);
+        format_bounded(change, change_size, tr("In: %s"), added);
     else if (record->removed_count)
-        _snprintf(change, change_size - 1, tr("Out: %s"), removed);
+        format_bounded(change, change_size, tr("Out: %s"), removed);
     else
-        _snprintf(change, change_size - 1, "%s", tr("No change"));
-    change[change_size - 1] = 0;
+        format_bounded(change, change_size, "%s", tr("No change"));
 }

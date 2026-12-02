@@ -77,10 +77,6 @@ static int card_types_of(const sts_offer_settings *offer_settings)
 static const named_value g_copy_odds[] = {
     {"even", STS_COPY_ODDS_EVEN}, {"falling", STS_COPY_ODDS_FALLING}, {"halving", STS_COPY_ODDS_HALVING}, {NULL, 0}
 };
-static const named_value g_visibility[] = {
-    {"hidden", STS_VISIBILITY_HIDDEN}, {"after_confirm", STS_VISIBILITY_AFTER_CONFIRM},
-    {"live", STS_VISIBILITY_LIVE}, {NULL, 0}
-};
 static const named_value g_opponent[] = {
     {"change", STS_OPPONENT_DECK_CHANGE}, {"full", STS_OPPONENT_DECK_FULL}, {NULL, 0}
 };
@@ -187,7 +183,6 @@ void sts_settings_defaults(sts_settings *settings)
     settings->who_picks = STS_WHO_BOTH;
     settings->random_chance = 50;
     settings->time_limit = STS_TIME_LIMIT_DEFAULT;
-    settings->pick_visibility = STS_VISIBILITY_AFTER_CONFIRM;
     settings->opponent_deck = STS_OPPONENT_DECK_CHANGE;
     settings->items_enabled = 0;
     settings->allow_rule_changes = 0;
@@ -202,21 +197,14 @@ void sts_settings_defaults(sts_settings *settings)
     default_starter(settings);
 }
 
+/* The largest number a setting's text may hold; each setting checks its own range afterwards. */
+#define VALUE_MAX 1000
+
 static int set_int(const char *value, int min, int max, int *out)
 {
-    int number = 0;
-    const char *cursor = value;
+    int number;
 
-    if (!*cursor)
-        return 0;
-    for (; *cursor; cursor++) {
-        if (*cursor < '0' || *cursor > '9')
-            return 0;
-        number = number * 10 + (*cursor - '0');
-        if (number > max)
-            return 0;
-    }
-    if (number < min)
+    if (!sts_parse_digits(value, value + strlen(value), max, &number) || number < min)
         return 0;
     *out = number;
     return 1;
@@ -233,174 +221,161 @@ static int find_named(const char *value, const named_value *table, int *out)
     return 0;
 }
 
-int sts_settings_in_file(const char *section, const char *key)
-{
-    static const char *const offer_keys[] = {
-        "offers", "copies_min", "copies_max", "copy_odds", "rarity", "common_weight", "uncommon_weight", "rare_weight",
-        NULL
-    };
-    int wau;
-
-    if (strcmp(section, "deck") == 0 || strcmp(section, "items") == 0 || strcmp(section, "sound") == 0)
-        return 0;
-    if (strcmp(section, "draft") == 0 || strcmp(section, "reward") == 0)
-        for (wau = 0; offer_keys[wau]; wau++)
-            if (strcmp(key, offer_keys[wau]) == 0)
-                return 0;
-    if (strcmp(section, "reward") == 0 && strcmp(key, "random_chance") == 0)
-        return 0;
-    if (strcmp(section, "netplay") == 0 && (strcmp(key, "pick_visibility") == 0 || strcmp(key, "opponent_deck") == 0))
-        return 0;
-    return 1;
-}
-
-/* What kind of value a setting holds, and where it lives in sts_settings. Every setting is found
- * through find_setting, so parsing, the settings screen and rewriting the file agree on them. */
+/* What kind of value a setting holds. */
 typedef enum { KIND_INT, KIND_BOOL, KIND_NAMED, KIND_CARD_TYPES, KIND_SEED } value_kind;
 
+/* Who a setting is for. Code-only settings keep their defaults unless code sets them, and
+ * settings.ini refuses them (see sts_settings_in_file). The file and the screen have the others:
+ * rules, which change how a run plays, so a run saves them; and preferences, which do not. */
+typedef enum { USE_CODE_ONLY, USE_PREFERENCE, USE_RULE } setting_use;
+
+#define FIELD(member) offsetof(sts_settings, member)
+#define NO_FIELD ((size_t)-1)
+
+/* One setting: its section and key, who it is for, its kind, where it lives in sts_settings (for
+ * card_types, the whole sts_offer_settings), its names, and the range the settings screen steps an
+ * int through. A step range can narrow to another setting's value: no lower than min_from's, no
+ * higher than max_from's. */
+typedef struct {
+    const char *section, *key;
+    setting_use use;
+    value_kind kind;
+    size_t field;
+    const named_value *names;   /* KIND_BOOL, KIND_NAMED, and KIND_CARD_TYPES */
+    int step_min, step_max, step_size;
+    size_t min_from, max_from;
+} setting_def;
+
+#define INT_SETTING(section, key, use, member, low, high) \
+    {section, key, use, KIND_INT, FIELD(member), NULL, low, high, 1, NO_FIELD, NO_FIELD}
+#define BOOL_SETTING(section, key, use, member) \
+    {section, key, use, KIND_BOOL, FIELD(member), g_bool, 0, 0, 1, NO_FIELD, NO_FIELD}
+#define NAMED_SETTING(section, key, use, member, names) \
+    {section, key, use, KIND_NAMED, FIELD(member), names, 0, 0, 1, NO_FIELD, NO_FIELD}
+#define CARD_TYPES_SETTING(section, use, offers) \
+    {section, "card_types", use, KIND_CARD_TYPES, FIELD(offers), g_card_types, 0, 0, 1, NO_FIELD, NO_FIELD}
+
+/* Every setting. Parsing, the settings screen, the rules a run saves, and rewriting settings.ini
+ * all go through this table, so they agree; its order is the order a new section lists them in. */
+static const setting_def g_setting_defs[] = {
+    INT_SETTING("deck", "size_min", USE_CODE_ONLY, rules.deck_min, 1, STS_MAX_DECK),
+    INT_SETTING("deck", "size_max", USE_CODE_ONLY, rules.deck_max, 1, STS_MAX_DECK),
+    INT_SETTING("deck", "copy_limit", USE_CODE_ONLY, rules.copy_limit, 1, STS_GAME_COPY_LIMIT),
+    /* The draft's copies are always 1, so it has no copies or copy odds. */
+    INT_SETTING("draft", "offers", USE_CODE_ONLY, draft.offer_count, 1, STS_OFFER_MAX),
+    BOOL_SETTING("draft", "show_deck", USE_PREFERENCE, draft_show_deck),
+    CARD_TYPES_SETTING("draft", USE_RULE, draft),
+    BOOL_SETTING("draft", "rarity", USE_CODE_ONLY, draft.rarity),
+    INT_SETTING("draft", "common_weight", USE_CODE_ONLY, draft.rarity_weights[STS_RARITY_COMMON], 0, 100),
+    INT_SETTING("draft", "uncommon_weight", USE_CODE_ONLY, draft.rarity_weights[STS_RARITY_UNCOMMON], 0, 100),
+    INT_SETTING("draft", "rare_weight", USE_CODE_ONLY, draft.rarity_weights[STS_RARITY_RARE], 0, 100),
+    BOOL_SETTING("starter", "enabled", USE_RULE, starter_enabled),
+    NAMED_SETTING("reward", "mode", USE_RULE, reward.mode, g_modes),
+    NAMED_SETTING("reward", "who_picks", USE_RULE, who_picks, g_who),
+    {"reward", "random_chance", USE_CODE_ONLY, KIND_INT, FIELD(random_chance), NULL, 0, 100, 25, NO_FIELD, NO_FIELD},
+    INT_SETTING("reward", "offers", USE_CODE_ONLY, reward.offer_count, 1, STS_OFFER_MAX),
+    /* Fewest and most copies step only as far as each other, so the screen cannot offer a range that
+     * is upside down, and most copies no further than the copy limit. */
+    {"reward", "copies_min", USE_CODE_ONLY, KIND_INT, FIELD(reward.copies_min), NULL, 1, VALUE_MAX, 1,
+     NO_FIELD, FIELD(reward.copies_max)},
+    {"reward", "copies_max", USE_CODE_ONLY, KIND_INT, FIELD(reward.copies_max), NULL, 0, STS_GAME_COPY_LIMIT, 1,
+     FIELD(reward.copies_min), FIELD(rules.copy_limit)},
+    NAMED_SETTING("reward", "copy_odds", USE_CODE_ONLY, reward.copy_odds, g_copy_odds),
+    CARD_TYPES_SETTING("reward", USE_RULE, reward),
+    BOOL_SETTING("reward", "rarity", USE_CODE_ONLY, reward.rarity),
+    INT_SETTING("reward", "common_weight", USE_CODE_ONLY, reward.rarity_weights[STS_RARITY_COMMON], 0, 100),
+    INT_SETTING("reward", "uncommon_weight", USE_CODE_ONLY, reward.rarity_weights[STS_RARITY_UNCOMMON], 0, 100),
+    INT_SETTING("reward", "rare_weight", USE_CODE_ONLY, reward.rarity_weights[STS_RARITY_RARE], 0, 100),
+    NAMED_SETTING("reward", "offer_pick", USE_RULE, offer_pick, g_offer_picks),
+    NAMED_SETTING("reward", "replacement", USE_RULE, reward.replace, g_replace),
+    NAMED_SETTING("reward", "time_limit", USE_RULE, time_limit, g_time_limits),
+    BOOL_SETTING("reward", "roulette", USE_PREFERENCE, reward_roulette),
+    NAMED_SETTING("netplay", "opponent_deck", USE_CODE_ONLY, opponent_deck, g_opponent),
+    BOOL_SETTING("netplay", "share_changes", USE_PREFERENCE, share_changes),
+    BOOL_SETTING("netplay", "spectator_changes", USE_PREFERENCE, spectator_changes),
+    BOOL_SETTING("items", "enabled", USE_CODE_ONLY, items_enabled),
+    NAMED_SETTING("run", "ends", USE_RULE, run_ends, g_run_ends),
+    INT_SETTING("run", "ends_after", USE_RULE, run_ends_after, 1, STS_RUN_ENDS_AFTER_MAX),
+    {"run", "seed", USE_RULE, KIND_SEED, FIELD(seed), NULL, 0, 0, 1, NO_FIELD, NO_FIELD},
+    BOOL_SETTING("run", "allow_rule_changes", USE_PREFERENCE, allow_rule_changes),
+    INT_SETTING("run", "deck", USE_PREFERENCE, run_deck, 1, 4),
+    NAMED_SETTING("sound", "card_sounds", USE_CODE_ONLY, card_sounds, g_sound_modes),
+};
+#define SETTING_COUNT ((int)(sizeof g_setting_defs / sizeof g_setting_defs[0]))
+#define KEY_NAME_SIZE 24
+
+/* The sections, in the order the file has them. */
+static const char *const g_sections[] = {"deck", "draft", "starter", "reward", "netplay", "items", "run", "sound"};
+#define SECTION_COUNT ((int)(sizeof g_sections / sizeof g_sections[0]))
+
+static int section_index(const char *name)
+{
+    int wau;
+
+    for (wau = 0; wau < SECTION_COUNT; wau++)
+        if (strcmp(g_sections[wau], name) == 0)
+            return wau;
+    return -1;
+}
+
+/* The table's index of a setting, or -1 for an unknown one. */
+static int setting_index(const char *section, const char *key)
+{
+    int wau;
+
+    for (wau = 0; wau < SETTING_COUNT; wau++)
+        if (strcmp(g_setting_defs[wau].section, section) == 0 && strcmp(g_setting_defs[wau].key, key) == 0)
+            return wau;
+    return -1;
+}
+
+int sts_settings_in_file(const char *section, const char *key)
+{
+    int index = setting_index(section, key);
+
+    return index >= 0 && g_setting_defs[index].use != USE_CODE_ONLY;
+}
+
+/* A setting found in one sts_settings: where its value is, and the range the screen steps it
+ * through there. */
 typedef struct {
     value_kind kind;
     void *field;                /* int (or an enum, which is int-sized), sts_offer_settings, or a seed */
-    const named_value *names;   /* KIND_NAMED */
-    int step_min, step_max;     /* KIND_INT: the range the settings screen steps through */
-    int step_size;              /* KIND_INT: how far one step goes, 0 meaning 1 */
+    const named_value *names;
+    int step_min, step_max, step_size;
 } setting_ref;
 
 /* Enum fields are read and written as int. */
 typedef char enum_is_int_sized[sizeof(sts_who_picks) == sizeof(int) && sizeof(sts_reward_mode) == sizeof(int) ? 1 : -1];
 
-static void set_ref(setting_ref *ref, value_kind kind, void *field, const named_value *names, int step_min, int step_max)
+static int int_at(const sts_settings *settings, size_t field)
 {
-    ref->kind = kind;
-    ref->field = field;
-    ref->names = names;
-    ref->step_min = step_min;
-    ref->step_max = step_max;
-}
+    int number;
 
-/* Keys shared by [draft] and [reward]. Fewest and most copies step only as far as each other, so
- * the screen cannot offer a range that is upside down. */
-static int find_offer_setting(sts_offer_settings *offer_settings, const sts_rules *rules, const char *key,
-                              setting_ref *ref)
-{
-    int copy_limit = rules->copy_limit < STS_GAME_COPY_LIMIT ? rules->copy_limit : STS_GAME_COPY_LIMIT;
-
-    if (strcmp(key, "offers") == 0)
-        set_ref(ref, KIND_INT, &offer_settings->offer_count, NULL, 1, STS_OFFER_MAX);
-    else if (strcmp(key, "copies_min") == 0)
-        set_ref(ref, KIND_INT, &offer_settings->copies_min, NULL, 1, offer_settings->copies_max);
-    else if (strcmp(key, "copies_max") == 0)
-        set_ref(ref, KIND_INT, &offer_settings->copies_max, NULL, offer_settings->copies_min, copy_limit);
-    else if (strcmp(key, "card_types") == 0)
-        set_ref(ref, KIND_CARD_TYPES, offer_settings, g_card_types, 0, 0);
-    else if (strcmp(key, "rarity") == 0)
-        set_ref(ref, KIND_BOOL, &offer_settings->rarity, g_bool, 0, 0);
-    else if (strcmp(key, "common_weight") == 0)
-        set_ref(ref, KIND_INT, &offer_settings->rarity_weights[STS_RARITY_COMMON], NULL, 0, 100);
-    else if (strcmp(key, "uncommon_weight") == 0)
-        set_ref(ref, KIND_INT, &offer_settings->rarity_weights[STS_RARITY_UNCOMMON], NULL, 0, 100);
-    else if (strcmp(key, "rare_weight") == 0)
-        set_ref(ref, KIND_INT, &offer_settings->rarity_weights[STS_RARITY_RARE], NULL, 0, 100);
-    else if (strcmp(key, "copy_odds") == 0)
-        set_ref(ref, KIND_NAMED, &offer_settings->copy_odds, g_copy_odds, 0, 0);
-    else
-        return 0;
-    return 1;
+    memcpy(&number, (const char *)settings + field, sizeof number);
+    return number;
 }
 
 /* Finds a setting by its section and key. Returns 0 for an unknown one. */
 static int find_setting(sts_settings *settings, const char *section, const char *key, setting_ref *ref)
 {
-    memset(ref, 0, sizeof *ref);
-    if (strcmp(section, "deck") == 0) {
-        if (strcmp(key, "size_min") == 0)
-            set_ref(ref, KIND_INT, &settings->rules.deck_min, NULL, 1, STS_MAX_DECK);
-        else if (strcmp(key, "size_max") == 0)
-            set_ref(ref, KIND_INT, &settings->rules.deck_max, NULL, 1, STS_MAX_DECK);
-        else if (strcmp(key, "copy_limit") == 0)
-            set_ref(ref, KIND_INT, &settings->rules.copy_limit, NULL, 1, STS_GAME_COPY_LIMIT);
-        else
-            return 0;
-        return 1;
-    }
-    if (strcmp(section, "draft") == 0) {
-        /* The draft's copies are always 1. */
-        if (strcmp(key, "copies_min") == 0 || strcmp(key, "copies_max") == 0 || strcmp(key, "copy_odds") == 0)
-            return 0;
-        if (strcmp(key, "show_deck") == 0)
-            set_ref(ref, KIND_BOOL, &settings->draft_show_deck, g_bool, 0, 0);
-        else
-            return find_offer_setting(&settings->draft, &settings->rules, key, ref);
-        return 1;
-    }
-    if (strcmp(section, "reward") == 0) {
-        if (strcmp(key, "mode") == 0)
-            set_ref(ref, KIND_NAMED, &settings->reward.mode, g_modes, 0, 0);
-        else if (strcmp(key, "who_picks") == 0)
-            set_ref(ref, KIND_NAMED, &settings->who_picks, g_who, 0, 0);
-        else if (strcmp(key, "random_chance") == 0) {
-            set_ref(ref, KIND_INT, &settings->random_chance, NULL, 0, 100);
-            ref->step_size = 25;
-        }
-        else if (strcmp(key, "offer_pick") == 0)
-            set_ref(ref, KIND_NAMED, &settings->offer_pick, g_offer_picks, 0, 0);
-        else if (strcmp(key, "roulette") == 0)
-            set_ref(ref, KIND_BOOL, &settings->reward_roulette, g_bool, 0, 0);
-        else if (strcmp(key, "time_limit") == 0)
-            set_ref(ref, KIND_NAMED, &settings->time_limit, g_time_limits, 0, 0);
-        else if (strcmp(key, "replacement") == 0)
-            set_ref(ref, KIND_NAMED, &settings->reward.replace, g_replace, 0, 0);
-        else
-            return find_offer_setting(&settings->reward, &settings->rules, key, ref);
-        return 1;
-    }
-    if (strcmp(section, "netplay") == 0) {
-        if (strcmp(key, "pick_visibility") == 0)
-            set_ref(ref, KIND_NAMED, &settings->pick_visibility, g_visibility, 0, 0);
-        else if (strcmp(key, "opponent_deck") == 0)
-            set_ref(ref, KIND_NAMED, &settings->opponent_deck, g_opponent, 0, 0);
-        else if (strcmp(key, "share_changes") == 0)
-            set_ref(ref, KIND_BOOL, &settings->share_changes, g_bool, 0, 0);
-        else if (strcmp(key, "spectator_changes") == 0)
-            set_ref(ref, KIND_BOOL, &settings->spectator_changes, g_bool, 0, 0);
-        else
-            return 0;
-        return 1;
-    }
-    if (strcmp(section, "items") == 0) {
-        if (strcmp(key, "enabled") != 0)
-            return 0;
-        set_ref(ref, KIND_BOOL, &settings->items_enabled, g_bool, 0, 0);
-        return 1;
-    }
-    if (strcmp(section, "starter") == 0) {
-        if (strcmp(key, "enabled") != 0)
-            return 0;
-        set_ref(ref, KIND_BOOL, &settings->starter_enabled, g_bool, 0, 0);
-        return 1;
-    }
-    if (strcmp(section, "sound") == 0) {
-        if (strcmp(key, "card_sounds") != 0)
-            return 0;
-        set_ref(ref, KIND_NAMED, &settings->card_sounds, g_sound_modes, 0, 0);
-        return 1;
-    }
-    if (strcmp(section, "run") == 0) {
-        if (strcmp(key, "allow_rule_changes") == 0)
-            set_ref(ref, KIND_BOOL, &settings->allow_rule_changes, g_bool, 0, 0);
-        else if (strcmp(key, "deck") == 0)
-            set_ref(ref, KIND_INT, &settings->run_deck, NULL, 1, 4);
-        else if (strcmp(key, "ends") == 0)
-            set_ref(ref, KIND_NAMED, &settings->run_ends, g_run_ends, 0, 0);
-        else if (strcmp(key, "ends_after") == 0)
-            set_ref(ref, KIND_INT, &settings->run_ends_after, NULL, 1, STS_RUN_ENDS_AFTER_MAX);
-        else if (strcmp(key, "seed") == 0)
-            set_ref(ref, KIND_SEED, settings->seed, NULL, 0, 0);
-        else
-            return 0;
-        return 1;
-    }
-    return 0;
+    int index = setting_index(section, key);
+    const setting_def *def;
+
+    if (index < 0)
+        return 0;
+    def = &g_setting_defs[index];
+    ref->kind = def->kind;
+    ref->field = (char *)settings + def->field;
+    ref->names = def->names;
+    ref->step_min = def->step_min;
+    ref->step_max = def->step_max;
+    ref->step_size = def->step_size;
+    if (def->min_from != NO_FIELD && int_at(settings, def->min_from) > ref->step_min)
+        ref->step_min = int_at(settings, def->min_from);
+    if (def->max_from != NO_FIELD && int_at(settings, def->max_from) < ref->step_max)
+        ref->step_max = int_at(settings, def->max_from);
+    return 1;
 }
 
 static int read_number(const setting_ref *ref)
@@ -423,7 +398,7 @@ static int set_from_text(const setting_ref *ref, char *value)
 
     switch (ref->kind) {
     case KIND_INT:
-        if (!set_int(value, 0, 1000, &number))
+        if (!set_int(value, 0, VALUE_MAX, &number))
             return 0;
         write_number(ref, number);
         return 1;
@@ -452,7 +427,7 @@ static int set_from_text(const setting_ref *ref, char *value)
                   || letter == '-' || letter == '_'))
                 return 0;
         }
-        strcpy((char *)ref->field, value);
+        memcpy(ref->field, value, length + 1);
         return 1;
     }
     }
@@ -467,17 +442,17 @@ static void format_value(const setting_ref *ref, char *out, size_t size)
     text[0] = 0;
     switch (ref->kind) {
     case KIND_INT:
-        sprintf(text, "%d", read_number(ref));
+        snprintf(text, sizeof text, "%d", read_number(ref));
         break;
     case KIND_BOOL:
     case KIND_NAMED: {
         const named_value *entry;
         int number = read_number(ref);
 
-        sprintf(text, "%d", number);
+        snprintf(text, sizeof text, "%d", number);
         for (entry = ref->names; entry->name; entry++) {
             if (entry->value == number) {
-                strcpy(text, entry->name);
+                snprintf(text, sizeof text, "%s", entry->name);
                 break;
             }
         }
@@ -486,17 +461,15 @@ static void format_value(const setting_ref *ref, char *out, size_t size)
     case KIND_CARD_TYPES: {
         int value = card_types_of((const sts_offer_settings *)ref->field);
 
-        strcpy(text, value >= 0 ? g_card_types[value].name : "custom");
+        snprintf(text, sizeof text, "%s", value >= 0 ? g_card_types[value].name : "custom");
         break;
     }
     case KIND_SEED:
-        strcpy(text, (const char *)ref->field);
+        snprintf(text, sizeof text, "%s", (const char *)ref->field);
         break;
     }
-    if (size > 0) {
-        strncpy(out, text, size - 1);
-        out[size - 1] = 0;
-    }
+    if (size > 0)
+        snprintf(out, size, "%s", text);
 }
 
 /* Returns -1 for an unknown key, else success (1) or a bad value (0). */
@@ -507,13 +480,6 @@ static int set_key(sts_settings *settings, const char *section, const char *key,
     if (!find_setting(settings, section, key, &ref))
         return -1;
     return set_from_text(&ref, value);
-}
-
-static int known_section(const char *name)
-{
-    return strcmp(name, "deck") == 0 || strcmp(name, "draft") == 0 || strcmp(name, "reward") == 0
-        || strcmp(name, "netplay") == 0 || strcmp(name, "items") == 0 || strcmp(name, "starter") == 0
-        || strcmp(name, "run") == 0 || strcmp(name, "sound") == 0;
 }
 
 static char *trim(char *text)
@@ -542,11 +508,9 @@ static sts_settings_status parse_line(char *line, char *section, size_t section_
             return STS_SETTINGS_BAD_LINE;
         line[count - 1] = 0;
         line++;
-        if (!known_section(line))
+        if (section_index(line) < 0 || strlen(line) >= section_size)
             return STS_SETTINGS_UNKNOWN_SECTION;
-        if (strlen(line) >= section_size)
-            return STS_SETTINGS_UNKNOWN_SECTION;
-        strcpy(section, line);
+        snprintf(section, section_size, "%s", line);
         return STS_SETTINGS_OK;
     }
     equals = strchr(line, '=');
@@ -583,20 +547,16 @@ static sts_settings_status parse_text(const char *text, size_t len, sts_settings
 
     while (pos < len) {
         char line[MAX_LINE];
-        size_t start = pos, length;
+        size_t length, start = sts_next_line(text, len, &pos, &length);
         sts_settings_status status;
 
-        while (pos < len && text[pos] != '\n')
-            pos++;
-        length = pos - start;
-        pos++;
         line_no++;
         if (length >= MAX_LINE) {
             /* A long comment is harmless; a long setting would be truncated into nonsense. */
-            size_t k = start;
-            while (k < start + length && (text[k] == ' ' || text[k] == '\t'))
-                k++;
-            if (text[k] == '#' || text[k] == ';')
+            size_t first = start;
+            while (first < start + length && (text[first] == ' ' || text[first] == '\t'))
+                first++;
+            if (text[first] == '#' || text[first] == ';')
                 continue;
             if (err_line)
                 *err_line = line_no;
@@ -789,11 +749,11 @@ const char *sts_settings_validate(const sts_settings *settings)
     case STS_PROBLEM_RUN_DECK:          return "deck must be from 1 to 4";
     case STS_PROBLEM_STARTER_TOO_BIG:
         name = sts_character_name(info.character);
-        sprintf(message, "%s's starter has more cards than size_max", name);
+        snprintf(message, sizeof message, "%s's starter has more cards than size_max", name);
         return message;
     case STS_PROBLEM_STARTER_COPIES:
         name = sts_character_name(info.character);
-        sprintf(message, "%s's starter has more than copy_limit copies of card %d", name, info.number);
+        snprintf(message, sizeof message, "%s's starter has more than copy_limit copies of card %d", name, info.number);
         return message;
     }
     return "unknown problem";
@@ -874,7 +834,6 @@ uint32_t sts_settings_hash(const sts_settings *settings)
     hash = hash_offer(hash, &settings->reward);
     hash = hash_int(hash, settings->draft_rare_max);
     hash = hash_int(hash, (int)settings->who_picks);
-    hash = hash_int(hash, (int)settings->pick_visibility);
     hash = hash_int(hash, (int)settings->opponent_deck);
     hash = hash_int(hash, settings->items_enabled);
     hash = hash_int(hash, settings->starter_enabled);
@@ -889,51 +848,6 @@ uint32_t sts_settings_hash(const sts_settings *settings)
     hash = hash_int(hash, settings->time_limit);
     hash = hash_int(hash, (int)strlen(settings->seed));
     return sts_fnv1a(hash, settings->seed, strlen(settings->seed));
-}
-
-/* Every setting, in the order a new section lists them. */
-typedef struct {
-    const char *section;
-    const char *key;
-} setting_key;
-
-static const setting_key g_keys[] = {
-    {"deck", "size_min"}, {"deck", "size_max"}, {"deck", "copy_limit"},
-    {"draft", "offers"}, {"draft", "show_deck"}, {"draft", "card_types"}, {"draft", "rarity"},
-    {"draft", "common_weight"}, {"draft", "uncommon_weight"}, {"draft", "rare_weight"},
-    {"starter", "enabled"},
-    {"reward", "mode"}, {"reward", "who_picks"}, {"reward", "random_chance"}, {"reward", "offers"}, {"reward", "copies_min"},
-    {"reward", "copies_max"}, {"reward", "copy_odds"}, {"reward", "card_types"}, {"reward", "rarity"},
-    {"reward", "common_weight"}, {"reward", "uncommon_weight"}, {"reward", "rare_weight"},
-    {"reward", "offer_pick"}, {"reward", "replacement"},
-    {"reward", "time_limit"}, {"reward", "roulette"},
-    {"netplay", "pick_visibility"}, {"netplay", "opponent_deck"}, {"netplay", "share_changes"},
-    {"netplay", "spectator_changes"},
-    {"items", "enabled"},
-    {"run", "ends"}, {"run", "ends_after"}, {"run", "seed"}, {"run", "allow_rule_changes"}, {"run", "deck"},
-    {"sound", "card_sounds"},
-};
-#define KEY_COUNT ((int)(sizeof g_keys / sizeof g_keys[0]))
-#define KEY_NAME_SIZE 24
-
-static const char *const g_sections[] = {"deck", "draft", "starter", "reward", "netplay", "items", "run", "sound"};
-#define SECTION_COUNT ((int)(sizeof g_sections / sizeof g_sections[0]))
-
-/* The index-th setting: its section, and its key copied into key. */
-static const char *key_at(int index, char *key)
-{
-    strcpy(key, g_keys[index].key);
-    return g_keys[index].section;
-}
-
-static int section_index(const char *name)
-{
-    int wau;
-
-    for (wau = 0; wau < SECTION_COUNT; wau++)
-        if (strcmp(g_sections[wau], name) == 0)
-            return wau;
-    return -1;
 }
 
 int sts_settings_get(const sts_settings *settings, const char *section, const char *key, char *out, size_t size)
@@ -955,9 +869,11 @@ sts_settings_status sts_settings_set(sts_settings *settings, const char *section
     setting_ref ref;
     sts_settings trial;
 
-    if (strlen(value) >= sizeof copy)
+    size_t length = strlen(value);
+
+    if (length >= sizeof copy)
         return STS_SETTINGS_BAD_VALUE;
-    strcpy(copy, value);
+    memcpy(copy, value, length + 1);
     /* A bad value leaves the settings as they were, even one that failed part way. */
     trial = *settings;
     if (!find_setting(&trial, section, key, &ref))
@@ -1039,40 +955,27 @@ int sts_settings_step(sts_settings *settings, const char *section, const char *k
 
 int sts_settings_equal(const sts_settings *first, const sts_settings *second)
 {
-    char key[KEY_NAME_SIZE], first_value[VALUE_SIZE], second_value[VALUE_SIZE];
+    char first_value[VALUE_SIZE], second_value[VALUE_SIZE];
     int wau;
 
-    for (wau = 0; wau < KEY_COUNT; wau++) {
-        const char *section = key_at(wau, key);
+    for (wau = 0; wau < SETTING_COUNT; wau++) {
+        const setting_def *def = &g_setting_defs[wau];
 
-        sts_settings_get(first, section, key, first_value, sizeof first_value);
-        sts_settings_get(second, section, key, second_value, sizeof second_value);
+        sts_settings_get(first, def->section, def->key, first_value, sizeof first_value);
+        sts_settings_get(second, def->section, def->key, second_value, sizeof second_value);
         if (strcmp(first_value, second_value) != 0)
             return 0;
     }
     return 1;
 }
 
-/* Settings that say how to play rather than being rules, so a run does not save them. */
-static int is_rule_key(int index)
-{
-    return sts_settings_in_file(g_keys[index].section, g_keys[index].key)
-        && !(strcmp(g_keys[index].section, "draft") == 0 && strcmp(g_keys[index].key, "show_deck") == 0)
-        && !(strcmp(g_keys[index].section, "reward") == 0 && strcmp(g_keys[index].key, "roulette") == 0)
-        && strcmp(g_keys[index].section, "sound") != 0
-        && !(strcmp(g_keys[index].section, "netplay") == 0 && strcmp(g_keys[index].key, "share_changes") == 0)
-        && !(strcmp(g_keys[index].section, "netplay") == 0 && strcmp(g_keys[index].key, "spectator_changes") == 0)
-        && !(strcmp(g_keys[index].section, "run") == 0 && strcmp(g_keys[index].key, "allow_rule_changes") == 0)
-        && !(strcmp(g_keys[index].section, "run") == 0 && strcmp(g_keys[index].key, "deck") == 0);
-}
-
-/* The index of the index-th rule in g_keys, or -1. */
+/* The table's index of the index-th rule, or -1. */
 static int rule_key_index(int index)
 {
     int wau;
 
-    for (wau = 0; wau < KEY_COUNT; wau++)
-        if (is_rule_key(wau) && index-- == 0)
+    for (wau = 0; wau < SETTING_COUNT; wau++)
+        if (g_setting_defs[wau].use == USE_RULE && index-- == 0)
             return wau;
     return -1;
 }
@@ -1081,8 +984,8 @@ int sts_settings_rule_count(void)
 {
     int wau, count = 0;
 
-    for (wau = 0; wau < KEY_COUNT; wau++)
-        count += is_rule_key(wau);
+    for (wau = 0; wau < SETTING_COUNT; wau++)
+        count += g_setting_defs[wau].use == USE_RULE;
     return count;
 }
 
@@ -1092,9 +995,9 @@ int sts_settings_rule_text(const sts_settings *settings, int index, char *out, s
     int key = rule_key_index(index);
     int written;
 
-    if (key < 0 || !sts_settings_get(settings, g_keys[key].section, g_keys[key].key, value, sizeof value))
+    if (key < 0 || !sts_settings_get(settings, g_setting_defs[key].section, g_setting_defs[key].key, value, sizeof value))
         return 0;
-    written = snprintf(out, size, "%s.%s=%s", g_keys[key].section, g_keys[key].key, value);
+    written = snprintf(out, size, "%s.%s=%s", g_setting_defs[key].section, g_setting_defs[key].key, value);
     return written > 0 && (size_t)written < size;
 }
 
@@ -1103,7 +1006,7 @@ sts_settings_status sts_settings_set_rule(sts_settings *settings, const char *te
     const char *dot = strchr(text, '.');
     const char *equals = dot ? strchr(dot, '=') : NULL;
     char section[KEY_NAME_SIZE], key[KEY_NAME_SIZE];
-    int wau;
+    int index;
 
     if (!dot || !equals || (size_t)(dot - text) >= sizeof section || (size_t)(equals - dot - 1) >= sizeof key)
         return STS_SETTINGS_UNKNOWN_KEY;
@@ -1111,10 +1014,10 @@ sts_settings_status sts_settings_set_rule(sts_settings *settings, const char *te
     section[dot - text] = 0;
     memcpy(key, dot + 1, (size_t)(equals - dot - 1));
     key[equals - dot - 1] = 0;
-    for (wau = 0; wau < KEY_COUNT; wau++)
-        if (is_rule_key(wau) && strcmp(g_keys[wau].section, section) == 0 && strcmp(g_keys[wau].key, key) == 0)
-            return sts_settings_set(settings, section, key, equals + 1);
-    return STS_SETTINGS_UNKNOWN_KEY;
+    index = setting_index(section, key);
+    if (index < 0 || g_setting_defs[index].use != USE_RULE)
+        return STS_SETTINGS_UNKNOWN_KEY;
+    return sts_settings_set(settings, section, key, equals + 1);
 }
 
 /* One line of the text being rewritten: [start, end) without the newline, next is where the
@@ -1162,30 +1065,17 @@ static line_kind classify_line(const char *text, const text_line *line, int *sec
     if (!equals)
         return LINE_OTHER;
     *equals = 0;
-    strncpy(key, trim(trimmed), KEY_NAME_SIZE - 1);
-    key[KEY_NAME_SIZE - 1] = 0;
+    snprintf(key, KEY_NAME_SIZE, "%s", trim(trimmed));
     return LINE_SETTING;
 }
 
-/* Which of the KEY_COUNT settings a key line in this section is, or -1, matched by the field it
- * sets and its kind: card_types points at the whole offer settings, which start where the reward
- * mode does. */
-static int key_index_of(sts_settings *scratch, const char *section, const char *key)
+/* The table's index of a key line's setting, or -1 if it is not a setting of the file: its line is
+ * then copied as it is. */
+static int key_index_of(const char *section, const char *key)
 {
-    setting_ref ref, other;
-    char name[KEY_NAME_SIZE];
-    int wau;
+    int index = setting_index(section, key);
 
-    if (!find_setting(scratch, section, key, &ref) || !sts_settings_in_file(section, key))
-        return -1;   /* not a setting of the file: its line is copied as it is */
-    for (wau = 0; wau < KEY_COUNT; wau++) {
-        const char *other_section = key_at(wau, name);
-
-        if (strcmp(other_section, section) == 0 && find_setting(scratch, other_section, name, &other)
-            && other.field == ref.field && other.kind == ref.kind)
-            return wau;
-    }
-    return -1;
+    return index >= 0 && g_setting_defs[index].use != USE_CODE_ONLY ? index : -1;
 }
 
 typedef struct {
@@ -1205,17 +1095,17 @@ static void put_text(output_text *out, const char *text)
 }
 
 /* A setting of this section that the file does not list but that has changed, so it must be added.
- * Writes its key and new value into key and new_value. */
+ * Writes its new value into new_value. */
 static int missing_and_changed(int index, int section, const int *present, const sts_settings *original,
-                               const sts_settings *settings, char *key, char *new_value)
+                               const sts_settings *settings, char *new_value)
 {
+    const setting_def *def = &g_setting_defs[index];
     char old_value[VALUE_SIZE];
-    const char *key_section = key_at(index, key);
 
-    if (present[index] || strcmp(key_section, g_sections[section]) != 0 || !sts_settings_in_file(key_section, key))
+    if (present[index] || strcmp(def->section, g_sections[section]) != 0 || def->use == USE_CODE_ONLY)
         return 0;
-    sts_settings_get(original, key_section, key, old_value, VALUE_SIZE);
-    sts_settings_get(settings, key_section, key, new_value, VALUE_SIZE);
+    sts_settings_get(original, def->section, def->key, old_value, VALUE_SIZE);
+    sts_settings_get(settings, def->section, def->key, new_value, VALUE_SIZE);
     return strcmp(old_value, new_value) != 0;
 }
 
@@ -1223,13 +1113,13 @@ static int missing_and_changed(int index, int section, const int *present, const
 static void put_missing_keys(output_text *out, int section, const int *present, const sts_settings *original,
                              const sts_settings *settings, const char *newline)
 {
-    char key[KEY_NAME_SIZE], new_value[VALUE_SIZE];
+    char new_value[VALUE_SIZE];
     int wau;
 
-    for (wau = 0; wau < KEY_COUNT; wau++) {
-        if (!missing_and_changed(wau, section, present, original, settings, key, new_value))
+    for (wau = 0; wau < SETTING_COUNT; wau++) {
+        if (!missing_and_changed(wau, section, present, original, settings, new_value))
             continue;
-        put_text(out, key);
+        put_text(out, g_setting_defs[wau].key);
         put_text(out, "=");
         put_text(out, new_value);
         put_text(out, newline);
@@ -1239,11 +1129,11 @@ static void put_missing_keys(output_text *out, int section, const int *present, 
 static int section_has_missing(int section, const int *present, const sts_settings *original,
                                const sts_settings *settings)
 {
-    char key[KEY_NAME_SIZE], new_value[VALUE_SIZE];
+    char new_value[VALUE_SIZE];
     int wau;
 
-    for (wau = 0; wau < KEY_COUNT; wau++)
-        if (missing_and_changed(wau, section, present, original, settings, key, new_value))
+    for (wau = 0; wau < SETTING_COUNT; wau++)
+        if (missing_and_changed(wau, section, present, original, settings, new_value))
             return 1;
     return 0;
 }
@@ -1269,7 +1159,7 @@ static void put_line_with_value(output_text *out, const char *text, const text_l
 char *sts_settings_rewrite(const char *text, size_t len, const sts_settings *settings, size_t *out_len)
 {
     static sts_settings original;
-    int present[KEY_COUNT];
+    int present[SETTING_COUNT];
     size_t section_end[SECTION_COUNT];
     int section_seen[SECTION_COUNT];
     const char *newline;
@@ -1298,7 +1188,7 @@ char *sts_settings_rewrite(const char *text, size_t len, const sts_settings *set
             section_seen[section] = 1;
             section_end[section] = line.next;
         } else if (kind == LINE_SETTING && section >= 0) {
-            int index = key_index_of(&original, g_sections[section], key);
+            int index = key_index_of(g_sections[section], key);
 
             if (index >= 0)
                 present[index] = 1;
@@ -1307,7 +1197,7 @@ char *sts_settings_rewrite(const char *text, size_t len, const sts_settings *set
         pos = line.next;
     }
 
-    out.text = (char *)malloc(len + (size_t)KEY_COUNT * (MAX_LINE + 8) + (size_t)SECTION_COUNT * 32 + 16);
+    out.text = (char *)malloc(len + (size_t)SETTING_COUNT * (MAX_LINE + 8) + (size_t)SECTION_COUNT * 32 + 16);
     if (!out.text)
         return NULL;
     out.used = 0;
@@ -1323,13 +1213,13 @@ char *sts_settings_rewrite(const char *text, size_t len, const sts_settings *set
 
         line_at(text, len, pos, &line);
         if (classify_line(text, &line, &section, key) == LINE_SETTING && section >= 0)
-            index = key_index_of(&original, g_sections[section], key);
+            index = key_index_of(g_sections[section], key);
         if (index >= 0) {
-            char name[KEY_NAME_SIZE], old_value[VALUE_SIZE];
-            const char *key_section = key_at(index, name);
+            const setting_def *def = &g_setting_defs[index];
+            char old_value[VALUE_SIZE];
 
-            sts_settings_get(&original, key_section, name, old_value, sizeof old_value);
-            sts_settings_get(settings, key_section, name, new_value, sizeof new_value);
+            sts_settings_get(&original, def->section, def->key, old_value, sizeof old_value);
+            sts_settings_get(settings, def->section, def->key, new_value, sizeof new_value);
             value_changed = strcmp(old_value, new_value) != 0;
         }
         if (value_changed)

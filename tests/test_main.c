@@ -40,6 +40,7 @@ int main(void)
     test_state();
     test_sounds_parse();
     test_sounds_file();
+    test_util();
     printf("%d checks, %d failed\n", g_run, g_fail);
     return g_fail ? 1 : 0;
 }

@@ -55,12 +55,6 @@ typedef enum {
 } sts_offer_pick;
 
 typedef enum {
-    STS_VISIBILITY_HIDDEN,
-    STS_VISIBILITY_AFTER_CONFIRM,
-    STS_VISIBILITY_LIVE
-} sts_pick_visibility;
-
-typedef enum {
     STS_OPPONENT_DECK_CHANGE,
     STS_OPPONENT_DECK_FULL
 } sts_opponent_deck;
@@ -88,7 +82,6 @@ typedef struct {
      * random, so an opponent never waits long. */
     int time_limit;
     sts_offer_pick offer_pick;
-    sts_pick_visibility pick_visibility;
     sts_opponent_deck opponent_deck;
     int items_enabled;
     /* The starting deck: every character gets starter_common, plus their own list. A draft
@@ -153,7 +146,7 @@ sts_settings_status sts_settings_parse_all(const char *text, size_t len, sts_set
 
 /* 1 if settings.ini has this setting. By decision (2026-11-26) the file has exactly what the
  * settings screen has. The others (deck size and copy limit, cards per pick and per offer, copies
- * and copy odds, rarity, random_chance, pick_visibility, opponent_deck, items, card_sounds) keep
+ * and copy odds, rarity, random_chance, opponent_deck, items, card_sounds) keep
  * their defaults unless code sets them, and the code behind them stays, for later use such as
  * items. A file that lists one is refused, as with a typo. Runs do not save them. */
 int sts_settings_in_file(const char *section, const char *key);

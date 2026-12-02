@@ -1,4 +1,4 @@
-/* Helpers shared by the test files. */
+/* Helpers shared by the test files, and the tests of core/util.c. */
 #include "test_util.h"
 
 int g_run, g_fail;
@@ -69,4 +69,41 @@ sts_rules open_rules(void)
     rules.deck_max = 40;
     rules.copy_limit = 4;
     return rules;
+}
+
+/* core/util.c: digits, lines, and appending text. */
+void test_util(void)
+{
+    static const char lines[] = "first\r\n\nthird\nlast";
+    static const char digits[] = "123", zero[] = "0", bad[] = "12x", negative[] = "-1", large[] = "1000",
+                      pair[] = "42,7";
+    char buf[8];
+    size_t pos = 0, length, start, offset = 0;
+    int value = -1;
+
+    CHECK(sts_parse_digits(digits, digits + 3, 999, &value) && value == 123);
+    CHECK(sts_parse_digits(zero, zero + 1, 0, &value) && value == 0);
+    CHECK(!sts_parse_digits(bad, bad + 3, 999, &value) && value == 0);
+    CHECK(!sts_parse_digits(digits, digits, 999, &value));
+    CHECK(!sts_parse_digits(negative, negative + 2, 999, &value));
+    CHECK(!sts_parse_digits(large, large + 4, 999, &value));
+    /* Only up to the end given. */
+    CHECK(sts_parse_digits(pair, pair + 2, 99, &value) && value == 42);
+
+    /* Each line without its newline or carriage return, the last one without a newline. */
+    start = sts_next_line(lines, sizeof lines - 1, &pos, &length);
+    CHECK(start == 0 && length == 5 && pos == 7);
+    start = sts_next_line(lines, sizeof lines - 1, &pos, &length);
+    CHECK(start == 7 && length == 0 && pos == 8);
+    start = sts_next_line(lines, sizeof lines - 1, &pos, &length);
+    CHECK(start == 8 && length == 5 && memcmp(lines + start, "third", 5) == 0);
+    start = sts_next_line(lines, sizeof lines - 1, &pos, &length);
+    CHECK(start == 14 && length == 4 && pos == sizeof lines - 1);
+
+    /* Appending stops, adding nothing, at what does not fit. */
+    CHECK(sts_append(buf, sizeof buf, &offset, "%d", 12) && offset == 2 && strcmp(buf, "12") == 0);
+    CHECK(sts_append(buf, sizeof buf, &offset, "%s", "abcd") && offset == 6 && strcmp(buf, "12abcd") == 0);
+    CHECK(!sts_append(buf, sizeof buf, &offset, "%s", "xy") && offset == 6 && strcmp(buf, "12abcd") == 0);
+    CHECK(sts_append(buf, sizeof buf, &offset, "%s", "x") && offset == 7 && strcmp(buf, "12abcdx") == 0);
+    CHECK(sts_append(buf, sizeof buf, &offset, "%s", "") && !sts_append(buf, sizeof buf, &offset, "%s", "y") && offset == 7);
 }

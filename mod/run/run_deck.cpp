@@ -89,16 +89,14 @@ int write_active_deck(char *why, size_t why_size)
     int wau;
 
     if (slot.size != g_active_deck.count) {
-        _snprintf(why, why_size - 1, "the deck slot has %d cards, the run deck has %d",
-                  slot.size, g_active_deck.count);
-        why[why_size - 1] = 0;
+        format_bounded(why, why_size, "the deck slot has %d cards, the run deck has %d",
+                       slot.size, g_active_deck.count);
         return 0;
     }
     for (wau = 0; wau < g_active_deck.count; wau++)
         slot[wau] = g_active_deck.ids[wau];
     if (!slot_holds_active_deck()) {
-        _snprintf(why, why_size - 1, "it did not read back correctly");
-        why[why_size - 1] = 0;
+        format_bounded(why, why_size, "it did not read back correctly");
         return 0;
     }
     return 1;
@@ -587,8 +585,7 @@ const char *player_profile_name(int player)
 
 void player_runs_folder(char *out, size_t size)
 {
-    _snprintf(out, size - 1, "%s" RUNS_FOLDER "%s\\", g_dir, player_key(g_player));
-    out[size - 1] = 0;
+    format_bounded(out, size, "%s" RUNS_FOLDER "%s\\", g_dir, player_key(g_player));
 }
 
 /* Each player's values while the other is selected. */

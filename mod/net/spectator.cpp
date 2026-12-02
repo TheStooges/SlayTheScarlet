@@ -331,8 +331,7 @@ void share_profile_name(int side, char *name, size_t size)
     __try {
         SokuLib::NetObject &net = SokuLib::getNetObject();
 
-        strncpy(name, side ? net.profile2name : net.profile1name, size - 1);
-        name[size - 1] = 0;
+        format_bounded(name, size, "%s", side ? net.profile2name : net.profile1name);
     }
     __except (EXCEPTION_EXECUTE_HANDLER) {
         name[0] = 0;

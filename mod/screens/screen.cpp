@@ -60,8 +60,7 @@ static void start_deck_timer(void)
 
 void set_error(const char *what, const char *detail)
 {
-    _snprintf(g_error, sizeof g_error - 1, "%s: %s", what, detail);
-    g_error[sizeof g_error - 1] = 0;
+    format_text(g_error, "%s: %s", what, detail);
     g_dirty = 1;
 }
 
@@ -87,12 +86,11 @@ void scan_saves(void)
 static void set_deck_status(void)
 {
     if (run_deck_in_use())
-        _snprintf(g_status, sizeof g_status - 1, tr("In use as %s's Deck %d. Your own deck is safe in your profile."),
-                  character_label(g_run.character), run_deck_slot() + 1);
+        format_text(g_status, tr("In use as %s's Deck %d. Your own deck is safe in your profile."),
+                    character_label(g_run.character), run_deck_slot() + 1);
     else
-        _snprintf(g_status, sizeof g_status - 1, tr("Not in use. %s's Deck %d is your own deck."),
-                  character_label(g_run.character), run_deck_slot() + 1);
-    g_status[sizeof g_status - 1] = 0;
+        format_text(g_status, tr("Not in use. %s's Deck %d is your own deck."),
+                    character_label(g_run.character), run_deck_slot() + 1);
 }
 
 static void enter_phase(void)
@@ -147,7 +145,6 @@ static int g_roulette_step = 0;
 static int g_roulette_wait = 0;
 static roulette_then g_roulette_then = ROULETTE_THEN_SHOW;
 
-static void start_deck_timer(void);
 static void tick_choose_roulette(void);
 static void time_out_reward_at(int index);
 static void start_pending_sweep(void);
@@ -172,6 +169,19 @@ static int start_roulette(const sts_offer *offers, int count, int target, roulet
     return 1;
 }
 
+/* After a pick, or the roulette showing one: the sweep if cards left at random, else the run's phase,
+ * with the deck screen's timer if that is where it goes. */
+static void show_after_pick(void)
+{
+    if (g_sweep_pending) {
+        start_pending_sweep();
+        return;
+    }
+    enter_phase();
+    if (g_state == ST_DECK)
+        start_deck_timer();
+}
+
 static void finish_roulette(void)
 {
     g_dirty = 1;
@@ -180,13 +190,7 @@ static void finish_roulette(void)
         time_out_reward_at(g_roulette_target);
         return;
     }
-    if (g_sweep_pending) {
-        start_pending_sweep();
-        return;
-    }
-    enter_phase();
-    if (g_state == ST_DECK)
-        start_deck_timer();
+    show_after_pick();
 }
 
 static void tick_roulette(void)
@@ -542,13 +546,7 @@ static void show_reward(int new_match)
     SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CONFIRM);
     if (new_match && roulette_for_rolled_pick())
         return;
-    if (g_sweep_pending) {
-        start_pending_sweep();
-        return;
-    }
-    enter_phase();
-    if (g_state == ST_DECK)
-        start_deck_timer();
+    show_after_pick();
 }
 
 /* The selected player's reward: see maybe_start_reward. */
@@ -954,6 +952,18 @@ static void next_available_type(int direction)
 
 /* A run this character has is about to go, by starting over or deleting it: one more started over
  * under the rules it was made under. */
+/* A character's run is going away (started over or deleted): its run deck stops being used, which
+ * puts the player's own deck back, and it no longer waits on a rule change. */
+static void release_run(int character)
+{
+    if (g_active && g_active_character == character)
+        deactivate_run_deck();
+    if (g_rules_changed_character == character) {
+        g_rules_changed_character = -1;
+        save_active_file();
+    }
+}
+
 static void count_discarded_run(int character)
 {
     char path[MAX_PATH + 96];
@@ -983,13 +993,7 @@ static void start_new_run(int character)
     /* The starting deck's cards are found for the gallery, as they are never offered. */
     note_found_deck(character, &g_run.deck);
     g_run.restarts = restart_count(character, g_run.settings_hash);
-    /* That character's old run deck is finished with. */
-    if (g_active && g_active_character == character)
-        deactivate_run_deck();
-    if (g_rules_changed_character == character) {
-        g_rules_changed_character = -1;
-        save_active_file();
-    }
+    release_run(character);
     save_run();
     enter_phase();
 }
@@ -1035,9 +1039,8 @@ static void enter_rules_screen(void)
     } else if (status != STS_RUN_OK) {
         sts_deck_status deck = sts_deck_validate(&g_run.deck, &g_settings.rules, NULL);
 
-        _snprintf(g_rules_problem, sizeof g_rules_problem - 1, tr("It cannot continue under them: %s."),
-                  deck != STS_DECK_OK ? sts_deck_status_str(deck) : sts_run_status_str(status));
-        g_rules_problem[sizeof g_rules_problem - 1] = 0;
+        format_text(g_rules_problem, tr("It cannot continue under them: %s."),
+                    deck != STS_DECK_OK ? sts_deck_status_str(deck) : sts_run_status_str(status));
     }
 }
 
@@ -1090,6 +1093,18 @@ void go_to_chooser_at(int cursor)
 static void go_to_chooser(void)
 {
     go_to_chooser_at(g_character);
+}
+
+/* Leaving the deck or score screen: it closes if it opened after a match, else the characters show. */
+static void leave_deck_screen(void)
+{
+    SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CANCEL);
+    if (g_close_after_deck) {
+        g_close_after_deck = 0;
+        g_state = ST_CLOSED;
+    } else {
+        go_to_chooser();
+    }
 }
 
 /* Pressing the third button twice gives up on a run, so one slip cannot lose it. Both presses make
@@ -1348,12 +1363,7 @@ static void delete_run(int character)
 {
     char path[MAX_PATH + 96];
 
-    if (g_active && g_active_character == character)
-        deactivate_run_deck();
-    if (g_rules_changed_character == character) {
-        g_rules_changed_character = -1;
-        save_active_file();
-    }
+    release_run(character);
     count_discarded_run(character);
     run_path(path, sizeof path, character);
     if (remove(path) != 0) {
@@ -1569,13 +1579,7 @@ static void on_score_event(screen_event event)
         view_deck_at(score_entry_match(g_cursor));
         break;
     case EV_CANCEL:
-        SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CANCEL);
-        if (g_close_after_deck) {
-            g_close_after_deck = 0;
-            g_state = ST_CLOSED;
-        } else {
-            go_to_chooser();
-        }
+        leave_deck_screen();
         break;
     case EV_ALT:
         if (alt_twice()) {
@@ -1623,13 +1627,7 @@ static void on_deck_event(screen_event event)
                 enter_phase();
             break;
         }
-        SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CANCEL);
-        if (g_close_after_deck) {
-            g_close_after_deck = 0;
-            g_state = ST_CLOSED;
-        } else {
-            go_to_chooser();
-        }
+        leave_deck_screen();
         break;
     case EV_ALT:
         /* Not on the way to an owed reward's offers. */

@@ -310,8 +310,6 @@ static void add_prompts(const char *directions, const char *buttons)
     add_key_prompts(directions, buttons, COLOR_GREY, NULL, COLOR_GREY);
 }
 
-/* The player's real button, as the game's key config shows it: "Z or Pad2". Takes one of the
- * fields of KeyBindings. Keeps a few buffers so one line of text can name several buttons. */
 /* A button by what it does in a match, and the key or pad button it is on for the selected player
  * (player 2 works their own screens): "Melee (Z)". Only the device the profile is set to counts, as the
  * profile's own settings name it: the keyboard, or a pad. Keeps a few buffers, so one line of text can
@@ -334,11 +332,9 @@ static const char *button_name(int SokuLib::KeyBindings::*field, const char *act
             format_text(key, "Key%d", dik);
     } else {
         /* The key config screen counts pad buttons from 1. */
-        _snprintf(key, sizeof key - 1, tr("Pad%d"), profile.controllerBindings.*field + 1);
-        key[sizeof key - 1] = 0;
+        format_text(key, tr("Pad%d"), profile.controllerBindings.*field + 1);
     }
-    _snprintf(out, 63, tr("%s (%s)"), action, key);
-    out[63] = 0;
+    format_bounded(out, sizeof buffers[0], tr("%s (%s)"), action, key);
     return out;
 }
 
@@ -647,8 +643,7 @@ static void rebuild_choose(void)
     add_label(choose_roulette_running() ? tr("Slay the Scarlet: a choice overflowing with romance")
                                         : tr("Slay the Scarlet: choose a character"), g_font_big, 20, 16, 600, 30, COLOR_WHITE);
     if (g_settings.seed[0]) {
-        _snprintf(line, sizeof line - 1, tr("Currently set seed: %s."), g_settings.seed);
-        line[sizeof line - 1] = 0;
+        format_text(line, tr("Currently set seed: %s."), g_settings.seed);
         add_label(line, g_font_small, 20, 396, 600, 20, COLOR_GOLD);
     }
     if (g_settings.starter_enabled)
@@ -657,8 +652,7 @@ static void rebuild_choose(void)
     /* Whose runs these are: the selected player in gold, and their profile. */
     add_label(tr("Player 1"), g_font_big, CELL_X(0) + 6, CHOOSE_PLAYER_Y, 110, 26, g_player == 0 ? COLOR_GOLD : COLOR_GREY);
     add_label(tr("Player 2"), g_font_big, CELL_X(1) + 6, CHOOSE_PLAYER_Y, 110, 26, g_player == 1 ? COLOR_GOLD : COLOR_GREY);
-    _snprintf(line, sizeof line - 1, tr("Profile: %s"), player_profile_name(g_player));
-    line[sizeof line - 1] = 0;
+    format_text(line, tr("Profile: %s"), player_profile_name(g_player));
     add_label(line, g_font_small, CELL_X(2) + 6, CHOOSE_PLAYER_Y + 6, 350, 20, COLOR_GREY);
     add_label(tr("Settings"), g_font_big, CHOOSE_SETTINGS_X + 6, CHOOSE_SETTINGS_Y + 4, 200, 26, COLOR_WHITE);
     add_label(tr("Random"), g_font_big, CHOOSE_RANDOM_X + 6, CHOOSE_RANDOM_Y + 4, 110, 26, COLOR_WHITE);
@@ -871,10 +865,9 @@ static int add_change_section(const char *heading, const deck_change *list, int 
 
         /* Names only: the card details beside the list show the type, cost or skill input. */
         if (list[wau].copies > 1)
-            _snprintf(text, sizeof text - 1, "%s x%d", entry ? entry->name : "?", list[wau].copies);
+            format_text(text, "%s x%d", entry ? entry->name : "?", list[wau].copies);
         else
-            _snprintf(text, sizeof text - 1, "%s", entry ? entry->name : "?");
-        text[sizeof text - 1] = 0;
+            format_text(text, "%s", entry ? entry->name : "?");
         add_label(text, g_font_small, pos_x, pos_y, 340, 20, COLOR_WHITE);
         pos_y += 17;
     }
@@ -961,8 +954,7 @@ static void rebuild_rules_restore(void)
     }
     pos_y = RULE_TABLE_Y + (lines < rule_table_rows() ? lines : rule_table_rows()) * RULE_TABLE_ROW_H;
     if (g_rules_restore_others > 0) {
-        _snprintf(line, sizeof line - 1, tr("Then these runs would show Rules changed: %s"), g_settings_affected);
-        line[sizeof line - 1] = 0;
+        format_text(line, tr("Then these runs would show Rules changed: %s"), g_settings_affected);
         add_wrapped(line, g_font_small, 40, pos_y + 6, 580, 17, HELP_COLUMNS, 1, 2, COLOR_RED);
     }
     format_text(line, tr("%s: change the rules   %s: back"), BUTTON_A, BUTTON_B);
@@ -1139,11 +1131,10 @@ static void add_score_summary(void)
     format_text(line, tr("Rounds won %d, lost %d."), g_run.rounds_won, g_run.rounds_lost);
     add_label(line, g_font_small, 40, 82, 240, 20, COLOR_WHITE);
     if (g_run.has_rules && g_run.rules.seed[0])
-        _snprintf(line, sizeof line - 1, tr("Seed %s   Rules %08x   Started over: %d"), g_run.rules.seed,
-                  (unsigned)g_run.settings_hash, g_run.restarts);
+        format_text(line, tr("Seed %s   Rules %08x   Started over: %d"), g_run.rules.seed,
+                    (unsigned)g_run.settings_hash, g_run.restarts);
     else
-        _snprintf(line, sizeof line - 1, tr("Rules %08x   Started over: %d"), (unsigned)g_run.settings_hash, g_run.restarts);
-    line[sizeof line - 1] = 0;
+        format_text(line, tr("Rules %08x   Started over: %d"), (unsigned)g_run.settings_hash, g_run.restarts);
     add_label(line, g_font_small, 270, 82, 360, 20, COLOR_GREY);
 }
 
@@ -1263,8 +1254,7 @@ static void add_settings_confirm(void)
 {
     char line[256];
 
-    _snprintf(line, sizeof line - 1, tr("Saving would change the rules of: %s."), g_settings_affected);
-    line[sizeof line - 1] = 0;
+    format_text(line, tr("Saving would change the rules of: %s."), g_settings_affected);
     add_help(line, 348, 2, COLOR_GOLD);
     add_help(tr("Those runs will need to start over, or continue if that is allowed."), 383, 2, COLOR_WHITE);
     format_text(line, tr("%s: save anyway   %s: keep editing"), BUTTON_A, BUTTON_B);

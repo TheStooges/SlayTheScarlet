@@ -297,20 +297,6 @@ int sts_offer_is_valid(const sts_card_db *db, int character, const sts_deck *dec
 
 /* ---------- applying a taken offer ---------- */
 
-/* Removes one copy. Returns 0 if the deck has none. */
-static int remove_one(sts_deck *deck, uint16_t id)
-{
-    int wau;
-
-    for (wau = 0; wau < deck->count; wau++) {
-        if (deck->ids[wau] == id) {
-            deck->ids[wau] = deck->ids[--deck->count];
-            return 1;
-        }
-    }
-    return 0;
-}
-
 static int add_copies(sts_deck *deck, uint16_t id, int copies)
 {
     int wau;
@@ -333,7 +319,7 @@ static void remove_random_of(sts_deck *deck, int *positions, int available, int 
         positions[j] = positions[wau];
     }
     for (wau = 0; wau < count; wau++)
-        remove_one(deck, ids[wau]);
+        sts_deck_remove_one(deck, ids[wau]);
 }
 
 static sts_apply_status commit_full(sts_deck *deck, sts_deck *result, const sts_rules *rules)
@@ -364,7 +350,7 @@ sts_apply_status sts_offer_apply_remove(sts_deck *deck, const sts_offer *offer, 
     if (offer->copies < 1)
         return STS_APPLY_ILLEGAL;
     for (wau = 0; wau < offer->copies; wau++)
-        if (!remove_one(&result, offer->id))
+        if (!sts_deck_remove_one(&result, offer->id))
             return STS_APPLY_BAD_REMOVAL;
     return commit_full(deck, &result, rules);
 }
@@ -378,15 +364,17 @@ sts_apply_status sts_offer_replace_chosen(sts_deck *deck, const sts_offer *offer
     if (offer->copies < 1 || remove_count != offer->copies)
         return STS_APPLY_BAD_REMOVAL;
     for (wau = 0; wau < remove_count; wau++)
-        if (remove_ids[wau] == offer->id || !remove_one(&result, remove_ids[wau]))
+        if (remove_ids[wau] == offer->id || !sts_deck_remove_one(&result, remove_ids[wau]))
             return STS_APPLY_BAD_REMOVAL;
     if (!add_copies(&result, offer->id, offer->copies))
         return STS_APPLY_ILLEGAL;
     return commit_full(deck, &result, rules);
 }
 
-sts_apply_status sts_offer_replace_by_type(sts_deck *deck, const sts_offer *offer, const sts_rules *rules,
-                                           const sts_card_db *db, int character, int type, sts_rng *rng)
+/* Replaces random cards of the deck with the offer's copies: cards of this type, or any card with
+ * type -1 (db unused then). Never copies of the card coming in. */
+static sts_apply_status replace_random_of_type(sts_deck *deck, const sts_offer *offer, const sts_rules *rules,
+                                               const sts_card_db *db, int character, int type, sts_rng *rng)
 {
     sts_deck result = *deck;
     int positions[STS_MAX_DECK];
@@ -395,8 +383,9 @@ sts_apply_status sts_offer_replace_by_type(sts_deck *deck, const sts_offer *offe
     if (offer->copies < 1)
         return STS_APPLY_BAD_REMOVAL;
     for (wau = 0; wau < result.count; wau++) {
-        const sts_card *card = sts_card_db_find(db, character, result.ids[wau]);
-        if (card && card->type == type && result.ids[wau] != offer->id)
+        const sts_card *card = type < 0 ? NULL : sts_card_db_find(db, character, result.ids[wau]);
+
+        if (result.ids[wau] != offer->id && (type < 0 || (card && card->type == type)))
             positions[count++] = wau;
     }
     if (count < offer->copies)
@@ -407,24 +396,18 @@ sts_apply_status sts_offer_replace_by_type(sts_deck *deck, const sts_offer *offe
     return commit_full(deck, &result, rules);
 }
 
+sts_apply_status sts_offer_replace_by_type(sts_deck *deck, const sts_offer *offer, const sts_rules *rules,
+                                           const sts_card_db *db, int character, int type, sts_rng *rng)
+{
+    if (type < 0)
+        return STS_APPLY_BAD_REMOVAL;
+    return replace_random_of_type(deck, offer, rules, db, character, type, rng);
+}
+
 sts_apply_status sts_offer_replace_random(sts_deck *deck, const sts_offer *offer, const sts_rules *rules,
                                           sts_rng *rng)
 {
-    sts_deck result = *deck;
-    int positions[STS_MAX_DECK];
-    int wau, count = 0;
-
-    if (offer->copies < 1)
-        return STS_APPLY_BAD_REMOVAL;
-    for (wau = 0; wau < result.count; wau++)
-        if (result.ids[wau] != offer->id)
-            positions[count++] = wau;
-    if (count < offer->copies)
-        return STS_APPLY_BAD_REMOVAL;
-    remove_random_of(&result, positions, count, offer->copies, rng);
-    if (!add_copies(&result, offer->id, offer->copies))
-        return STS_APPLY_ILLEGAL;
-    return commit_full(deck, &result, rules);
+    return replace_random_of_type(deck, offer, rules, NULL, 0, -1, rng);
 }
 
 int sts_replace_count_of_type(const sts_card_db *db, int character, const sts_deck *deck,

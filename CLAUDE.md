@@ -56,6 +56,10 @@ the copy limit or deck bounds), rather than rerolling on failure.
   required to call game functions. Build from the "x86 Native Tools Command Prompt".
 - Build system: CMake. Project is based on SokuDev/ModTemplate, with SokuLib as a git submodule.
 - The developer is comfortable in C; prefer C-style code. C++ only where SokuLib requires it.
+- **Principles:** KISS, DRY, YAGNI, Tell Don't Ask, and SOLID (as far as C allows). A step done in
+  two places becomes one function (in `core/util.c`, `core/deck.c`, or the module's own file); a
+  setting or feature dropped by decision leaves the code; a module does its own work behind its
+  functions rather than others reading and changing its globals.
 - **Readable names:** no one-letter names or cryptic abbreviations for variables, parameters or struct
   fields. The first loop index is `wau` (not `i`); `j` and `k` are fine as nested ones, and `id`, `db` and `ok` are fine as words.
 - **ASCII only** in every file (source, comments, docs, ini, CMake): no em dashes, curly quotes, arrows

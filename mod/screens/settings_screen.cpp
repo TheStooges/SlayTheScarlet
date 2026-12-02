@@ -249,8 +249,7 @@ void settings_value_text(const settings_row *row, char *out, size_t size)
               : strcmp(raw, "4") == 0 ? tr("Deck 4") : tr("Deck 1");
     else
         words = choice_text(raw);
-    _snprintf(out, size - 1, "%s", words ? words : raw);
-    out[size - 1] = 0;
+    format_bounded(out, size, "%s", words ? words : raw);
 }
 
 int edited_run_deck(void)
@@ -429,9 +428,7 @@ const char *offers_off_screen(const sts_settings *settings)
     if (settings->draft.offer_count <= OFFERS_ON_SCREEN
         && (settings->reward.mode == STS_REWARD_SKIP || settings->reward.offer_count <= OFFERS_ON_SCREEN))
         return NULL;
-    _snprintf(message, sizeof message - 1, tr("Cards per pick and cards per offer can be at most %d."),
-              OFFERS_ON_SCREEN);
-    message[sizeof message - 1] = 0;
+    format_text(message, tr("Cards per pick and cards per offer can be at most %d."), OFFERS_ON_SCREEN);
     return message;
 }
 
@@ -451,7 +448,7 @@ static void describe_problem(sts_settings_problem problem, const sts_settings_pr
     /* The rest are about settings only code sets (sts_settings_in_file): the player cannot cause them or
      * fix them, so they only ask for a report. The log names the problem (sts_settings_validate). */
     default:
-        _snprintf(out, size - 1, "%s", tr("The rules built into the mod do not work together. Please report this."));
+        format_bounded(out, size, "%s", tr("The rules built into the mod do not work together. Please report this."));
         break;
     }
     out[size - 1] = 0;
@@ -522,10 +519,9 @@ static int list_affected_runs(uint32_t new_hash)
                 || g_saved_phase[character] == STS_PHASE_FINISHED)
                 continue;
             if (player == 1)
-                _snprintf(name, sizeof name - 1, tr("%s (player 2)"), character_label(character));
+                format_text(name, tr("%s (player 2)"), character_label(character));
             else
-                _snprintf(name, sizeof name - 1, "%s", character_label(character));
-            name[sizeof name - 1] = 0;
+                format_text(name, "%s", character_label(character));
             if (used + strlen(name) + 3 < sizeof g_settings_affected)
                 used += (size_t)format_bounded(g_settings_affected + used, sizeof g_settings_affected - used, "%s%s",
                                               count ? ", " : "", name);
@@ -606,7 +602,7 @@ static void save_settings(int confirmed)
     g_dirty = 1;
     if (!has_unsaved_changes()) {
         SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CANCEL);
-        _snprintf(g_status, sizeof g_status - 1, "%s", tr("Nothing has changed."));
+        format_text(g_status, "%s", tr("Nothing has changed."));
         return;
     }
     compatible = g_settings_edit;
@@ -639,8 +635,7 @@ static void save_settings(int confirmed)
     }
     apply_rules_to_active_run();
     move_run_decks_to_setting();
-    _snprintf(g_status, sizeof g_status - 1, "%s", tr("Saved."));
-    g_status[sizeof g_status - 1] = 0;
+    format_text(g_status, "%s", tr("Saved."));
     SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CONFIRM);
 }
 
@@ -707,10 +702,8 @@ static void add_rule_change(int menu, const settings_row *row, const char *now, 
 
     change->menu = menu;
     change->label = row->label;
-    _snprintf(change->now, sizeof change->now - 1, "%s", now);
-    change->now[sizeof change->now - 1] = 0;
-    _snprintf(change->restored, sizeof change->restored - 1, "%s", restored);
-    change->restored[sizeof change->restored - 1] = 0;
+    format_text(change->now, "%s", now);
+    format_text(change->restored, "%s", restored);
 }
 
 void describe_rule_changes(const sts_settings *rules)

@@ -478,8 +478,9 @@ int peers_opponent_version_differs(void)
     return differ;
 }
 
-/* Rules and seeds are only compared between the same builds: another build may count them otherwise. */
-int peers_opponent_rules_differ(void)
+/* Rules and seeds are only compared between the same builds: another build may count them otherwise.
+ * Compares the opponent's rules (seed 0) or seed (seed 1) with ours. */
+static int opponent_settings_differ(int seed)
 {
     peer *opponent;
     int differ;
@@ -487,22 +488,20 @@ int peers_opponent_rules_differ(void)
     EnterCriticalSection(&g_lock);
     opponent = opponent_peer();
     differ = opponent && opponent->full_hello && opponent->build_hash == g_own_build_hash
-        && opponent->settings_known && g_own_hash_known && opponent->rules_hash != (uint32_t)g_own_rules_hash;
+        && opponent->settings_known && g_own_hash_known
+        && (seed ? opponent->seed_hash != (uint32_t)g_own_seed_hash : opponent->rules_hash != (uint32_t)g_own_rules_hash);
     LeaveCriticalSection(&g_lock);
     return differ;
 }
 
+int peers_opponent_rules_differ(void)
+{
+    return opponent_settings_differ(0);
+}
+
 int peers_opponent_seed_differs(void)
 {
-    peer *opponent;
-    int differ;
-
-    EnterCriticalSection(&g_lock);
-    opponent = opponent_peer();
-    differ = opponent && opponent->full_hello && opponent->build_hash == g_own_build_hash
-        && opponent->settings_known && g_own_hash_known && opponent->seed_hash != (uint32_t)g_own_seed_hash;
-    LeaveCriticalSection(&g_lock);
-    return differ;
+    return opponent_settings_differ(1);
 }
 
 int peers_opponent_shares(void)

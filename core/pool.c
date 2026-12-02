@@ -7,22 +7,9 @@
 #define MAX_LINE 128
 #define NUM_FIELDS 4
 
-/* Digits only: atoi() would accept "12x" and hide a damaged data file. */
 static int parse_uint(const char *text, int max, int *out)
 {
-    int value = 0;
-
-    if (!*text)
-        return 0;
-    for (; *text; text++) {
-        if (*text < '0' || *text > '9')
-            return 0;
-        value = value * 10 + (*text - '0');
-        if (value > max)
-            return 0;
-    }
-    *out = value;
-    return 1;
+    return sts_parse_digits(text, text + strlen(text), max, out);
 }
 
 static sts_card_list *list_for_owner(sts_card_db *db, const char *owner)
@@ -108,16 +95,10 @@ static sts_db_status parse_lines(const char *text, size_t len, sts_card_db *db, 
         *err_line = 0;
     while (pos < len) {
         char line[MAX_LINE];
-        size_t start = pos, length;
+        size_t length, start = sts_next_line(text, len, &pos, &length);
         sts_db_status status;
 
-        while (pos < len && text[pos] != '\n')
-            pos++;
-        length = pos - start;
-        pos++;              /* past the newline */
         line_no++;
-        if (length > 0 && text[start + length - 1] == '\r')
-            length--;
         if (length == 0 || text[start] == '#')
             continue;
         if (length >= MAX_LINE) {
@@ -327,7 +308,7 @@ int sts_skill_label(const sts_card_db *db, int character, uint16_t id, char *out
         if (other->type == STS_CARD_SKILL && other->cost_or_slot == card->cost_or_slot && other->id < id)
             is_default = 0;
     }
-    sprintf(out, "%c%s", is_default ? 'd' : 'a', inputs[card->cost_or_slot]);
+    snprintf(out, STS_SKILL_LABEL_SIZE, "%c%s", is_default ? 'd' : 'a', inputs[card->cost_or_slot]);
     return 1;
 }
 

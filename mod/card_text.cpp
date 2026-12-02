@@ -36,9 +36,9 @@ static void load_text_file(const char *path)
             if (wau == 0)
                 entry->id = (uint16_t)atoi(cell_text);
             else if (wau == 1)
-                strncpy(entry->name, cell_text, NAME_SIZE - 1);
+                format_text(entry->name, "%s", cell_text);
             else if (wau == 4)
-                strncpy(entry->desc, cell_text, DESC_SIZE - 1);
+                format_text(entry->desc, "%s", cell_text);
             wau++;
         }
         clean_name(entry->name);

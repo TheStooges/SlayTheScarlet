@@ -211,8 +211,8 @@ const char *sts_run_check_starters(const sts_card_db *db, const sts_settings *se
 
         sts_settings_starter(settings, character, &starter);
         if (!sts_deck_cards_legal(db, character, &starter, &bad_id)) {
-            sprintf(message, "%s's starter has card %d, which %s cannot use", sts_character_name(character),
-                    bad_id, sts_character_name(character));
+            snprintf(message, sizeof message, "%s's starter has card %d, which %s cannot use", sts_character_name(character),
+                     bad_id, sts_character_name(character));
             return message;
         }
     }
@@ -515,11 +515,7 @@ size_t sts_run_serialize(const sts_run *run, char *buf, size_t cap)
     uint32_t check;
     int wau;
 
-#define PUT(...) do { \
-        int written = snprintf(buf + offset, cap - offset, __VA_ARGS__); \
-        if (written < 0 || (size_t)written >= cap - offset) return 0; \
-        offset += (size_t)written; \
-    } while (0)
+#define PUT(...) do { if (!sts_append(buf, cap, &offset, __VA_ARGS__)) return 0; } while (0)
 
     if (cap == 0)
         return 0;
@@ -813,7 +809,7 @@ sts_run_status sts_run_save(const char *path, const sts_run *run)
 
     if (count == 0 || strlen(path) + 5 > sizeof tmp)
         return STS_RUN_IO;
-    sprintf(tmp, "%s.tmp", path);
+    snprintf(tmp, sizeof tmp, "%s.tmp", path);
     file = fopen(tmp, "wb");
     if (!file)
         return STS_RUN_IO;
@@ -853,7 +849,7 @@ sts_run_status sts_run_load(const char *path, sts_run *out)
 
     if (strlen(path) + 5 > sizeof tmp)
         return STS_RUN_IO;
-    sprintf(tmp, "%s.tmp", path);
+    snprintf(tmp, sizeof tmp, "%s.tmp", path);
     if (load_one(tmp, out) == STS_RUN_OK)
         return STS_RUN_OK;
     return load_one(path, out);
@@ -958,20 +954,6 @@ int sts_run_rules_restorable(const sts_run *run)
     return run->has_rules && sts_settings_hash(&run->rules) == run->settings_hash;
 }
 
-/* Takes one copy of id out of the deck. Returns 0 if it holds none. */
-static int remove_one_copy(sts_deck *deck, uint16_t id)
-{
-    int wau;
-
-    for (wau = 0; wau < deck->count; wau++) {
-        if (deck->ids[wau] == id) {
-            deck->ids[wau] = deck->ids[--deck->count];
-            return 1;
-        }
-    }
-    return 0;
-}
-
 int sts_run_deck_after(const sts_run *run, int index, sts_deck *out)
 {
     int match, card;
@@ -983,7 +965,7 @@ int sts_run_deck_after(const sts_run *run, int index, sts_deck *out)
         const sts_match_record *record = &run->history[match];
 
         for (card = 0; card < record->added_count; card++)
-            if (!remove_one_copy(out, record->added[card]))
+            if (!sts_deck_remove_one(out, record->added[card]))
                 return 0;
         for (card = 0; card < record->removed_count; card++)
             if (sts_deck_add(out, record->removed[card]) != 0)

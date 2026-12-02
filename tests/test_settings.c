@@ -33,7 +33,7 @@ static void test_settings_defaults(void)
     CHECK(defaults.draft.offer_count == 3 && defaults.draft.mode == STS_REWARD_ADD);
     CHECK(defaults.draft.copies_min == 1 && defaults.draft.copies_max == 1);
     CHECK(sts_settings_draft_length(&defaults, 0) == 20);
-    CHECK(defaults.pick_visibility == STS_VISIBILITY_AFTER_CONFIRM && defaults.items_enabled == 0);
+    CHECK(defaults.opponent_deck == STS_OPPONENT_DECK_CHANGE && defaults.items_enabled == 0);
     CHECK(sts_settings_load(STS_SETTINGS_PATH, &settings, &line) == STS_SETTINGS_OK);
     CHECK(sts_settings_hash(&settings) == sts_settings_hash(&defaults));
 
@@ -49,17 +49,6 @@ static void test_settings_every_key(void)
     sts_settings settings;
     int line = 0;
 
-    /* Every setting is reachable. */
-    CHECK(parse_ini("[deck]\nsize_min=15\nsize_max=25\ncopy_limit=3\n"
-                    "[draft]\noffers=4\ncard_types=mostly_spell\n"
-                    "[reward]\nmode=add\nwho_picks=loser\noffers=5\ncopies_min=2\ncopies_max=3\n"
-                    "card_types=one_of_each\nreplacement=by_type\n"
-                    "[netplay]\npick_visibility=live\nopponent_deck=full\n"
-                    "[items]\nenabled=true\n", &settings, &line) == STS_SETTINGS_OK);
-    CHECK(settings.rules.deck_min == 15 && settings.rules.deck_max == 25 && settings.rules.copy_limit == 3);
-    CHECK(settings.draft.offer_count == 4);
-    CHECK(sts_settings_validate(&settings) == NULL);
-
     /* The draft's picks and copies are fixed: they are not settings. */
     CHECK(parse_ini("[draft]\npicks=15\n", &settings, &line) == STS_SETTINGS_UNKNOWN_KEY);
     CHECK(parse_ini("[draft]\ncopies_min=2\n", &settings, &line) == STS_SETTINGS_UNKNOWN_KEY);
@@ -74,15 +63,17 @@ static void test_settings_every_key(void)
                     "[draft]\noffers=4\ncard_types=mostly_spell\n"
                     "[reward]\nmode=add\nwho_picks=loser\noffers=5\ncopies_min=2\ncopies_max=3\n"
                     "card_types=one_of_each\nreplacement=by_type\n"
-                    "[netplay]\npick_visibility=live\nopponent_deck=full\n"
+                    "[netplay]\nopponent_deck=full\n"
                     "[items]\nenabled=true\n", &settings, &line) == STS_SETTINGS_OK);
+    CHECK(settings.rules.deck_min == 15 && settings.rules.deck_max == 25 && settings.rules.copy_limit == 3);
+    CHECK(settings.draft.offer_count == 4);
     CHECK(settings.draft.style == STS_OFFER_WEIGHTED && settings.draft.weights[STS_CARD_SPELL] == 4
           && settings.draft.weights[STS_CARD_SYSTEM] == 1 && settings.draft.type_mask == STS_TYPE_ALL);
     CHECK(settings.reward.mode == STS_REWARD_ADD && settings.who_picks == STS_WHO_LOSER
           && settings.reward.offer_count == 5);
     CHECK(settings.reward.copies_min == 2 && settings.reward.copies_max == 3);
     CHECK(settings.reward.style == STS_OFFER_ONE_OF_EACH && settings.reward.replace == STS_REPLACE_BY_TYPE);
-    CHECK(settings.pick_visibility == STS_VISIBILITY_LIVE && settings.opponent_deck == STS_OPPONENT_DECK_FULL);
+    CHECK(settings.opponent_deck == STS_OPPONENT_DECK_FULL);
     CHECK(settings.items_enabled == 1);
     CHECK(sts_settings_validate(&settings) == NULL);
 }
@@ -271,7 +262,6 @@ static void test_settings_fingerprint(void)
     HASH_DIFFERS(draft.style, STS_OFFER_ONE_OF_EACH);
     HASH_DIFFERS(draft.weights[STS_CARD_SPELL], 2);
     HASH_DIFFERS(who_picks, STS_WHO_WINNER);
-    HASH_DIFFERS(pick_visibility, STS_VISIBILITY_LIVE);
     HASH_DIFFERS(opponent_deck, STS_OPPONENT_DECK_FULL);
     HASH_DIFFERS(items_enabled, 1);
 #undef HASH_DIFFERS
@@ -288,7 +278,7 @@ static void test_settings_compatible(void)
         "[deck]\nsize_min=10\nsize_max=10\n",
         "[deck]\nsize_max=40\n[reward]\ncopies_min=2\ncopies_max=2\n",
         "[deck]\ncopy_limit=2\n[reward]\nmode=remove\ncopies_max=2\n[items]\nenabled=true\n",
-        "[deck]\nsize_min=15\nsize_max=30\n[reward]\nmode=skip\n[netplay]\npick_visibility=live\n",
+        "[deck]\nsize_min=15\nsize_max=30\n[reward]\nmode=skip\n[netplay]\nopponent_deck=full\n",
     };
     size_t wau;
 
@@ -424,8 +414,7 @@ static void test_settings_one_value(void)
     CHECK(sts_settings_get(&settings, "draft", "card_types", value, sizeof value) && strcmp(value, "weighted") == 0);
     CHECK(sts_settings_get(&settings, "reward", "who_picks", value, sizeof value) && strcmp(value, "both") == 0);
     CHECK(sts_settings_get(&settings, "reward", "replacement", value, sizeof value) && strcmp(value, "choose") == 0);
-    CHECK(sts_settings_get(&settings, "netplay", "pick_visibility", value, sizeof value)
-          && strcmp(value, "after_confirm") == 0);
+    CHECK(!sts_settings_get(&settings, "netplay", "pick_visibility", value, sizeof value));
     CHECK(sts_settings_get(&settings, "starter", "enabled", value, sizeof value) && strcmp(value, "false") == 0);
     CHECK(!sts_settings_get(&settings, "starter", "common", value, sizeof value));
     CHECK(!sts_settings_get(&settings, "starter", "reimu", value, sizeof value));
@@ -907,7 +896,7 @@ static void test_settings_file_matches_screen(void)
     static const char *const old_file =
         "[deck]\nsize_min=15\nsize_max=25\ncopy_limit=2\n[draft]\noffers=2\nrare_weight=50\n"
         "[reward]\nmode=add\nwho_picks=random\nrandom_chance=10\noffers=2\ncopies_min=2\ncopies_max=3\n"
-        "copy_odds=even\ncard_types=mostly_spell\nrarity=false\n[netplay]\npick_visibility=live\n"
+        "copy_odds=even\ncard_types=mostly_spell\nrarity=false\n[netplay]\n"
         "opponent_deck=full\n[items]\nenabled=true\n[sound]\ncard_sounds=off\n";
     sts_settings defaults, settings;
     size_t length = 0;

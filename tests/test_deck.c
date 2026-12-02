@@ -52,6 +52,14 @@ void test_deck_helpers(void)
     sts_deck_clear(&deck);
     for (wau = 0; wau < STS_MAX_DECK; wau++) CHECK(sts_deck_add(&deck, 1) == 0);
     CHECK(sts_deck_add(&deck, 1) == -1 && deck.count == STS_MAX_DECK);
+
+    /* Removing takes one copy, and nothing from a deck without the card. */
+    sts_deck_clear(&deck);
+    sts_deck_add(&deck, 3); sts_deck_add(&deck, 7); sts_deck_add(&deck, 3);
+    CHECK(sts_deck_remove_one(&deck, 3) && deck.count == 2 && sts_deck_count_of(&deck, 3) == 1);
+    CHECK(sts_deck_count_of(&deck, 7) == 1);
+    CHECK(!sts_deck_remove_one(&deck, 9) && deck.count == 2);
+    CHECK(sts_deck_remove_one(&deck, 3) && !sts_deck_remove_one(&deck, 3) && deck.count == 1);
 }
 
 static void deck_from(sts_deck *deck, const uint16_t *ids, int count)

@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "state.h"
+#include "util.h"
 
 #define STATE_FORMAT_VERSION 1
 #define CHARACTER_LIMIT 64   /* well past the game's characters, for a file someone edited */
@@ -84,11 +85,7 @@ size_t sts_state_serialize(const sts_state *state, char *buf, size_t cap)
     int sets = 0, owner, wau;
     unsigned id;
 
-#define PUT(...) do { \
-        int written = snprintf(buf + offset, cap - offset, __VA_ARGS__); \
-        if (written < 0 || (size_t)written >= cap - offset) return 0; \
-        offset += (size_t)written; \
-    } while (0)
+#define PUT(...) do { if (!sts_append(buf, cap, &offset, __VA_ARGS__)) return 0; } while (0)
 
     if (cap == 0)
         return 0;

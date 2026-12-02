@@ -1,6 +1,7 @@
 #include <string.h>
 #include "pf.h"
 #include "sounds.h"
+#include "util.h"
 
 /* The game's folder for each character, in character order (data/se/<folder>/). */
 static const char *const g_folders[STS_NUM_CHARACTERS] = {
@@ -15,24 +16,6 @@ const char *sts_sound_folder_name(int folder)
     if (folder >= 0 && folder < STS_NUM_CHARACTERS)
         return g_folders[folder];
     return NULL;
-}
-
-/* Digits only, from text up to end, at most max. */
-static int parse_number(const char *text, const char *end, int max, int *out)
-{
-    int value = 0;
-
-    if (text >= end)
-        return 0;
-    for (; text < end; text++) {
-        if (*text < '0' || *text > '9')
-            return 0;
-        value = value * 10 + (*text - '0');
-        if (value > max)
-            return 0;
-    }
-    *out = value;
-    return 1;
 }
 
 static int folder_of(const char *text, size_t length, int *out)
@@ -77,7 +60,7 @@ static int parse_play(const char *text, const char *end, sts_sound_play *out)
     int folder, number, frame;
 
     if (!slash || !at || !folder_of(text, (size_t)(slash - text), &folder)
-        || !parse_number(slash + 1, at, 999, &number) || !parse_number(at + 1, end, 65535, &frame))
+        || !sts_parse_digits(slash + 1, at, 999, &number) || !sts_parse_digits(at + 1, end, 65535, &frame))
         return 0;
     out->folder = (int8_t)folder;
     out->number = (uint16_t)number;
@@ -96,7 +79,7 @@ static sts_sounds_status parse_line(char *line, sts_sound_table *table)
     if (!second_comma || strchr(second_comma + 1, ','))
         return STS_SOUNDS_BAD_LINE;
     *first_comma = 0;
-    if (!owner_of(line, &owner) || !parse_number(first_comma + 1, second_comma, 65535, &id))
+    if (!owner_of(line, &owner) || !sts_parse_digits(first_comma + 1, second_comma, 65535, &id))
         return STS_SOUNDS_BAD_LINE;
     if (sts_sounds_find(table, owner, (uint16_t)id))
         return STS_SOUNDS_DUPLICATE;
@@ -156,16 +139,10 @@ sts_sounds_status sts_sounds_parse(const char *text, size_t len, sts_sound_table
     if (err_line)
         *err_line = 0;
     while (pos < len) {
-        size_t start = pos, length;
+        size_t length, start = sts_next_line(text, len, &pos, &length);
         sts_sounds_status status;
 
-        while (pos < len && text[pos] != '\n')
-            pos++;
-        length = pos - start;
-        pos++;              /* past the newline */
         line_no++;
-        if (length > 0 && text[start + length - 1] == '\r')
-            length--;
         if (length == 0 || text[start] == '#')
             continue;
         if (length >= STS_SOUNDS_MAX_LINE)
