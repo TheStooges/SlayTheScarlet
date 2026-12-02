@@ -186,6 +186,7 @@ void sts_settings_defaults(sts_settings *settings)
     settings->run_ends_after = STS_RUN_ENDS_AFTER_DEFAULT;
     settings->draft_show_deck = 1;
     settings->reward_roulette = 1;
+    settings->rarity_effects = 1;
     settings->card_sounds = STS_CARD_SOUNDS_USE_CARD;
     settings->share_changes = 0;
     settings->spectator_changes = 1;
@@ -292,13 +293,14 @@ static const setting_def g_setting_defs[] = {
     {"run", "seed", USE_RULE, KIND_SEED, FIELD(seed), NULL, 0, 0, 1, NO_FIELD, NO_FIELD},
     BOOL_SETTING("run", "allow_rule_changes", USE_PREFERENCE, allow_rule_changes),
     INT_SETTING("run", "deck", USE_PREFERENCE, run_deck, 1, 4),
+    BOOL_SETTING("display", "rarity_effects", USE_PREFERENCE, rarity_effects),
     NAMED_SETTING("sound", "card_sounds", USE_CODE_ONLY, card_sounds, g_sound_modes),
 };
 #define SETTING_COUNT ((int)(sizeof g_setting_defs / sizeof g_setting_defs[0]))
 #define KEY_NAME_SIZE 24
 
 /* The sections, in the order the file has them. */
-static const char *const g_sections[] = {"deck", "draft", "starter", "reward", "netplay", "run", "sound"};
+static const char *const g_sections[] = {"deck", "draft", "starter", "reward", "netplay", "run", "display", "sound"};
 #define SECTION_COUNT ((int)(sizeof g_sections / sizeof g_sections[0]))
 
 static int section_index(const char *name)

@@ -419,6 +419,12 @@ above 4; both need patches to the game's checks, and full mode online.
    through the card sounds, so it follows that setting. Tried and removed the same day: one offer of
    each rarity per pick, and the draft's first three picks forced to common, uncommon and rare; both
    were for seeing the outlines and effects.
+   Changed (2026-12-03, after 0.8): the draft is 70/25/5, still with at most one rare card; the copy
+   odds are 6:3:2:1 (`tapering`, in place of halving's 8:4:2:1); and both players of a match get the
+   same total of copies over their offers, spread their own way (see design.md).
+   Look, changed the same day: the gallery outlines each face-up card in its rarity's colour (starter
+   cards a darker grey than common), rare's gold is a little brighter (0xFFFFC830), and the effects
+   and their sounds can be turned off (Display, `[display] rarity_effects`); the outlines stay.
 
 16. (idea, 2026-11-25; by decision, well after the open beta) Status and curse cards, as in Slay the
    Spire: universal cards, not tied to a character. Status cards bloat the deck so a hand has less to

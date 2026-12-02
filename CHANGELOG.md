@@ -3,6 +3,22 @@
 What changed in each release of Slay the Scarlet. Releases are on the
 [Releases page](https://github.com/TheStooges/SlayTheScarlet/releases).
 
+## Unreleased
+
+### Changed
+
+- **New odds.** Draft picks are common 70%, uncommon 25%, and rare 5% of the time, still with at
+  most one rare card per draft (75%, 24%, and 1% before). An offer brings 1, 2, 3, or 4 copies 6:3:2:1
+  (8:4:2:1 before), so more copies come up more often.
+- **Online, both players' offers after a match bring the same number of copies in all**, as they
+  already share their rarity. How the copies are spread can differ: 4, 1, and 1 for one player, 2,
+  2, and 2 for the other.
+- **The gallery shows each card's rarity** by the colour of its outline, as the offers do: grey for
+  common, cyan for uncommon, gold for rare, and dark grey for the cards starting decks are made of.
+  Rare offers' gold is a little brighter.
+- **Rarity effects can be turned off** (Settings, Display; `[display] rarity_effects`): uncommon and
+  rare offers then have no effects or sounds, and their outlines still show the rarity.
+
 ## 0.8 - 2026-12-02
 
 ### Changed

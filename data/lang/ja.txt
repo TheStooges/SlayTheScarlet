@@ -639,6 +639,12 @@ en=Off: deck changes are not shown.
 ja=オフ: デッキの変更は表示されません。
 
 # Settings: Display
+en=Rarity effects
+ja=レアリティ演出
+en=On: uncommon and rare offers show their effects and play their sounds.
+ja=オン: アンコモンとレアの候補に演出と効果音を付けます。
+en=Off: no effects or sounds. The outlines still show the rarity.
+ja=オフ: 演出も効果音もなし。レアリティは枠の色で分かります。
 en=Roulette animation
 ja=ルーレット演出
 en=On: the cursor runs over the choices.

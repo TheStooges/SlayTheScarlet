@@ -176,6 +176,10 @@ static int build_menu_rows(int menu, settings_row *rows)
         add_help_line(row, tr("This is not a rule."));
         break;
     case SETTINGS_MENU_DISPLAY:
+        row = add_row("display", "rarity_effects", tr("Rarity effects"), NULL);
+        add_value_help(row, "true", tr("On: uncommon and rare offers show their effects and play their sounds."));
+        add_value_help(row, "false", tr("Off: no effects or sounds. The outlines still show the rarity."));
+        add_help_line(row, tr("This is not a rule."));
         row = add_row("reward", "roulette", tr("Roulette animation"), NULL);
         add_value_help(row, "true", tr("On: the cursor runs over the choices."));
         add_value_help(row, "false", tr("Off: the result shows straight away."));

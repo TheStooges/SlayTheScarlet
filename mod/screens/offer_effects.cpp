@@ -152,7 +152,7 @@ static void draw_burst(int center_x, int center_y, unsigned shown, unsigned offe
 void offer_effect_sound(int tier)
 {
     g_flip_seed = GetTickCount() * 2654435761u;
-    if (!card_sounds_on())
+    if (!g_settings.rarity_effects || !card_sounds_on())
         return;
     if (tier == STS_RARITY_UNCOMMON)
         card_sounds_start(REMILIA, MILLENNIUM_VAMPIRE, STS_CARD_SPELL, 0, 0);
@@ -165,7 +165,7 @@ void draw_offer_effect(int tier, int center_x, int center_y, unsigned shown, uns
     IDirect3DDevice9 *device = SokuLib::pd3dDev;
     DWORD blend_on = 0, source = 0, destination = 0;
 
-    if (tier != STS_RARITY_UNCOMMON && tier != STS_RARITY_RARE)
+    if (!g_settings.rarity_effects || (tier != STS_RARITY_UNCOMMON && tier != STS_RARITY_RARE))
         return;
     if (g_loaded < 0)
         g_loaded = load_images();

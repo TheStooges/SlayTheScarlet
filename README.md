@@ -99,7 +99,9 @@ mod's deck gets their own offer, player 1 first. Online, only player 1's runs ar
 ### Gallery
 
 The Gallery, at the bottom right of the F7 menu, shows every card in the game by type and character.
-A card turns face up once it has been offered to you, taken or not.
+A card turns face up once it has been offered to you, taken or not. Its outline shows its rarity:
+grey for common, cyan for uncommon, gold for rare, and dark grey for the cards starting decks are
+made of.
 The gallery can be unlocked, if you prefer to have all cards available to you from the start.
 
 The Use Card button plays the sounds the card under the cursor makes in a match. This works on the
@@ -141,8 +143,8 @@ Press F7 and choose **Settings**, under the characters. The settings are in five
 - **Runs:** a set seed, when a run ends (never, or after a number of matches, wins, or losses),
   which deck slot is used, and whether a deck continues after a rule change.
 - **Netplay:** sharing deck changes with your opponent, and showing them when spectating.
-- **Display:** the roulette animation for random picks, and whether the deck so far is shown while
-  drafting.
+- **Display:** the effects and sounds of uncommon and rare offers (their outlines stay either way),
+  the roulette animation for random picks, and whether the deck so far is shown while drafting.
 
 In a menu, up and down choose a setting, left and right change it, and the lines below explain it.
 Changes are kept across menus until you save. Saving writes only what changed to `settings.ini`, so

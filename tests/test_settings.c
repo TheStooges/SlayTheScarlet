@@ -630,7 +630,7 @@ static void test_settings_rewrite(void)
             {"reward", "who_picks"}, {"reward", "offer_pick"}, {"reward", "card_types"}, {"reward", "replacement"},
             {"reward", "time_limit"}, {"reward", "roulette"}, {"netplay", "share_changes"},
             {"netplay", "spectator_changes"}, {"run", "allow_rule_changes"}, {"run", "ends"}, {"run", "ends_after"},
-            {"run", "deck"},
+            {"run", "deck"}, {"display", "rarity_effects"},
         };
         int key;
 
@@ -821,6 +821,27 @@ static void test_settings_roulette(void)
     CHECK(sts_settings_set_rule(&settings, "reward.roulette=true") == STS_SETTINGS_UNKNOWN_KEY);
 }
 
+/* The rarity effects are only for show too: on by default, and neither in the fingerprint nor in a
+ * run's rules. */
+static void test_settings_rarity_effects(void)
+{
+    sts_settings settings, before;
+    char text[64];
+    int line = 0, wau;
+
+    sts_settings_defaults(&settings);
+    before = settings;
+    CHECK(settings.rarity_effects == 1);
+    CHECK(parse_ini("[display]\nrarity_effects=false\n", &settings, &line) == STS_SETTINGS_OK
+          && settings.rarity_effects == 0);
+    CHECK(sts_settings_hash(&settings) == sts_settings_hash(&before) && !sts_settings_equal(&settings, &before));
+    for (wau = 0; wau < sts_settings_rule_count(); wau++) {
+        CHECK(sts_settings_rule_text(&settings, wau, text, sizeof text));
+        CHECK(strncmp(text, "display.", 8) != 0);
+    }
+    CHECK(sts_settings_set_rule(&settings, "display.rarity_effects=true") == STS_SETTINGS_UNKNOWN_KEY);
+}
+
 /* Card sounds are only for show too: on by default, and neither in the fingerprint nor in a run's rules. */
 static void test_settings_card_sounds(void)
 {
@@ -888,7 +909,7 @@ static void test_settings_file_matches_screen(void)
         {"reward", "who_picks"}, {"reward", "card_types"}, {"reward", "offer_pick"}, {"reward", "replacement"},
         {"reward", "time_limit"}, {"reward", "roulette"}, {"netplay", "share_changes"},
         {"netplay", "spectator_changes"}, {"run", "ends"}, {"run", "ends_after"}, {"run", "seed"},
-        {"run", "allow_rule_changes"}, {"run", "deck"},
+        {"run", "allow_rule_changes"}, {"run", "deck"}, {"display", "rarity_effects"},
     };
     static const char *const old_file =
         "[deck]\nsize_min=15\nsize_max=25\ncopy_limit=2\n[draft]\noffers=2\nrare_weight=50\n"
@@ -1039,6 +1060,7 @@ void test_settings(void)
     test_settings_seed();
     test_settings_time_limit();
     test_settings_roulette();
+    test_settings_rarity_effects();
     test_settings_card_sounds();
     test_settings_share_changes();
     test_settings_rarity();

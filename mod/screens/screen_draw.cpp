@@ -1705,6 +1705,23 @@ static void draw_box(int pos_x, int pos_y, int width, int height, unsigned fill,
     g_box.draw();
 }
 
+/* A box with an outline twice as thick: the selected one, where the outline's colour tells the rarity
+ * rather than the cursor. */
+static void draw_thick_box(int pos_x, int pos_y, int width, int height, unsigned fill, unsigned border)
+{
+    draw_box(pos_x, pos_y, width, height, fill, border);
+    draw_box(pos_x + 1, pos_y + 1, width - 2, height - 2, 0, border);
+}
+
+/* Each card's outline is in the colour of its rarity: on offers as offers count it (sts_card_tier,
+ * below STS_TIER_COUNT), in the gallery as the card table gives it, starter included. */
+static const unsigned g_rarity_borders[STS_RARITY_STARTER + 1] = {
+    0xFFD0D0D0u,   /* common: light grey */
+    0xFF30D8FFu,   /* uncommon: cyan */
+    0xFFFFC830u,   /* rare: bright gold, deeper than the cursor's pale yellow */
+    0xFF909090u    /* starter: mid grey, plainer than common */
+};
+
 /* Behind every screen: the game's deck editor background (the dark gears of character select), the
  * run character's portrait faded into it, and a shade over both so text stays easy to read. Without
  * them, the screens would show the title menu through their text, or plain black after a match. */
@@ -1776,8 +1793,9 @@ static void draw_background(int opaque)
 #define CARD_BOX_MARGIN 3
 
 /* A box around a card in the deck grid, with an even margin around the card that can be seen. The
- * image must be at its full size. */
-static void draw_box_around(Sprite *sprite, int has_art, int pos_x, int pos_y, unsigned fill, unsigned border)
+ * image must be at its full size. thick doubles the outline, as draw_thick_box. */
+static void draw_box_around(Sprite *sprite, int has_art, int pos_x, int pos_y, unsigned fill, unsigned border,
+                            int thick)
 {
     int width = DECK_PITCH_X - 8 - 2 * CARD_BOX_MARGIN, height = DECK_PITCH_Y - 8 - 2 * CARD_BOX_MARGIN;
 
@@ -1788,16 +1806,24 @@ static void draw_box_around(Sprite *sprite, int has_art, int pos_x, int pos_y, u
         width = (int)size.x - CARD_ART_EDGE_LEFT - CARD_ART_EDGE_RIGHT;
         height = (int)size.y - CARD_ART_EDGE_BOTTOM;
     }
-    draw_box(pos_x - CARD_BOX_MARGIN, pos_y - CARD_BOX_MARGIN, width + 2 * CARD_BOX_MARGIN,
-             height + 2 * CARD_BOX_MARGIN, fill, border);
+    pos_x -= CARD_BOX_MARGIN;
+    pos_y -= CARD_BOX_MARGIN;
+    width += 2 * CARD_BOX_MARGIN;
+    height += 2 * CARD_BOX_MARGIN;
+    if (thick)
+        draw_thick_box(pos_x, pos_y, width, height, fill, border);
+    else
+        draw_box(pos_x, pos_y, width, height, fill, border);
 }
 
 static void draw_card_box(int index, int pos_x, int pos_y, unsigned fill, unsigned border)
 {
-    draw_box_around(&g_deck_art[index], g_has_deck_art[index], pos_x, pos_y, fill, border);
+    draw_box_around(&g_deck_art[index], g_has_deck_art[index], pos_x, pos_y, fill, border, 0);
 }
 
-/* The gallery's cards, two rows at a time as on the deck screen, scrolling with the cursor. */
+/* The gallery's cards, two rows at a time as on the deck screen, scrolling with the cursor. A card
+ * shown face up is outlined in its rarity's colour, twice as thick under the cursor; one face down
+ * has only the cursor's box, so it does not give its rarity away. */
 static void draw_gallery_cards(void)
 {
     int top = g_cursor / DECK_COLS > 0 ? g_cursor / DECK_COLS - 1 : 0;
@@ -1807,8 +1833,13 @@ static void draw_gallery_cards(void)
         int pos_x = DECK_X + (wau % DECK_COLS) * DECK_PITCH_X;
         int pos_y = DECK_Y + (wau / DECK_COLS - top) * DECK_PITCH_Y;
 
-        if (wau == g_cursor)
-            draw_box_around(&g_gallery_art[wau], g_has_gallery_art[wau], pos_x, pos_y, CURSOR_FILL, CURSOR_BORDER);
+        int selected = wau == g_cursor;
+
+        if (gallery_card_shown(wau))
+            draw_box_around(&g_gallery_art[wau], g_has_gallery_art[wau], pos_x, pos_y, selected ? CURSOR_FILL : 0,
+                            g_rarity_borders[g_gallery_cards[wau].rarity], selected);
+        else if (selected)
+            draw_box_around(&g_gallery_art[wau], g_has_gallery_art[wau], pos_x, pos_y, CURSOR_FILL, CURSOR_BORDER, 0);
         if (g_has_gallery_art[wau]) {
             g_gallery_art[wau].tint = COLOR_WHITE;
             g_gallery_art[wau].setPosition({pos_x, pos_y});
@@ -1936,13 +1967,6 @@ static void draw_scrollbar(int pos_y, int height, int shown, int total, int top)
     draw_box(SCROLLBAR_X, pos_y + height * top / total, 4, height * shown / total, SCROLL_THUMB, SCROLL_THUMB);
 }
 
-/* Each offer's box is outlined in the colour of its rarity, as offers count it (sts_card_tier). */
-static const unsigned g_tier_borders[STS_TIER_COUNT] = {
-    0xFFA0A0A0u,   /* common: grey */
-    0xFF30D8FFu,   /* uncommon: cyan */
-    0xFFFFB020u    /* rare: gold, deeper than the cursor's pale yellow */
-};
-
 /* The offers on screen, to tell when new ones appear. */
 static uint32_t offers_signature(const sts_offer *offers, int count)
 {
@@ -1989,11 +2013,11 @@ static void draw_offers(void)
         unsigned border = selected ? CURSOR_BORDER : 0x80FFFFFFu;
 
         if (rarity && card)
-            border = g_tier_borders[sts_card_tier(card)];
-        draw_box(pos_x, OFFER_Y, OFFER_W, 226, selected ? CURSOR_FILL : 0x40FFFFFFu, border);
-        /* The selected box's outline is twice as thick, as its colour now tells the rarity. */
+            border = g_rarity_borders[sts_card_tier(card)];
         if (selected && rarity && card)
-            draw_box(pos_x + 1, OFFER_Y + 1, OFFER_W - 2, 224, 0, border);
+            draw_thick_box(pos_x, OFFER_Y, OFFER_W, 226, CURSOR_FILL, border);
+        else
+            draw_box(pos_x, OFFER_Y, OFFER_W, 226, selected ? CURSOR_FILL : 0x40FFFFFFu, border);
         if (g_has_art[wau]) {
             /* The effect behind the card, in step on every offer, as a pick's offers share their rarity;
              * each turns its lightning its own way. */

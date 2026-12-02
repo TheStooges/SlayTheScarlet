@@ -100,6 +100,9 @@ typedef struct {
     int draft_show_deck;
     /* Does a random pick spin through the offers before it lands? Only for show: not a rule. */
     int reward_roulette;
+    /* Do uncommon and rare offers show their effects and play their sounds? The outlines show the
+     * rarity either way. Only for show: not a rule. */
+    int rarity_effects;
     int card_sounds;      /* sts_card_sounds: when cards play the sounds they make in a match */
     /* Online, with both players' mods: does each see the other's deck changes after a match? Only when
      * both players have it on. Not a rule. */
@@ -221,7 +224,7 @@ sts_settings_status sts_settings_set(sts_settings *settings, const char *section
 int sts_settings_step(sts_settings *settings, const char *section, const char *key, int direction);
 
 /* The rule settings one by one, for a run to save the rules it was made under: every setting except
- * the ones that say how to play rather than being rules (show_deck, roulette, the [sound] settings,
+ * the ones that say how to play rather than being rules (show_deck, roulette, rarity_effects, the [sound] settings,
  * allow_rule_changes, run_deck). */
 int sts_settings_rule_count(void);
 
