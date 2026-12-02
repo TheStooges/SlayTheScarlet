@@ -1799,7 +1799,7 @@ static void carry_on_under_new_rules(void)
     slog("run for character %d now follows the current rules", g_run.character);
     SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CONFIRM);
     save_run();
-    /* The new rules' match limit may already have been reached. */
+    /* The run may already have ended under the new rules. */
     if (g_run.phase == STS_PHASE_FINISHED) {
         if (g_rules_changed_character == g_run.character) {
             g_rules_changed_character = -1;
@@ -2034,8 +2034,8 @@ void screen_update(const SokuLib::KeyInput &input)
     tick_timers();
     card_sounds_tick();
     escape = escape_pressed();
-    if (seed_entry_open()) {
-        seed_entry_update();
+    if (text_entry_key()) {
+        text_entry_update();
         return;
     }
     screen_light_prompts(input, escape);

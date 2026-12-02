@@ -737,6 +737,27 @@ static const sts_offer *shown_offers(int *count)
     return g_run.offers;
 }
 
+/* The match whose offer is on screen, and how far the run has come towards its end. */
+static void add_run_progress(char *line, size_t size)
+{
+    int match = g_run.matches_played - g_run.owed_count, progress = sts_run_progress(&g_run, &g_settings);
+
+    switch (g_settings.run_ends) {
+    case STS_RUN_ENDS_MATCHES:
+        format_bounded(line, size, tr("Match %d of %d"), match, g_settings.run_ends_after);
+        break;
+    case STS_RUN_ENDS_WINS:
+        format_bounded(line, size, tr("Match %d   Wins %d of %d"), match, progress, g_settings.run_ends_after);
+        break;
+    case STS_RUN_ENDS_LOSSES:
+        format_bounded(line, size, tr("Match %d   Losses %d of %d"), match, progress, g_settings.run_ends_after);
+        break;
+    default:
+        format_bounded(line, size, tr("Match %d"), match);
+        break;
+    }
+}
+
 /* What the offers are for, and where the run is: the match on the reward screen, the pick and the deck
  * on the draft. */
 static void add_offers_heading(void)
@@ -750,13 +771,10 @@ static void add_offers_heading(void)
                            : g_settings.offer_pick == STS_OFFER_PICK_RANDOM ? tr("%s: this card swaps in")
                            : tr("%s: choose a card to swap in");
         format_text(line, format, character_label(g_run.character));
-        add_label(line, g_font_big, 20, 16, 470, 30, COLOR_WHITE);
+        add_label(line, g_font_big, 20, 16, 440, 30, COLOR_WHITE);
         /* Owed rewards come from the latest matches, so the offer on screen is from an earlier one. */
-        if (g_settings.match_limit > 0)
-            format_text(line, tr("Match %d of %d"), g_run.matches_played - g_run.owed_count, g_settings.match_limit);
-        else
-            format_text(line, tr("Match %d"), g_run.matches_played - g_run.owed_count);
-        add_label(line, g_font_small, 500, 22, 130, 20, COLOR_GREY);
+        add_run_progress(line, sizeof line);
+        add_label(line, g_font_small, 470, 22, 160, 20, COLOR_GREY);
     } else {
         format_text(line, tr("%s: pick %d of %d"), character_label(g_run.character),
                 g_run.picks_done + 1, sts_settings_draft_length(&g_settings, g_run.character));
@@ -1113,14 +1131,12 @@ static void rebuild_deck(void)
 static void add_score_summary(void)
 {
     char line[192];
-    int won, lost, rounds_won, rounds_lost;
 
-    count_results(&g_run, &won, &lost, &rounds_won, &rounds_lost);
     format_text(line, tr("%s: the run is over"), character_label(g_run.character));
     add_label(line, g_font_big, 20, 16, 600, 30, COLOR_WHITE);
-    format_text(line, tr("Won %d of %d matches."), won, g_run.matches_played);
+    format_text(line, tr("Won %d of %d matches."), g_run.matches_won, g_run.matches_played);
     add_label(line, g_font_big, 40, 52, 560, 28, COLOR_GOLD);
-    format_text(line, tr("Rounds won %d, lost %d."), rounds_won, rounds_lost);
+    format_text(line, tr("Rounds won %d, lost %d."), g_run.rounds_won, g_run.rounds_lost);
     add_label(line, g_font_small, 40, 82, 240, 20, COLOR_WHITE);
     if (g_run.has_rules && g_run.rules.seed[0])
         _snprintf(line, sizeof line - 1, tr("Seed %s   Rules %08x   Started over: %d"), g_run.rules.seed,
@@ -1273,17 +1289,18 @@ static int add_settings_error(int help_bottom)
     return help_bottom - (error_lines - 1) * 17;
 }
 
-/* The seed's text box, in place of the help while it is open. */
-static void add_seed_entry(void)
+/* The text box for the seed or a number, in place of the help while it is open. */
+static void add_text_entry(void)
 {
+    int number = strcmp(text_entry_key(), "ends_after") == 0;
     char line[256];
 
-    _snprintf(line, sizeof line - 1, "%s_", g_seed_entry);
-    line[sizeof line - 1] = 0;
-    add_label(tr("Type a seed:"), g_font_small, 36, SEED_BOX_Y + 8, 140, 20, COLOR_WHITE);
+    format_text(line, "%s_", g_text_entry);
+    add_label(number ? tr("Type a number:") : tr("Type a seed:"), g_font_small, 36, SEED_BOX_Y + 8, 140, 20,
+              COLOR_WHITE);
     add_label(line, g_font_big, 176, SEED_BOX_Y + 4, 420, 28, COLOR_GOLD);
-    add_label(tr("Up to 24 case-sensitive letters, digits, - and _. Empty turns the seed off."), g_font_small, 36,
-              SEED_BOX_Y + 38, 580, 20, COLOR_GREY);
+    add_label(number ? tr("From 1 to 20.") : tr("Up to 24 case-sensitive letters, digits, - and _. Empty turns the seed off."),
+              g_font_small, 36, SEED_BOX_Y + 38, 580, 20, COLOR_GREY);
     add_prompts(NULL, tr("Enter: done   Esc: cancel   Backspace: delete"));
 }
 
@@ -1292,6 +1309,7 @@ static void add_seed_entry(void)
 static void add_setting_help(int help_bottom)
 {
     char line[256];
+    const char *typed;
     int help_y = SETTINGS_HELP_Y, wau;
 
     if (g_cursor < g_settings_row_count) {
@@ -1303,11 +1321,16 @@ static void add_setting_help(int help_bottom)
             if (settings_help_shown(current, wau))
                 help_y = add_help(current->help[wau], help_y, (help_bottom - help_y) / 17, COLOR_WHITE);
     }
-    if (settings_on_seed_row())
+    typed = settings_typed_row();
+    if (typed && strcmp(typed, "seed") == 0)
         format_text(line, tr("%s: type a seed   %s: back   %s: default value"), BUTTON_A, BUTTON_B, BUTTON_C);
+    else if (typed)
+        format_text(line, tr("%s: type a number   %s: back   %s: default value"), BUTTON_A, BUTTON_B, BUTTON_C);
     else
         format_text(line, tr("%s: save   %s: back   %s: default value"), BUTTON_A, BUTTON_B, BUTTON_C);
-    add_prompts(settings_on_seed_row() ? tr("Up/Down: choose") : tr("Up/Down: choose   Left/Right: change"), line);
+    /* A seed is only typed; a number also steps. */
+    add_prompts(typed && strcmp(typed, "seed") == 0 ? tr("Up/Down: choose") : tr("Up/Down: choose   Left/Right: change"),
+                line);
 }
 
 static void rebuild_settings(void)
@@ -1330,8 +1353,8 @@ static void rebuild_settings(void)
         add_key_prompts(tr("Up/Down: choose"), line, g_settings_leave_armed ? COLOR_RED : COLOR_GREY, NULL, COLOR_GREY);
         return;
     }
-    if (seed_entry_open())
-        add_seed_entry();
+    if (text_entry_key())
+        add_text_entry();
     else
         add_setting_help(help_bottom);
 }
@@ -2136,7 +2159,7 @@ static void draw_screen_parts(void)
     case ST_SETTINGS_CONFIRM:
         draw_settings_cursor();
         draw_deck_slot_icon();
-        if (g_state == ST_SETTINGS && seed_entry_open())
+        if (g_state == ST_SETTINGS && text_entry_key())
             draw_box(24, SEED_BOX_Y, 592, 64, 0xC0101010u, CURSOR_BORDER);
         break;
     case ST_RULES_RESTORE:

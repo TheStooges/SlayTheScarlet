@@ -2,23 +2,6 @@
 #include <stdio.h>
 #include "internal.h"
 
-void count_results(const sts_run *run, int *won, int *lost, int *rounds_won, int *rounds_lost)
-{
-    int wau;
-
-    *won = *lost = *rounds_won = *rounds_lost = 0;
-    for (wau = 0; wau < run->history_count; wau++) {
-        const sts_match_record *record = &run->history[wau];
-
-        if (record->won)
-            (*won)++;
-        else
-            (*lost)++;
-        *rounds_won += record->rounds_won;
-        *rounds_lost += record->rounds_lost;
-    }
-}
-
 /* Card names, each once with its copies: "Silver Bound x2, Killing Doll". The IDs of one card are
  * together, as the run lists them. */
 static void card_list(const uint16_t *ids, int count, char *out, size_t size)

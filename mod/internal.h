@@ -155,7 +155,6 @@ const char *embedded_data(const char *name, size_t *length);
 
 /* history.cpp: a run's record, for the score screen. Card names come from load_card_text, so it
  * must have loaded the run's character. The change is empty for the last match of a finished run. */
-void count_results(const sts_run *run, int *won, int *lost, int *rounds_won, int *rounds_lost);
 void describe_match(const sts_run *run, int index, char *result, size_t result_size, char *change, size_t change_size);
 
 /* card_sounds.cpp: a card's sounds in a match, played on the mod's screens. Owner is
@@ -390,12 +389,14 @@ int rule_table_rows(void);
 #define RULE_TABLE_ROW_H 19
 extern int g_rule_table_top;
 void open_settings(void);
-/* The seed's text box, typed into with the keyboard. While it is open, the screen's buttons do
- * nothing: seed_entry_update reads the keys instead. */
-int seed_entry_open(void);
-int settings_on_seed_row(void);
-void seed_entry_update(void);
-extern char g_seed_entry[STS_SEED_SIZE];
+/* The text box for the seed and for the number a run ends after, typed into with the keyboard.
+ * text_entry_key is the setting being typed, or NULL while the box is closed. While it is open, the
+ * screen's buttons do nothing: text_entry_update reads the keys instead. settings_typed_row is the
+ * key of the setting under the cursor if it is typed, or NULL. */
+const char *text_entry_key(void);
+const char *settings_typed_row(void);
+void text_entry_update(void);
+extern char g_text_entry[STS_SEED_SIZE];
 void on_settings_event(screen_event event);
 void on_settings_confirm_event(screen_event event);
 void settings_value_text(const settings_row *row, char *out, size_t size);

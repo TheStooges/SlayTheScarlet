@@ -116,6 +116,15 @@ rewards line up. An endless run forgets its oldest matches past 100 (`history_fo
 numbering). Version 1 and 2 saves load with these empty; such a run cannot put its rules back.
 Older releases refuse a format 3 save as from a different version.
 
+Save format 5 adds to the `matches` line the run's totals: matches won, rounds won, and rounds lost,
+over every match, forgotten ones too. A run can end after a number of matches, wins, or losses
+(`[run] ends` and `ends_after`, up to 20; matches count, not rounds), and one that ends after wins
+or losses can last longer than the history, so the end and the score screen use the totals, not the
+history. What counts towards the end is the match whose reward is on screen and those before it:
+a match owed behind it counts once its own reward comes up, and it is that match which ends the run
+and gives no offer. No match is taken in after the one that ends the run. `ends_after` is part of the
+fingerprint only while the run ends, so changing it on an endless run changes no rules.
+
 ## Player 2, in local VS (built for v0.5, not yet played in game)
 
 By decision, each profile keeps its own runs, so two players on one PC each have a run in use: player 1

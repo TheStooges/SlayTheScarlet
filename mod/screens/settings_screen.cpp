@@ -144,9 +144,19 @@ static int build_menu_rows(int menu, settings_row *rows)
         add_value_help(row, "", tr("Off: each draft is random."));
         add_help_line(row, tr("A set seed fixes the draft and rewards."));
         add_help_line(row, tr("Accepts letters, digits, hyphens, and underscores."));
-        row = add_row("run", "matches", tr("Match limit"), tr("How many matches a run lasts."));
-        add_value_help(row, "0", tr("Endless: no match limit."));
+        row = add_row("run", "ends", tr("Run ends"), NULL);
+        add_value_help(row, "endless", tr("Endless: the run goes on until you start over."));
+        add_value_help(row, "matches", tr("After matches: the run ends after a set number of matches."));
+        add_value_help(row, "wins", tr("After wins: the run ends after a set number of matches won."));
+        add_value_help(row, "losses", tr("After losses: the run ends after a set number of matches lost."));
         add_help_line(row, tr("The last match gives no offer, and the final score is shown."));
+        if (g_settings_edit.run_ends != STS_RUN_ENDS_NEVER) {
+            row = add_row("run", "ends_after",
+                          g_settings_edit.run_ends == STS_RUN_ENDS_WINS ? tr("Number of wins")
+                          : g_settings_edit.run_ends == STS_RUN_ENDS_LOSSES ? tr("Number of losses")
+                          : tr("Number of matches"), NULL);
+            add_help_line(row, tr("From 1 to 20. Counts matches, not rounds."));
+        }
         row = add_row("run", "deck", tr("Deck slot"),
                       tr("Which of the character's four decks the mod's deck replaces while in use."));
         add_help_line(row, tr("Your own deck stays safe in your profile and comes back afterwards."));
@@ -213,6 +223,10 @@ static const char *choice_text(const char *raw)
     if (strcmp(raw, "random") == 0) return tr("Random");
     if (strcmp(raw, "weighted") == 0) return tr("Weighted");
     if (strcmp(raw, "one_of_each") == 0) return tr("One of each");
+    if (strcmp(raw, "endless") == 0) return tr("Endless");
+    if (strcmp(raw, "matches") == 0) return tr("After matches");
+    if (strcmp(raw, "wins") == 0) return tr("After wins");
+    if (strcmp(raw, "losses") == 0) return tr("After losses");
     return NULL;
 }
 
@@ -228,8 +242,6 @@ void settings_value_text(const settings_row *row, char *out, size_t size)
     /* The other "choose" is about the cards that leave. */
     if (strcmp(row->key, "offer_pick") == 0 && strcmp(raw, "choose") == 0)
         words = tr("Choose an offer");
-    else if (strcmp(row->key, "matches") == 0 && strcmp(raw, "0") == 0)
-        words = tr("Endless");
     else if (strcmp(row->key, "seed") == 0)
         words = raw[0] ? raw : tr("Off");
     else if (strcmp(row->section, "run") == 0 && strcmp(row->key, "deck") == 0)
@@ -432,8 +444,9 @@ static void describe_problem(sts_settings_problem problem, const sts_settings_pr
     switch (problem) {
     case STS_PROBLEM_NONE:
         return;
-    case STS_PROBLEM_MATCH_LIMIT:
-        _snprintf(out, size - 1, tr("The match limit cannot be above %d."), STS_MATCH_LIMIT_MAX);
+    case STS_PROBLEM_RUN_ENDS_AFTER:
+        format_bounded(out, size, tr("The number of matches, wins, or losses must be from 1 to %d."),
+                       STS_RUN_ENDS_AFTER_MAX);
         break;
     /* The rest are about settings only code sets (sts_settings_in_file): the player cannot cause them or
      * fix them, so they only ask for a report. The log names the problem (sts_settings_validate). */
@@ -807,17 +820,18 @@ static void close_menu(void)
     g_dirty = 1;
 }
 
-/* ---------- the seed's text box ---------- */
+/* ---------- the text box, for the seed and for the number a run ends after ---------- */
 
-static int g_seed_entry_is_open = 0;
-char g_seed_entry[STS_SEED_SIZE];
+/* The setting being typed, or NULL while the box is closed. */
+static const char *g_text_entry_key = NULL;
+char g_text_entry[STS_SEED_SIZE];
 static unsigned char g_key_was_down[256];
 static int g_backspace_frames = 0;   /* how long Backspace has been held, for deleting while held */
 static int g_backspace_waiting = 0;  /* held when the box opened, so not counted until let go */
 
-int seed_entry_open(void)
+const char *text_entry_key(void)
 {
-    return g_seed_entry_is_open;
+    return g_text_entry_key;
 }
 
 static int key_down(int key)
@@ -826,18 +840,17 @@ static int key_down(int key)
 }
 
 /* The keys held when the box opens (the confirm key, which may be a letter) only count once let go. */
-static void open_seed_entry(void)
+static void open_text_entry(const char *key_name)
 {
     int key;
 
-    _snprintf(g_seed_entry, sizeof g_seed_entry - 1, "%s", g_settings_edit.seed);
-    g_seed_entry[sizeof g_seed_entry - 1] = 0;
+    sts_settings_get(&g_settings_edit, "run", key_name, g_text_entry, sizeof g_text_entry);
     for (key = 0; key < 256; key++)
         g_key_was_down[key] = (unsigned char)key_down(key);
     /* Held already, it waits to be let go, as the other keys do. */
     g_backspace_frames = 0;
     g_backspace_waiting = key_down(VK_BACK);
-    g_seed_entry_is_open = 1;
+    g_text_entry_key = key_name;
     g_error[0] = 0;
     g_status[0] = 0;
     g_dirty = 1;
@@ -853,23 +866,33 @@ static int key_pressed(int key)
     return pressed;
 }
 
-static void add_seed_letter(char letter)
+static int typing_number(void)
 {
-    size_t length = strlen(g_seed_entry);
+    return g_text_entry_key && strcmp(g_text_entry_key, "ends_after") == 0;
+}
 
-    if (length + 1 >= sizeof g_seed_entry) {
+/* A number takes digits only, from 1 up to STS_RUN_ENDS_AFTER_MAX, with no 0 in front. */
+static void add_typed_letter(char letter)
+{
+    size_t length = strlen(g_text_entry);
+    int refused = length + 1 >= sizeof g_text_entry;
+
+    if (!refused && typing_number())
+        refused = letter < '0' || letter > '9' || (length == 0 && letter == '0')
+               || atoi(g_text_entry) * 10 + (letter - '0') > STS_RUN_ENDS_AFTER_MAX;
+    if (refused) {
         SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CANCEL);
         return;
     }
-    g_seed_entry[length] = letter;
-    g_seed_entry[length + 1] = 0;
+    g_text_entry[length] = letter;
+    g_text_entry[length + 1] = 0;
     SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_MOVE);
     g_dirty = 1;
 }
 
-/* Letters as typed (seeds tell capitals from small letters), digits, - and _. Enter keeps it, Esc
- * leaves it as it was. */
-void seed_entry_update(void)
+/* Letters as typed (seeds tell capitals from small letters), digits, - and _; only digits for a
+ * number. Enter keeps it, Esc leaves it as it was. A number cannot be left empty. */
+void text_entry_update(void)
 {
     DWORD process = 0;
     int key;
@@ -881,49 +904,52 @@ void seed_entry_update(void)
         int capital = key_down(VK_SHIFT) != ((GetKeyState(VK_CAPITAL) & 1) != 0);
 
         if (key_pressed(key))
-            add_seed_letter((char)(capital ? key : key - 'A' + 'a'));
+            add_typed_letter((char)(capital ? key : key - 'A' + 'a'));
     }
     for (key = '0'; key <= '9'; key++)
         if (key_pressed(key))
-            add_seed_letter((char)key);
+            add_typed_letter((char)key);
     for (key = VK_NUMPAD0; key <= VK_NUMPAD9; key++)
         if (key_pressed(key))
-            add_seed_letter((char)('0' + key - VK_NUMPAD0));
+            add_typed_letter((char)('0' + key - VK_NUMPAD0));
     if (key_pressed(VK_OEM_MINUS))
-        add_seed_letter(key_down(VK_SHIFT) ? '_' : '-');
+        add_typed_letter(key_down(VK_SHIFT) ? '_' : '-');
     if (key_pressed(VK_SUBTRACT))
-        add_seed_letter('-');
+        add_typed_letter('-');
     /* Held, it goes on deleting at the pace a held direction moves through a menu. */
     if (!key_down(VK_BACK))
         g_backspace_waiting = 0;
     g_backspace_frames = key_down(VK_BACK) && !g_backspace_waiting ? g_backspace_frames + 1 : 0;
-    if (g_backspace_frames > 0 && repeats_while_held(g_backspace_frames) && g_seed_entry[0]) {
-        g_seed_entry[strlen(g_seed_entry) - 1] = 0;
+    if (g_backspace_frames > 0 && repeats_while_held(g_backspace_frames) && g_text_entry[0]) {
+        g_text_entry[strlen(g_text_entry) - 1] = 0;
         SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_MOVE);
         g_dirty = 1;
     }
     if (key_pressed(VK_RETURN)) {
-        sts_settings_set(&g_settings_edit, "run", "seed", g_seed_entry);
-        g_seed_entry_is_open = 0;
+        if (typing_number() && !g_text_entry[0]) {
+            SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CANCEL);
+            return;
+        }
+        sts_settings_set(&g_settings_edit, "run", g_text_entry_key, g_text_entry);
+        g_text_entry_key = NULL;
         rebuild_rows_keeping_cursor();
         SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CONFIRM);
         g_dirty = 1;
     } else if (key_pressed(VK_ESCAPE)) {
-        g_seed_entry_is_open = 0;
+        g_text_entry_key = NULL;
         SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CANCEL);
         g_dirty = 1;
     }
 }
 
-static int on_seed_row(void)
+const char *settings_typed_row(void)
 {
-    return g_settings_menu >= 0 && g_cursor < g_settings_row_count && g_settings_rows[g_cursor].key
-        && strcmp(g_settings_rows[g_cursor].key, "seed") == 0;
-}
+    const char *key;
 
-int settings_on_seed_row(void)
-{
-    return on_seed_row();
+    if (g_settings_menu < 0 || g_cursor >= g_settings_row_count || !g_settings_rows[g_cursor].key)
+        return NULL;
+    key = g_settings_rows[g_cursor].key;
+    return strcmp(key, "seed") == 0 || strcmp(key, "ends_after") == 0 ? key : NULL;
 }
 
 void on_settings_event(screen_event event)
@@ -953,9 +979,9 @@ void on_settings_event(screen_event event)
     case EV_LEFT:  change_setting(-1); break;
     case EV_RIGHT: change_setting(1); break;
     case EV_CONFIRM:
-        /* On the seed, the confirm button types one instead of saving. */
-        if (on_seed_row())
-            open_seed_entry();
+        /* On the seed or a number, the confirm button types one instead of saving. */
+        if (settings_typed_row())
+            open_text_entry(settings_typed_row());
         else
             save_settings(0);
         break;

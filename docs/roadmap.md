@@ -294,10 +294,38 @@ above 4; both need patches to the game's checks, and full mode online.
    Optional: a short summary per finished run in a `runs/history` file. Online: in compatible mode
    runs are independent (the opponent may not be on a run); in full mode the players could share
    the limit and see each other's score screen (custom messages). Opponent names stay local only.
-   Open: a "first to N wins" limit instead, and ending a run early after N losses (like dying in
-   Slay the Spire); both would be settings beside `matches`. Still undecided (2026-11-25), and kept.
-   Showing the opponent's full deck (the old "opponent deck display" setting) may pair with these,
-   at the end of a run.
+   Built (2026-11-29): the match limit became "Run ends", `[run] ends` = endless, matches, wins or
+   losses, and `ends_after` from 1 to 20 (by decision, 2026-12-01: a longer run should be endless),
+   typed in like the seed or stepped. Matches count, not rounds. The run keeps totals of matches
+   won and rounds, since a run ending after wins or losses can outlast its history of 100; the
+   score screen uses them.
+   Open: a fifth way, a tournament ("Waunament"). Events follow a strict format, usually double
+   elimination, first to 2, with grand finals first to 3 and a bracket reset first to 2. The run
+   would count sets rather than matches, and end after 2 lost sets. To be designed before building.
+   Thinking so far (2026-11-30):
+   - A set is the matches against one opponent, known by their profile name (`profile1name`, which
+     the history already keeps). It is decided once either player has won 2 matches (3 in grand
+     finals), and the next match against that name starts a new set, so meeting twice (winners,
+     then losers) needs nothing more. A match that drops part way has no result and already does
+     not count, so a set's score stays right.
+   - Decided: the match that ends the run gives no offer, as with the other ways a run ends.
+   - Everyone in such an event is expected to have the mod, so the mod should check the opponent
+     has it (as well as the version, rules, and seed checks character select already makes), and
+     warn when they do not. Both mods count the same matches, so they could also compare set scores.
+   - Open: a set left unfinished (a disconnect at 1-1 and no rehost). Perhaps it stays open and the
+     next match against that name carries on from its score, with a way to settle it by hand
+     (won, lost, or void), shown as settled by hand on the score screen. A match against another
+     name while a set is open would need to ask, or settle it.
+   - Open: the mod cannot tell grand finals from another set. Perhaps the player marks a set as
+     grand finals (first to 3) before it starts; a bracket reset is then the next set against
+     the same name.
+   - Open: the event's winner never loses 2 sets, so the run needs another way to end (finish by
+     hand, or on winning grand finals).
+   - Decided: names are taken on trust, so no two players share one. Offline, the opponent is
+     known by player 2's profile name.
+   - Open: event formats differ.
+   Showing the opponent's full deck (the old "opponent deck display" setting) may pair with the end
+   of a run.
 13. (done, for v0.2) Screen background: every mod screen draws over something not meant for it
    (the stopped battle scene after a match, so plain black; the title menu before one, showing
    through the text). Now every screen draws the deck editor's gear background

@@ -43,8 +43,8 @@ uint32_t sts_match_tier_roll(uint32_t match_seed);
 /* The most cards one reward can bring in or take out. */
 #define STS_RUN_CHANGE_MAX 8
 
-/* The most matches a run remembers, at least the longest match limit. An endless run past this
- * forgets its oldest. */
+/* The most matches a run remembers, at least the most a run can end after. A longer run forgets its
+ * oldest; its totals (matches_won, rounds_won, rounds_lost) still count every match. */
 #define STS_RUN_HISTORY_MAX 100
 
 /* One match of a run and what its reward changed. */
@@ -66,6 +66,9 @@ typedef struct {
     sts_run_phase phase;
     int picks_done;
     int matches_played;
+    int matches_won;        /* of matches_played */
+    int rounds_won;         /* over every match played, for the score */
+    int rounds_lost;
     sts_rng rng;
     sts_deck deck;
     sts_offer offers[STS_OFFER_MAX];
@@ -132,17 +135,22 @@ typedef enum {
     STS_REWARD_NONE,    /* no change to the deck; still READY */
     STS_REWARD_AUTO,    /* nothing to choose (offer_pick and replacement random): the deck has changed; still READY */
     STS_REWARD_OFFERS,  /* offers are waiting; call sts_run_reward_pick */
-    STS_REWARD_FINISHED /* that was the last match of the match limit: no offer, the run is FINISHED */
+    STS_REWARD_FINISHED /* that match ended the run (settings run_ends): no offer, the run is FINISHED */
 } sts_reward_outcome;
 
-/* Call once when a match ends, from READY or REWARD. The match joins the history. From REWARD the
- * offers on screen stay, the match's reward is owed until they are taken, and *outcome is OFFERS.
- * The match that reaches the match limit gives no offer and finishes the run, when its reward comes
- * up (at once, or once the offers before it are taken). Returns STS_RUN_WRONG_PHASE from DRAFT or
- * FINISHED, after the match limit, or when STS_RUN_OWED_MAX rewards are already owed, leaving
- * *outcome as NONE and the history as it was. */
+/* Call once when a match ends, from READY or REWARD. The match joins the history and the totals. From
+ * REWARD the offers on screen stay, the match's reward is owed until they are taken, and *outcome is
+ * OFFERS. The match that ends the run gives no offer and finishes it, when its reward comes up (at
+ * once, or once the offers before it are taken). Returns STS_RUN_WRONG_PHASE from DRAFT or FINISHED,
+ * after the match that ends the run, or when STS_RUN_OWED_MAX rewards are already owed, leaving
+ * *outcome as NONE and the run as it was. */
 sts_run_status sts_run_begin_reward(sts_run *run, const sts_card_db *db, const sts_settings *settings,
                                     const sts_match_result *result, sts_reward_outcome *outcome);
+
+/* How far the run has come towards its end: the matches, wins or losses (as settings run_ends counts
+ * them; matches for an endless run) up to and including the match whose reward is on screen or came
+ * last. Matches owed after it do not count yet. */
+int sts_run_progress(const sts_run *run, const sts_settings *settings);
 
 /* What a REPLACE removes. Only the field matching settings.reward.replace is read. */
 typedef struct {
@@ -196,8 +204,8 @@ sts_run_status sts_run_validate(const sts_run *run, const sts_card_db *db, const
 
 /* Moves a run made under other rules onto these. Returns STS_RUN_ILLEGAL, changing nothing, if
  * its deck breaks them. Offers on screen are kept if still possible, so editing the settings is
- * not a free reroll; otherwise they are rolled again, which may end a reward or a draft. A match
- * limit the run has already reached finishes it. A finished run stays finished. */
+ * not a free reroll; otherwise they are rolled again, which may end a reward or a draft. Rules under
+ * which the run has already ended (run_ends) finish it. A finished run stays finished. */
 sts_run_status sts_run_adopt_rules(sts_run *run, const sts_card_db *db, const sts_settings *settings);
 
 /* 1 if the run knows the rules it was made under and they still give its fingerprint, so putting

@@ -7,6 +7,11 @@ What changed in each release of Slay the Scarlet. Releases are on the
 
 ### Changed
 
+- **Runs can end after a number of wins or losses**, as well as after a number of matches. The match
+  limit is now "Run ends" (Settings, Runs; `[run] ends` and `ends_after`), and the number goes up to
+  20, typed in like the seed or stepped with left and right. Matches count, not rounds. The reward
+  screen shows the wins or losses so far, and the score screen counts every match of a run, even one
+  longer than the 100 matches it lists.
 - **The time limit is on or off** (`time_limit=true` or `false`). On, there are 30 seconds to take an
   offer.
 - "Show the deck so far" is now "Show the deck while drafting", to say where it applies.

@@ -24,9 +24,20 @@
 #define STS_TIME_LIMIT_DEFAULT 0   /* no limit */
 #define STS_TIME_LIMIT_ON 30
 
-/* The longest match limit. A run's history keeps more (STS_RUN_HISTORY_MAX), so a finished run
- * always has every match. */
-#define STS_MATCH_LIMIT_MAX 20
+/* When a run ends: never, or after a number of matches, of matches won, or of matches lost. The match
+ * that ends it gives no offer, as its card would never be played. Matches count, not rounds. A run
+ * that ends after a number of matches keeps every match in its history (STS_RUN_HISTORY_MAX); one
+ * that ends after wins or losses may play more and keep only the latest. */
+typedef enum {
+    STS_RUN_ENDS_NEVER,
+    STS_RUN_ENDS_MATCHES,
+    STS_RUN_ENDS_WINS,
+    STS_RUN_ENDS_LOSSES
+} sts_run_ends;
+
+/* How many matches, wins or losses a run can end after, and the default. */
+#define STS_RUN_ENDS_AFTER_MAX 20
+#define STS_RUN_ENDS_AFTER_DEFAULT 10
 
 /* When this player gets a card offer, from their own result alone. Each player's mod applies it
  * by itself, so nothing is exchanged with the opponent. With no offer the deck stays unchanged. */
@@ -90,8 +101,10 @@ typedef struct {
      * rule change rather than being a rule, so it is not part of the fingerprint. */
     int allow_rule_changes;
     int run_deck;   /* the deck slot a run deck takes over while in use: 1 to 4 (green, red, blue, yellow) */
-    /* How many matches a run lasts, 0 for no limit. The last one gives no offer: the run is finished. */
-    int match_limit;
+    /* When a run ends, and after how many matches, wins or losses (1 to STS_RUN_ENDS_AFTER_MAX). The
+     * number is not used, and not part of the fingerprint, while the run never ends. */
+    sts_run_ends run_ends;
+    int run_ends_after;
     /* A set seed for events, or empty for a random one. With one, every run of a character starts from
      * the same random state, so the draft is the same for everyone, and on starting over. Capitals
      * and small letters differ. */
@@ -173,7 +186,7 @@ typedef enum {
     STS_PROBLEM_REWARD_RARITY,
     STS_PROBLEM_REWARD_SIZE,        /* add or remove with a fixed deck size */
     STS_PROBLEM_RANDOM_CHANCE,      /* random_chance above 100 */
-    STS_PROBLEM_MATCH_LIMIT,        /* matches above STS_MATCH_LIMIT_MAX */
+    STS_PROBLEM_RUN_ENDS_AFTER,     /* ends_after outside 1 to STS_RUN_ENDS_AFTER_MAX, for a run that ends */
     STS_PROBLEM_TIME_LIMIT,         /* time_limit above STS_TIME_LIMIT_MAX */
     STS_PROBLEM_RUN_DECK            /* deck not from 1 to 4 */
 } sts_settings_problem;

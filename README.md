@@ -21,7 +21,7 @@ update changes the rules, your runs need starting over.
 - **EasyDecks and InfiniteDecks must be disabled.** Slay the Scarlet does not work alongside them,
   so they are refused while either one is loaded.
 
-Giuroll is supported for online play. Other common mods should not need disabling.
+[Giuroll](https://github.com/Hagb/giuroll-hagb) is supported for online play.
 
 ## Install
 
@@ -62,32 +62,30 @@ Each screen lists its buttons at the bottom, using your own key config.
    in use.
 4. **Take an offer after the match.** Choose 1 of 3 offers. An offer can give more than one copy
    of its card, and you then choose that many cards in your deck for it to replace. A card cannot
-   replace another copy of itself. More copies are rarer: 1 copy about half the time, and 4 about
-   1 time in 15.
+   replace another copy of itself.
 5. **Back to character select.** Your next match uses the changed deck.
 
 Decks are always 20 cards, with at most 4 copies of a card.
 
 Every card is common, uncommon, or rare, and the cards of one pick or offer are all of the same
-rarity, shown by the colour of the offer's outline. Rare cards are the strongest: they come up 1
-time in 10 after a match, and seldom in the draft, which gives at most one.
+rarity, shown by the colour of the offer's outline.
 
-A match on another character or deck slot is a normal match: no offer, and your deck is unchanged.
+A match on another character or deck slot is a normal match: your deck is unchanged.
 
 ### Runs
 
-Each profile has its own runs, and one of them can be in use at a time. On the F7 menu, the button
+Each profile has its own runs, and only one of them can be in use at a time. On the F7 menu, the button
 shown at the bottom starts or stops using the selected character's deck. The deck screen does the
 same, and lets you look through your deck or start over. The F7 menu can also delete a
-character's progress. Starting over and deleting both need two presses, so one slip cannot lose
-anything.
+character's progress. Starting over and deleting both need two presses.
 
 An offer cannot be skipped. It is saved, so closing the game brings back the same cards, not new
 ones. If the connection drops during an offer, the game goes back to the title with the offer still
 on screen, and the game's network menu appears once you have taken it.
 
-Runs are endless unless a match limit is set. Then the last match gives no offer: the run ends and
-shows its score, with your wins and losses and what each match's offer changed. Choosing a match
+Runs are endless unless they are set to end after a number of matches, wins, or losses (up to 20;
+matches count, not rounds). Then the match that ends the run gives no offer: the run ends and shows
+its score, with your wins and losses and what each match's offer changed. Choosing a match
 shows the deck as it was after it: cards it brought in are outlined in green, and the ones it took
 out are shown beside them in red. The deck slot goes back to your own deck, and the score can still
 be viewed from the F7 menu until you start that character over.
@@ -101,8 +99,8 @@ mod's deck gets their own offer, player 1 first. Online, only player 1's runs ar
 ### Gallery
 
 The Gallery, at the bottom right of the F7 menu, shows every card in the game by type and character.
-A card turns face up once it has been offered to you, taken or not, or was in a starting
-deck. "Unlock the gallery" shows every card at once (press it twice; it cannot be undone).
+A card turns face up once it has been offered to you, taken or not.
+The gallery can be unlocked, if you prefer to have all cards available to you from the start.
 
 The Use Card button plays the sounds the card under the cursor makes in a match. This works on the
 offers, on the deck screen, and in the Gallery.
@@ -138,8 +136,8 @@ Press F7 and choose **Settings**, under the characters. The settings are in five
   win, or only if you lose), whether you choose the card that comes in or it is picked at random,
   what leaves the deck (cards you choose, a type you choose, or random cards), a time limit, and
   which card types are offered.
-- **Runs:** a set seed, a match limit (up to 20), which deck slot is used, and whether a deck
-  continues after a rule change.
+- **Runs:** a set seed, when a run ends (never, or after a number of matches, wins, or losses),
+  which deck slot is used, and whether a deck continues after a rule change.
 - **Netplay:** sharing deck changes with your opponent, and showing them when spectating.
 - **Display:** the roulette animation for random picks, and whether the deck so far is shown while
   drafting.
@@ -203,6 +201,7 @@ This is an unofficial fan mod, and you need your own copy of the game.
   netplay packets work.
 - **OnlinePractice**, from OCE Hisoutensoku, was a reference for which parts of the game a netplay
   mod needs to hook.
+- ...and You! Thank you for playing!
 
 [card notes]: https://drive.google.com/drive/folders/1SMToH54savI-kohoauLHBUqlog8rj2mr
 

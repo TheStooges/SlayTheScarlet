@@ -564,16 +564,16 @@ static void test_settings_rewrite(void)
     free(result);
 
     /* Changes rewrite only their own lines; every comment stays. */
-    CHECK(sts_settings_set(&settings, "run", "matches", "5") == STS_SETTINGS_OK);
+    CHECK(sts_settings_set(&settings, "run", "ends", "wins") == STS_SETTINGS_OK);
     CHECK(sts_settings_set(&settings, "starter", "enabled", "true") == STS_SETTINGS_OK);
     CHECK(sts_settings_set(&settings, "reward", "who_picks", "winner") == STS_SETTINGS_OK);
     result = rewrite_checked(shipped, &settings);
     if (result) {
-        CHECK(strstr(result, "\nmatches=5\n") && strstr(result, "\nenabled=true\n") && strstr(result, "\nwho_picks=winner\n"));
+        CHECK(strstr(result, "\nends=wins\n") && strstr(result, "\nenabled=true\n") && strstr(result, "\nwho_picks=winner\n"));
         CHECK(strstr(result, "\nwho_picks=both\n") == NULL);
-        /* 0 to 5 keeps the length, false to true is one shorter, both to winner two longer. */
-        CHECK(strlen(result) == strlen(shipped) - 1 + 2);
-        CHECK(strstr(result, "the run ends and shows its score.\nmatches=5\n") != NULL);
+        /* endless to wins is three shorter, false to true one shorter, both to winner two longer. */
+        CHECK(strlen(result) == strlen(shipped) - 3 - 1 + 2);
+        CHECK(strstr(result, "the run ends and shows its score.\nends=wins\nends_after=10\n") != NULL);
         free(result);
     }
 
@@ -599,10 +599,10 @@ static void test_settings_rewrite(void)
 
     /* A last line without a newline, and spacing around the value. */
     sts_settings_defaults(&settings);
-    settings.match_limit = 4;
-    result = rewrite_checked("[run]\n  matches =  6\n[draft]\nshow_deck=true", &settings);
+    settings.run_ends_after = 4;
+    result = rewrite_checked("[run]\n  ends_after =  6\n[draft]\nshow_deck=true", &settings);
     if (result) {
-        CHECK(strcmp(result, "[run]\n  matches =  4\n[draft]\nshow_deck=true") == 0);
+        CHECK(strcmp(result, "[run]\n  ends_after =  4\n[draft]\nshow_deck=true") == 0);
         free(result);
     }
     /* A file listing a setting it does not have is not rewritten. */
@@ -643,7 +643,8 @@ static void test_settings_rewrite(void)
             {"draft", "show_deck"}, {"draft", "card_types"}, {"starter", "enabled"}, {"reward", "mode"},
             {"reward", "who_picks"}, {"reward", "offer_pick"}, {"reward", "card_types"}, {"reward", "replacement"},
             {"reward", "time_limit"}, {"reward", "roulette"}, {"netplay", "share_changes"},
-            {"netplay", "spectator_changes"}, {"run", "allow_rule_changes"}, {"run", "matches"}, {"run", "deck"},
+            {"netplay", "spectator_changes"}, {"run", "allow_rule_changes"}, {"run", "ends"}, {"run", "ends_after"},
+            {"run", "deck"},
         };
         int key;
 
@@ -670,7 +671,7 @@ static void test_settings_rules_text(void)
     CHECK(count >= 8);
     CHECK(parse_ini("[draft]\nshow_deck=false\ncard_types=one_of_each\n[reward]\nwho_picks=winner\n"
                     "replacement=by_type\noffer_pick=random\n[starter]\nenabled=true\n"
-                    "[run]\nallow_rule_changes=true\nmatches=7\n", &settings, &line) == STS_SETTINGS_OK);
+                    "[run]\nallow_rule_changes=true\nends=losses\nends_after=7\n", &settings, &line) == STS_SETTINGS_OK);
     sts_settings_defaults(&copy);
     for (wau = 0; wau < count; wau++) {
         CHECK(sts_settings_rule_text(&settings, wau, text, sizeof text));
@@ -691,32 +692,56 @@ static void test_settings_rules_text(void)
     CHECK(copy.who_picks == STS_WHO_WINNER);
     /* Settings only code sets are not saved with a run. */
     CHECK(sts_settings_set_rule(&copy, "reward.random_chance=75") == STS_SETTINGS_UNKNOWN_KEY);
-    CHECK(sts_settings_set_rule(&copy, "run.matches=12") == STS_SETTINGS_OK && copy.match_limit == 12);
+    CHECK(sts_settings_set_rule(&copy, "run.ends=wins") == STS_SETTINGS_OK && copy.run_ends == STS_RUN_ENDS_WINS);
+    CHECK(sts_settings_set_rule(&copy, "run.ends_after=12") == STS_SETTINGS_OK && copy.run_ends_after == 12);
 }
 
-/* The match limit: 0 (endless) by default, counted in the fingerprint only when set, and no longer
- * than a run's history. */
-static void test_settings_match_limit(void)
+/* When a run ends: endless by default; its number only in the fingerprint, and only checked, while the
+ * run ends; the number from 1 to 20. */
+static void test_settings_run_ends(void)
 {
+    static const char *const ends[] = {"endless", "matches", "wins", "losses"};
     sts_settings settings, before;
-    int line = 0;
+    uint32_t hashes[4];
+    char value[16];
+    int line = 0, wau;
 
     sts_settings_defaults(&settings);
     before = settings;
-    CHECK(settings.match_limit == 0);
-    CHECK(parse_ini("[run]\nmatches=0\n", &settings, &line) == STS_SETTINGS_OK);
+    CHECK(settings.run_ends == STS_RUN_ENDS_NEVER && settings.run_ends_after == STS_RUN_ENDS_AFTER_DEFAULT);
+    CHECK(parse_ini("[run]\nends=endless\nends_after=15\n", &settings, &line) == STS_SETTINGS_OK);
     CHECK(sts_settings_hash(&settings) == sts_settings_hash(&before));
-    CHECK(parse_ini("[run]\nmatches=10\n", &settings, &line) == STS_SETTINGS_OK && settings.match_limit == 10);
-    CHECK(sts_settings_hash(&settings) != sts_settings_hash(&before) && sts_settings_validate(&settings) == NULL);
-    CHECK(parse_ini("[run]\nmatches=20\n", &settings, &line) == STS_SETTINGS_OK && sts_settings_validate(&settings) == NULL);
-    CHECK(parse_ini("[run]\nmatches=21\n", &settings, &line) == STS_SETTINGS_OK);
-    CHECK(sts_settings_check(&settings, NULL) == STS_PROBLEM_MATCH_LIMIT && sts_settings_validate(&settings) != NULL);
-    CHECK(parse_ini("[run]\nmatches=-1\n", &settings, &line) == STS_SETTINGS_BAD_VALUE);
+    /* Each way to end is a different rule, and so is each number. */
+    for (wau = 0; wau < 4; wau++) {
+        CHECK(sts_settings_set(&settings, "run", "ends", ends[wau]) == STS_SETTINGS_OK && (int)settings.run_ends == wau);
+        CHECK(sts_settings_get(&settings, "run", "ends", value, sizeof value) && strcmp(value, ends[wau]) == 0);
+        hashes[wau] = sts_settings_hash(&settings);
+        CHECK(wau == 0 || (hashes[wau] != hashes[wau - 1] && hashes[wau] != hashes[0]));
+    }
+    CHECK(parse_ini("[run]\nends=wins\nends_after=16\n", &settings, &line) == STS_SETTINGS_OK);
+    CHECK(settings.run_ends == STS_RUN_ENDS_WINS && settings.run_ends_after == 16 && sts_settings_hash(&settings) != hashes[2]);
+    CHECK(sts_settings_validate(&settings) == NULL);
+    CHECK(parse_ini("[run]\nends=losses\nends_after=20\n", &settings, &line) == STS_SETTINGS_OK
+          && sts_settings_validate(&settings) == NULL);
+    CHECK(parse_ini("[run]\nends=matches\nends_after=21\n", &settings, &line) == STS_SETTINGS_OK);
+    CHECK(sts_settings_check(&settings, NULL) == STS_PROBLEM_RUN_ENDS_AFTER && sts_settings_validate(&settings) != NULL);
+    CHECK(parse_ini("[run]\nends=matches\nends_after=0\n", &settings, &line) == STS_SETTINGS_OK);
+    CHECK(sts_settings_check(&settings, NULL) == STS_PROBLEM_RUN_ENDS_AFTER);
+    /* An endless run does not use the number, so it is not checked. */
+    CHECK(parse_ini("[run]\nends_after=0\n", &settings, &line) == STS_SETTINGS_OK && sts_settings_validate(&settings) == NULL);
+    CHECK(parse_ini("[run]\nends_after=-1\n", &settings, &line) == STS_SETTINGS_BAD_VALUE);
+    CHECK(parse_ini("[run]\nends=sets\n", &settings, &line) == STS_SETTINGS_BAD_VALUE);
+    /* The old setting is gone. */
+    CHECK(parse_ini("[run]\nmatches=5\n", &settings, &line) == STS_SETTINGS_UNKNOWN_KEY);
 
+    /* Stepping goes round both ways, within 1 to 20. */
     sts_settings_defaults(&settings);
-    CHECK(sts_settings_step(&settings, "run", "matches", -1) && settings.match_limit == STS_MATCH_LIMIT_MAX);
-    CHECK(sts_settings_step(&settings, "run", "matches", 1) && settings.match_limit == 0);
-    CHECK(sts_settings_step(&settings, "run", "matches", 1) && settings.match_limit == 1);
+    CHECK(sts_settings_step(&settings, "run", "ends", -1) && settings.run_ends == STS_RUN_ENDS_LOSSES);
+    CHECK(sts_settings_step(&settings, "run", "ends", 1) && settings.run_ends == STS_RUN_ENDS_NEVER);
+    settings.run_ends_after = 1;
+    CHECK(sts_settings_step(&settings, "run", "ends_after", -1) && settings.run_ends_after == STS_RUN_ENDS_AFTER_MAX);
+    CHECK(sts_settings_step(&settings, "run", "ends_after", 1) && settings.run_ends_after == 1);
+    CHECK(sts_settings_step(&settings, "run", "ends_after", 1) && settings.run_ends_after == 2);
 }
 
 /* The set seed: blank by default, a word of plain characters, part of the fingerprint only when set,
@@ -876,8 +901,8 @@ static void test_settings_file_matches_screen(void)
         {"draft", "show_deck"}, {"draft", "card_types"}, {"starter", "enabled"}, {"reward", "mode"},
         {"reward", "who_picks"}, {"reward", "card_types"}, {"reward", "offer_pick"}, {"reward", "replacement"},
         {"reward", "time_limit"}, {"reward", "roulette"}, {"netplay", "share_changes"},
-        {"netplay", "spectator_changes"}, {"run", "matches"}, {"run", "seed"}, {"run", "allow_rule_changes"},
-        {"run", "deck"},
+        {"netplay", "spectator_changes"}, {"run", "ends"}, {"run", "ends_after"}, {"run", "seed"},
+        {"run", "allow_rule_changes"}, {"run", "deck"},
     };
     static const char *const old_file =
         "[deck]\nsize_min=15\nsize_max=25\ncopy_limit=2\n[draft]\noffers=2\nrare_weight=50\n"
@@ -1023,7 +1048,7 @@ void test_settings(void)
     test_settings_one_value();
     test_settings_rewrite();
     test_settings_rules_text();
-    test_settings_match_limit();
+    test_settings_run_ends();
     test_settings_seed();
     test_settings_time_limit();
     test_settings_roulette();

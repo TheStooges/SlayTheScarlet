@@ -88,6 +88,10 @@ static const named_value g_opponent[] = {
 static const named_value g_time_limits[] = {
     {"false", 0}, {"true", STS_TIME_LIMIT_ON}, {NULL, 0}
 };
+static const named_value g_run_ends[] = {
+    {"endless", STS_RUN_ENDS_NEVER}, {"matches", STS_RUN_ENDS_MATCHES}, {"wins", STS_RUN_ENDS_WINS},
+    {"losses", STS_RUN_ENDS_LOSSES}, {NULL, 0}
+};
 static const named_value g_bool[] = {
     {"false", 0}, {"true", 1}, {NULL, 0}
 };
@@ -188,6 +192,8 @@ void sts_settings_defaults(sts_settings *settings)
     settings->items_enabled = 0;
     settings->allow_rule_changes = 0;
     settings->run_deck = 1;
+    settings->run_ends = STS_RUN_ENDS_NEVER;
+    settings->run_ends_after = STS_RUN_ENDS_AFTER_DEFAULT;
     settings->draft_show_deck = 1;
     settings->reward_roulette = 1;
     settings->card_sounds = STS_CARD_SOUNDS_USE_CARD;
@@ -384,8 +390,10 @@ static int find_setting(sts_settings *settings, const char *section, const char 
             set_ref(ref, KIND_BOOL, &settings->allow_rule_changes, g_bool, 0, 0);
         else if (strcmp(key, "deck") == 0)
             set_ref(ref, KIND_INT, &settings->run_deck, NULL, 1, 4);
-        else if (strcmp(key, "matches") == 0)
-            set_ref(ref, KIND_INT, &settings->match_limit, NULL, 0, STS_MATCH_LIMIT_MAX);
+        else if (strcmp(key, "ends") == 0)
+            set_ref(ref, KIND_NAMED, &settings->run_ends, g_run_ends, 0, 0);
+        else if (strcmp(key, "ends_after") == 0)
+            set_ref(ref, KIND_INT, &settings->run_ends_after, NULL, 1, STS_RUN_ENDS_AFTER_MAX);
         else if (strcmp(key, "seed") == 0)
             set_ref(ref, KIND_SEED, settings->seed, NULL, 0, 0);
         else
@@ -737,8 +745,9 @@ sts_settings_problem sts_settings_check(const sts_settings *settings, sts_settin
 
     if (settings->random_chance > 100)
         return STS_PROBLEM_RANDOM_CHANCE;
-    if (settings->match_limit > STS_MATCH_LIMIT_MAX)
-        return STS_PROBLEM_MATCH_LIMIT;
+    if (settings->run_ends != STS_RUN_ENDS_NEVER
+        && (settings->run_ends_after < 1 || settings->run_ends_after > STS_RUN_ENDS_AFTER_MAX))
+        return STS_PROBLEM_RUN_ENDS_AFTER;
     if (settings->time_limit > STS_TIME_LIMIT_MAX)
         return STS_PROBLEM_TIME_LIMIT;
     if (settings->run_deck < 1 || settings->run_deck > 4)
@@ -775,7 +784,7 @@ const char *sts_settings_validate(const sts_settings *settings)
     case STS_PROBLEM_REWARD_RARITY:     return "with rarity on, common_weight, uncommon_weight and rare_weight cannot all be 0";
     case STS_PROBLEM_REWARD_SIZE:       return "reward mode add or remove needs size_min below size_max";
     case STS_PROBLEM_RANDOM_CHANCE:     return "random_chance cannot be above 100";
-    case STS_PROBLEM_MATCH_LIMIT:       return "matches cannot be above 20";
+    case STS_PROBLEM_RUN_ENDS_AFTER:    return "ends_after must be from 1 to 20";
     case STS_PROBLEM_TIME_LIMIT:        return "time_limit cannot be above 90";
     case STS_PROBLEM_RUN_DECK:          return "deck must be from 1 to 4";
     case STS_PROBLEM_STARTER_TOO_BIG:
@@ -874,7 +883,9 @@ uint32_t sts_settings_hash(const sts_settings *settings)
         hash = hash_starter_list(hash, &settings->starter[character]);
     hash = hash_int(hash, settings->random_chance);
     hash = hash_int(hash, (int)settings->offer_pick);
-    hash = hash_int(hash, settings->match_limit);
+    hash = hash_int(hash, (int)settings->run_ends);
+    if (settings->run_ends != STS_RUN_ENDS_NEVER)
+        hash = hash_int(hash, settings->run_ends_after);
     hash = hash_int(hash, settings->time_limit);
     hash = hash_int(hash, (int)strlen(settings->seed));
     return sts_fnv1a(hash, settings->seed, strlen(settings->seed));
@@ -899,7 +910,7 @@ static const setting_key g_keys[] = {
     {"netplay", "pick_visibility"}, {"netplay", "opponent_deck"}, {"netplay", "share_changes"},
     {"netplay", "spectator_changes"},
     {"items", "enabled"},
-    {"run", "matches"}, {"run", "seed"}, {"run", "allow_rule_changes"}, {"run", "deck"},
+    {"run", "ends"}, {"run", "ends_after"}, {"run", "seed"}, {"run", "allow_rule_changes"}, {"run", "deck"},
     {"sound", "card_sounds"},
 };
 #define KEY_COUNT ((int)(sizeof g_keys / sizeof g_keys[0]))
