@@ -324,11 +324,6 @@ int deck_seconds_left(void);
 int opponent_seconds_left(void);
 /* On the opponent screen: 0 while waiting for them, 1 once their change shows. */
 extern int g_opponent_shown;
-/* The offers the roulette runs through, which may be ones no longer on offer. */
-extern sts_offer g_roulette_offers[STS_OFFER_MAX];
-extern int g_roulette_count;
-/* On the sweep: the cards that could have left, and which are drawn dimmed otherwise. */
-extern int g_sweep_candidate[MAX_DECK_ART];
 int rules_option_count(void);
 rules_option rules_option_at(int index);
 extern screen_state g_state;

@@ -2,6 +2,7 @@
  * to the game's font untouched. */
 #include <stdio.h>
 #include <string.h>
+#include "animations.h"
 #include "internal.h"
 #include "spectator.h"
 #include "peers.h"
@@ -723,10 +724,8 @@ static int draft_deck_shown(void)
 /* The offers on screen: the run's, or the ones the roulette runs through. */
 static const sts_offer *shown_offers(int *count)
 {
-    if (g_state == ST_ROULETTE) {
-        *count = g_roulette_count;
-        return g_roulette_offers;
-    }
+    if (g_state == ST_ROULETTE)
+        return roulette_offers(count);
     *count = g_run.offer_count;
     return g_run.offers;
 }
@@ -2048,7 +2047,7 @@ static void draw_deck_grid(void)
         if (g_has_deck_art[wau]) {
             /* Cards that cannot leave are greyed out: copies of the incoming card, or on the sweep, the
              * cards that were never in the running. */
-            int blocked = g_state == ST_SWEEP ? !g_sweep_candidate[wau]
+            int blocked = g_state == ST_SWEEP ? !sweep_card_could_leave(wau)
                 : (removing || g_state == ST_REWARD_TYPE) && g_run.deck.ids[wau] == incoming;
 
             g_deck_art[wau].tint = blocked ? 0xFF505050u : COLOR_WHITE;

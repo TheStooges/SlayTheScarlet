@@ -28,6 +28,7 @@ add_library(SlayTheScarlet MODULE
   run/match.cpp
   run/run_data.cpp
   run/run_deck.cpp
+  screens/animations.cpp
   screens/gallery.cpp
   screens/history.cpp
   screens/offer_effects.cpp

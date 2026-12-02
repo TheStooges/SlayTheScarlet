@@ -113,8 +113,8 @@ mod/           Windows-only DLL, built only when MSVC is available. At the top: 
                scene hooks (main.cpp), what every part shares (internal.h, log, text, card_text,
                card_sounds, embedded).
   run/         The run deck in the game: writing it into the slot, run data, finished matches.
-  screens/     The mod's screens: state and input (screen.cpp), drawing (screen_draw.cpp),
-               settings, gallery, and the score screen's history.
+  screens/     The mod's screens: state and input (screen.cpp), drawing (screen_draw.cpp), the
+               roulette and sweep animations, settings, gallery, and the score screen's history.
   net/         Online: packet hooks and logging (netlog), the handshake and delivery (peers),
                deck changes for players and spectators (spectator).
   lib/         The DirectX import libraries.

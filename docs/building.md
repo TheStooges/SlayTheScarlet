@@ -64,3 +64,7 @@ Keep the PDB of each release, to read crash dumps. Attach only the zip to the Gi
 covers it. `mod/` is the Windows DLL: hooks, screens, netplay and deck handling. `docs/` has the
 design notes (`design.md`), the reverse-engineering findings (`findings.md`) and the roadmap
 (`roadmap.md`).
+
+#
+
+wau [?!]
