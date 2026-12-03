@@ -228,7 +228,7 @@ static int roulette_for_rolled_pick(void)
 static void on_run_finished(void)
 {
     slog("the run for character %d is finished after %d matches", g_run.character, g_run.matches_played);
-    if (g_active && g_active_character == g_run.character)
+    if (run_deck_in_use())
         deactivate_run_deck();
 }
 
@@ -252,13 +252,13 @@ static void owe_reward_behind_open_screen(int new_match)
 
     if (!new_match)
         return;
-    if (!on_reward_screen() || g_run.character != g_active_character) {
+    if (!on_reward_screen() || g_run.character != run_deck_character()) {
         slog("reward lost: the mod's screen was open on something other than an offer");
         return;
     }
-    status = sts_run_begin_reward(&g_run, &g_db, &g_settings, &g_match_result[g_player], &outcome);
+    status = sts_run_begin_reward(&g_run, &g_db, &g_settings, match_result(), &outcome);
     slog("reward: won %d, owed behind the offer on screen, status %s, owed %d",
-         g_match_result[g_player].won, sts_run_status_str(status), g_run.owed_count);
+         match_result()->won, sts_run_status_str(status), g_run.owed_count);
     if (status == STS_RUN_OK)
         save_run();
     g_dirty = 1;
@@ -278,10 +278,8 @@ void record_skipped_reward(void)
 {
     sts_reward_outcome outcome = STS_REWARD_NONE;
     sts_run_status status;
-    int new_match = g_match_new[g_player];
+    int new_match = match_take_reward();
 
-    g_match_reward_due[g_player] = 0;
-    g_match_new[g_player] = 0;
     /* Started on the win quote but never shown: its offers wait with the run for the next screen. */
     if (g_reward_begun) {
         g_reward_begun = 0;
@@ -289,7 +287,7 @@ void record_skipped_reward(void)
         activate_run_deck();
         return;
     }
-    if (!g_active || !new_match)
+    if (run_deck_character() < 0 || !new_match)
         return;
     if (g_state != ST_CLOSED) {
         owe_reward_behind_open_screen(new_match);
@@ -297,9 +295,9 @@ void record_skipped_reward(void)
     }
     if (!load_active_run())
         return;
-    status = sts_run_begin_reward(&g_run, &g_db, &g_settings, &g_match_result[g_player], &outcome);
+    status = sts_run_begin_reward(&g_run, &g_db, &g_settings, match_result(), &outcome);
     slog("reward for player %d after a skipped screen: won %d, status %s, outcome %d, owed %d", g_player + 1,
-         g_match_result[g_player].won, sts_run_status_str(status), (int)outcome, g_run.owed_count);
+         match_result()->won, sts_run_status_str(status), (int)outcome, g_run.owed_count);
     if (status != STS_RUN_OK)
         return;
     save_run();
@@ -316,7 +314,7 @@ static int load_active_run(void)
     char path[MAX_PATH + 96];
     sts_run_status status;
 
-    run_path(path, sizeof path, g_active_character);
+    run_path(path, sizeof path, run_deck_character());
     status = sts_run_load(path, &g_run);
     if (status == STS_RUN_OK)
         status = sts_run_validate(&g_run, &g_db, &g_settings);
@@ -324,7 +322,7 @@ static int load_active_run(void)
         slog("reward skipped, the run could not be loaded: %s", sts_run_status_str(status));
         return 0;
     }
-    load_card_text(g_active_character);
+    load_card_text(run_deck_character());
     return 1;
 }
 
@@ -334,14 +332,14 @@ static int begin_match_reward(void)
 {
     sts_reward_outcome outcome = STS_REWARD_NONE;
     sts_deck before = g_run.deck;
-    sts_run_status status = sts_run_begin_reward(&g_run, &g_db, &g_settings, &g_match_result[g_player], &outcome);
+    sts_run_status status = sts_run_begin_reward(&g_run, &g_db, &g_settings, match_result(), &outcome);
 
     sweep_forget();
     if (outcome == STS_REWARD_AUTO) {
         describe_deck_change(&before);
         prepare_sweep(&before, SWEEP_THEN_ENTER_PHASE);
     }
-    slog("reward for player %d: won %d, status %s, outcome %d, owed %d", g_player + 1, g_match_result[g_player].won,
+    slog("reward for player %d: won %d, status %s, outcome %d, owed %d", g_player + 1, match_result()->won,
          sts_run_status_str(status),
          (int)outcome, g_run.owed_count);
     if (status != STS_RUN_OK)
@@ -350,7 +348,7 @@ static int begin_match_reward(void)
     if (outcome == STS_REWARD_FINISHED)
         on_run_finished();
     if (outcome == STS_REWARD_NONE) {
-        g_match_no_offer = 1;
+        match_earned_no_offer();
         return 0;
     }
     return 1;
@@ -358,13 +356,13 @@ static int begin_match_reward(void)
 
 void begin_reward_early(void)
 {
-    if (!g_match_reward_due[g_player] || !g_match_new[g_player] || !g_active || g_state != ST_CLOSED)
+    if (!match_reward_due(g_player) || !match_reward_is_new() || run_deck_character() < 0 || g_state != ST_CLOSED)
         return;
     if (!load_active_run())
         return;
-    g_match_new[g_player] = 0;
+    match_reward_begun();
     if (!begin_match_reward()) {
-        g_match_reward_due[g_player] = 0;
+        match_take_reward();
         return;
     }
     g_reward_begun = 1;
@@ -386,17 +384,15 @@ static void show_reward(int new_match)
 /* The selected player's reward: see maybe_start_reward. */
 static void start_player_reward(void)
 {
-    int new_match = g_match_new[g_player];
+    int new_match = match_take_reward();
 
-    g_match_reward_due[g_player] = 0;
-    g_match_new[g_player] = 0;
     if (g_reward_begun) {
         g_reward_begun = 0;
         if (g_state == ST_CLOSED)
             show_reward(1);
         return;
     }
-    if (!g_active)
+    if (run_deck_character() < 0)
         return;
     if (g_state != ST_CLOSED) {
         owe_reward_behind_open_screen(new_match);
@@ -423,7 +419,7 @@ void maybe_start_reward(void)
     int player;
 
     for (player = 0; player < RUN_PLAYERS; player++) {
-        if (!g_match_reward_due[player])
+        if (!match_reward_due(player))
             continue;
         if (g_state != ST_CLOSED && player != g_player)
             return;
@@ -855,12 +851,9 @@ static void next_available_type(int direction)
  * puts the player's own deck back, and it no longer waits on a rule change. */
 static void release_run(int character)
 {
-    if (g_active && g_active_character == character)
+    if (run_deck_character() == character)
         deactivate_run_deck();
-    if (g_rules_changed_character == character) {
-        g_rules_changed_character = -1;
-        save_active_file();
-    }
+    forget_rules_changed(character);
 }
 
 static void count_discarded_run(int character)
@@ -1041,10 +1034,10 @@ choose_toggle choose_toggle_for(int character)
 {
     if (character < 0 || character >= STS_NUM_CHARACTERS || !g_data_ok || blocking_mod())
         return TOGGLE_NONE;
-    if (g_active && g_active_character == character)
+    if (run_deck_character() == character)
         return TOGGLE_STOP;
     if (g_has_save[character] && !g_saved_rules_changed[character] && g_saved_phase[character] != STS_PHASE_DRAFT
-        && g_saved_phase[character] != STS_PHASE_FINISHED && g_rules_changed_character != character)
+        && g_saved_phase[character] != STS_PHASE_FINISHED && rules_changed_character() != character)
         return TOGGLE_USE;
     return TOGGLE_NONE;
 }
@@ -1700,16 +1693,13 @@ static void carry_on_under_new_rules(void)
     save_run();
     /* The run may already have ended under the new rules. */
     if (g_run.phase == STS_PHASE_FINISHED) {
-        if (g_rules_changed_character == g_run.character) {
-            g_rules_changed_character = -1;
-            save_active_file();
-        }
+        forget_rules_changed(g_run.character);
         on_run_finished();
         enter_phase();
         return;
     }
     /* The run that was in use before the rules changed goes back into use. */
-    if (g_rules_changed_character == g_run.character && g_run.phase != STS_PHASE_DRAFT)
+    if (rules_changed_character() == g_run.character && g_run.phase != STS_PHASE_DRAFT)
         activate_run_deck();
     enter_phase();
 }

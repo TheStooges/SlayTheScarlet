@@ -76,7 +76,7 @@ above 4; both need patches to the game's checks, and full mode online.
    Deck changes (built 2026-11-19; between two copies on one PC, over two matches with a reward after
    each on both sides, every change arrived and was acknowledged on the first send, and the second was
    measured from the second match's deck; not yet with spectators): `spectator_player_frame`, on
-   every online player frame, compares the run deck (`g_active_deck`) with the player's own deck in the
+   every online player frame, compares the run deck (`run_deck_cards`) with the player's own deck in the
    last GAME_MATCH it sent (only if that was the run deck; a client's own character byte can be junk)
    and sends the difference, with a new serial whenever the deck changes again (owed rewards). Kind 2
    (side, character, serial, flags, cards in, cards out), acknowledged by kind 3 (side, serial);

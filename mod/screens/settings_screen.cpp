@@ -486,7 +486,8 @@ static void apply_rules_to_player_run(void)
     char path[MAX_PATH + 96];
     static sts_run run;
     sts_run_status status;
-    int character = g_active ? g_active_character : g_rules_changed_character;
+    int in_use = run_deck_character();
+    int character = in_use >= 0 ? in_use : rules_changed_character();
 
     if (character < 0 || !g_data_ok)
         return;
@@ -494,7 +495,7 @@ static void apply_rules_to_player_run(void)
     status = sts_run_load(path, &run);
     if (status == STS_RUN_OK)
         status = sts_run_validate(&run, &g_db, &g_settings);
-    if (g_active) {
+    if (in_use >= 0) {
         if (status == STS_RUN_SETTINGS_CHANGED)
             suspend_run_deck_for_rules();
         return;

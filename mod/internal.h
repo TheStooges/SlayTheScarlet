@@ -216,10 +216,7 @@ const card_text *find_text(uint16_t id);
 
 /* run_deck.cpp */
 void ids_text(char *out, size_t size, SokuLib::Dequeue<unsigned short> &deque);
-int write_active_deck(char *why, size_t why_size);
 const char *blocking_mod(void);
-void remember_real_deck(void);
-void save_active_file(void);
 /* Cards that have been offered in a run (at the draft or after a match, taken or not), or were in a
  * starting deck, kept in
  * state.txt, for the gallery. note_found_offers records a run's offers (each save does);
@@ -239,7 +236,12 @@ int restart_count(int character, uint32_t rules_hash);
 void count_restart(int character, uint32_t rules_hash);
 void deactivate_run_deck(void);
 int activate_run_deck(void);
+/* Whether g_run's deck is the one in use. */
 int run_deck_in_use(void);
+/* The character whose run deck is in use, or -1. */
+int run_deck_character(void);
+/* Copies the run deck in use into out. Returns 0 if none is in use. */
+int run_deck_cards(sts_deck *out);
 /* The players (run_deck.cpp). The run in use and its state belong to the selected player, g_player;
  * select_player swaps them in. Player 2 is not available on the same profile as player 1. */
 extern int g_player;
@@ -251,20 +253,31 @@ const char *player_profile_name(int player);
 void player_runs_folder(char *out, size_t size);
 /* Each title frame: notices a profile changed at the profile menu, and resumes each player's run. */
 void players_on_title_frame(void);
+/* Notes whether the game has replaced the selected player's run deck in its slot. */
 void note_slot_change(const char *where);
+/* Puts the selected player's run deck back in its slot if the game replaced it (with the player's deck,
+ * possibly edited in the deck editor). */
+void keep_run_deck_in_place(const char *where);
 void suspend_run_deck_for_rules(void);
-extern int g_rules_changed_character;
-extern int g_active;
-extern int g_active_character;
-extern sts_deck g_active_deck;
-extern int g_slot_differs;
+/* The run that was in use when its rules changed (at start-up or by new settings), or -1. Its deck is
+ * not used until the player decides what to do about it. forget_rules_changed stops that, if it is
+ * this character's run. */
+int rules_changed_character(void);
+void forget_rules_changed(int character);
 
-/* match.cpp, for each player. g_match_reward_due asks for the reward screen: after a new match (g_match_new), or
- * to show an offer that was already waiting when the game started. */
-extern int g_match_reward_due[RUN_PLAYERS];
-extern int g_match_new[RUN_PLAYERS];
-extern sts_match_result g_match_result[RUN_PLAYERS];   /* the last finished match, from each run deck's side */
-extern int g_match_no_offer;
+/* match.cpp. A player's reward is due after a new match, or to show an offer that was already waiting
+ * when the game started. The rest is about the selected player. */
+int match_reward_due(int player);
+int match_reward_is_new(void);
+/* The last finished match, from the run deck's side. */
+const sts_match_result *match_result(void);
+/* Takes the reward that was due. Returns 1 if it is for a new match. */
+int match_take_reward(void);
+/* The new match's reward is begun early (on the win quote): it stays due for the screen to show. */
+void match_reward_begun(void);
+void match_owe_waiting_reward(int player);
+/* The match earned no offer: the result menu closes without appearing. */
+void match_earned_no_offer(void);
 
 /* screen.cpp */
 typedef enum { TOGGLE_NONE, TOGGLE_USE, TOGGLE_STOP } choose_toggle;

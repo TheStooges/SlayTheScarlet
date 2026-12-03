@@ -11,13 +11,52 @@ static int g_match_run_on_right[RUN_PLAYERS];
 static int g_match_opponent[RUN_PLAYERS] = {-1, -1};
 static int g_match_score_left = 0;
 static int g_match_score_right = 0;
-int g_match_reward_due[RUN_PLAYERS];
-int g_match_new[RUN_PLAYERS];
-sts_match_result g_match_result[RUN_PLAYERS] = {{0, 0, 0, -1, 0}, {0, 0, 0, -1, 0}};
-int g_match_no_offer = 0;
+/* For each player: g_match_reward_due asks for the reward screen, after a new match (g_match_new) or
+ * to show an offer that was already waiting when the game started. */
+static int g_match_reward_due[RUN_PLAYERS];
+static int g_match_new[RUN_PLAYERS];
+static sts_match_result g_match_result[RUN_PLAYERS] = {{0, 0, 0, -1, 0}, {0, 0, 0, -1, 0}};   /* from each run deck's side */
+static int g_match_no_offer = 0;
 
-/* Called when a scene after the battle starts: was that a finished match with a run deck? Each side
- * that played its player's run deck gets its own result and reward. */
+int match_reward_due(int player)
+{
+    return g_match_reward_due[player];
+}
+
+int match_reward_is_new(void)
+{
+    return g_match_new[g_player];
+}
+
+const sts_match_result *match_result(void)
+{
+    return &g_match_result[g_player];
+}
+
+int match_take_reward(void)
+{
+    int new_match = g_match_new[g_player];
+
+    g_match_reward_due[g_player] = 0;
+    g_match_new[g_player] = 0;
+    return new_match;
+}
+
+void match_reward_begun(void)
+{
+    g_match_new[g_player] = 0;
+}
+
+void match_owe_waiting_reward(int player)
+{
+    g_match_reward_due[player] = 1;
+}
+
+void match_earned_no_offer(void)
+{
+    g_match_no_offer = 1;
+}
+
 /* The roll that picks the rarity of this match's rewards, the same for both players: online from the
  * match's seed, which the opponent's mod has too, and offline (both players on this machine) local. */
 static uint32_t match_tier_roll(void)
@@ -32,6 +71,8 @@ static uint32_t match_tier_roll(void)
     return sts_match_tier_roll((uint32_t)ticks.QuadPart ^ (uint32_t)(ticks.QuadPart >> 32));
 }
 
+/* Called when a scene after the battle starts: was that a finished match with a run deck? Each side
+ * that played its player's run deck gets its own result and reward. */
 static void finish_match(void)
 {
     int left = g_match_score_left, right = g_match_score_right, player;
@@ -168,26 +209,6 @@ void deck_on_title_frame(void)
     select_player(selected);
 }
 
-/* Puts the selected player's run deck back in its slot if the game replaced it (with the player's deck,
- * possibly edited in the deck editor). */
-static void keep_run_deck_in_place(const char *where)
-{
-    char why[96] = "";
-
-    if (!g_active)
-        return;
-    note_slot_change(where);
-    if (!g_slot_differs)
-        return;
-    remember_real_deck();
-    if (write_active_deck(why, sizeof why)) {
-        slog("wrote player %d's run deck again", g_player + 1);
-        g_slot_differs = 0;
-    } else {
-        slog("could not write player %d's run deck again: %s", g_player + 1, why);
-    }
-}
-
 /* Online, only player 1's deck is kept up: player 2 never plays online. Pausing an online scene for a
  * late reward could stall the connection, so a reward that did not reach the screen after the match
  * waits for the title. */
@@ -208,7 +229,7 @@ void deck_on_select_frame(void)
     int selected = g_player, player;
 
     if (now - last_tick > 1000)
-        slog("character select entered, run deck %s", g_active ? "active" : "not active");
+        slog("character select entered, run deck %s", run_deck_character() >= 0 ? "active" : "not active");
     last_tick = now;
 
     finish_match();
@@ -230,23 +251,19 @@ static int log_battle_side(const char *name, int character, int deck_slot, SokuL
     /* Player::deckInfo.original; see the probe findings in docs/findings.md */
     auto *original = reinterpret_cast<SokuLib::Dequeue<unsigned short> *>(
         reinterpret_cast<char *>(&player) + 0x57C + 0x20);
-    static sts_deck loaded, expected;
+    unsigned short ids[STS_MAX_DECK];
     char text[1100];
     int wau;
 
     ids_text(text, sizeof text, *original);
     slog("match %s: character %d, deck choice %d, loaded %d cards: %s",
          name, character, deck_slot, original->size, text);
-    if (!g_active || character != g_active_character)
+    if (character != run_deck_character() || original->size > STS_MAX_DECK)
         return 0;
 
-    sts_deck_clear(&loaded);
-    for (wau = 0; wau < original->size && wau < STS_MAX_DECK; wau++)
-        sts_deck_add(&loaded, (*original)[wau]);
-    sts_deck_sort(&loaded);
-    expected = g_active_deck;
-    sts_deck_sort(&expected);
-    if (loaded.count == expected.count && memcmp(loaded.ids, expected.ids, (size_t)loaded.count * 2) == 0) {
+    for (wau = 0; wau < original->size; wau++)
+        ids[wau] = (*original)[wau];
+    if (deck_is_active(ids, original->size)) {
         slog("match %s uses the RUN deck", name);
         return 1;
     }

@@ -292,10 +292,18 @@ int share_opponent_change(int *character, sts_deck *added, sts_deck *removed)
     return has;
 }
 
+/* The character a change is sent with: the run deck's, or 0 if none is in use. */
+static int own_character(void)
+{
+    int character = run_deck_character();
+
+    return character < 0 ? 0 : character;
+}
+
 /* This player's whole change since the last match: none if it was not played with the run deck. */
 static void own_change(sts_deck *added, sts_deck *removed, int *side, int *match)
 {
-    sts_deck own_deck;
+    sts_deck own_deck, run_deck;
     int was_run_deck;
 
     EnterCriticalSection(&g_lock);
@@ -306,8 +314,8 @@ static void own_change(sts_deck *added, sts_deck *removed, int *side, int *match
     LeaveCriticalSection(&g_lock);
     sts_deck_clear(added);
     sts_deck_clear(removed);
-    if (was_run_deck && g_active && g_player == 0)
-        sts_deck_changes(&own_deck, &g_active_deck, added, removed);
+    if (was_run_deck && g_player == 0 && run_deck_cards(&run_deck))
+        sts_deck_changes(&own_deck, &run_deck, added, removed);
 }
 
 void share_note_opponent_left(void)
@@ -349,7 +357,7 @@ int share_own_change(int *character, sts_deck *added, sts_deck *removed)
     int side, match;
 
     own_change(added, removed, &side, &match);
-    *character = g_active ? g_active_character : 0;
+    *character = own_character();
     return added->count > 0 || removed->count > 0;
 }
 
@@ -363,7 +371,7 @@ void share_send_finished(void)
     g_finished_sent = 1;
     memset(&change, 0, sizeof change);
     own_change(&change.added, &change.removed, &change.side, &match);
-    change.character = g_active ? g_active_character : 0;
+    change.character = own_character();
     g_serial = (g_serial + 1) & 0xFF;
     change.serial = g_serial;
     change.opponent_may_see = 1;
@@ -380,7 +388,7 @@ void spectator_player_frame(int at_select)
     static sts_deck announced;
     static int announced_match = -1;
     static int last_at_select = 1;
-    sts_deck own_deck, added, removed, since;
+    sts_deck own_deck, run_deck, added, removed, since;
     peer_deck_change change;
     int own_match, own_side, was_run_deck;
 
@@ -399,7 +407,7 @@ void spectator_player_frame(int at_select)
     /* A player who saw the game's own list after the match (not a run match) is done by now. */
     if (at_select)
         share_send_finished();
-    if (!g_active || g_player != 0)
+    if (g_player != 0 || !run_deck_cards(&run_deck))
         return;
     EnterCriticalSection(&g_lock);
     if (!g_own_known) {
@@ -418,17 +426,17 @@ void spectator_player_frame(int at_select)
         announced = own_deck;
         announced_match = own_match;
     }
-    sts_deck_changes(&announced, &g_active_deck, &added, &since);
+    sts_deck_changes(&announced, &run_deck, &added, &since);
     if (!added.count && !since.count)
         return;
-    announced = g_active_deck;
+    announced = run_deck;
 
-    sts_deck_changes(&own_deck, &g_active_deck, &added, &removed);
+    sts_deck_changes(&own_deck, &run_deck, &added, &removed);
     if (!added.count && !removed.count)
         return;
     memset(&change, 0, sizeof change);
     change.side = own_side;
-    change.character = g_active_character;
+    change.character = run_deck_character();
     g_serial = (g_serial + 1) & 0xFF;
     change.serial = g_serial;
     change.opponent_may_see = g_settings.share_changes;

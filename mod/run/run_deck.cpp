@@ -12,7 +12,7 @@
 
 /* The run that was in use when the game closed, if the rules have changed since. Its deck is not
  * used until the player decides what to do about it. -1 if there is no such run. */
-int g_rules_changed_character = -1;
+static int g_rules_changed_character = -1;
 
 void ids_text(char *out, size_t size, SokuLib::Dequeue<unsigned short> &deque)
 {
@@ -26,10 +26,10 @@ void ids_text(char *out, size_t size, SokuLib::Dequeue<unsigned short> &deque)
 
 /* The finished deck being played. It is kept apart from g_run, which the screen may be
  * using for another character. */
-int g_active = 0;
-int g_active_character = 0;
-sts_deck g_active_deck;
-int g_slot_differs = 0;
+static int g_active = 0;
+static int g_active_character = 0;
+static sts_deck g_active_deck;
+static int g_slot_differs = 0;
 /* What the slot held before the run deck: the player's real deck, put back when the run
  * stops being used. In memory only, like the run deck itself. */
 static sts_deck g_real_deck;
@@ -83,7 +83,7 @@ static int slot_holds_active_deck(void)
 }
 
 /* Same size only: nothing is allocated, so nothing can go wrong with the game's heap. */
-int write_active_deck(char *why, size_t why_size)
+static int write_active_deck(char *why, size_t why_size)
 {
     auto &slot = active_slot();
     int wau;
@@ -121,7 +121,7 @@ const char *blocking_mod(void)
     return NULL;
 }
 
-void remember_real_deck(void)
+static void remember_real_deck(void)
 {
     auto &slot = active_slot();
     int wau;
@@ -353,7 +353,7 @@ int card_found(int character, uint16_t id)
     return sts_state_found(&g_gallery_state, found_set(character, id), id);
 }
 
-void save_active_file(void)
+static void save_active_file(void)
 {
     load_state_file();
     g_saved_state.active = g_active ? g_active_character : -1;
@@ -432,6 +432,32 @@ int run_deck_in_use(void)
     return g_active && g_active_character == g_run.character;
 }
 
+int run_deck_character(void)
+{
+    return g_active ? g_active_character : -1;
+}
+
+int run_deck_cards(sts_deck *out)
+{
+    if (!g_active)
+        return 0;
+    *out = g_active_deck;
+    return 1;
+}
+
+int rules_changed_character(void)
+{
+    return g_rules_changed_character;
+}
+
+void forget_rules_changed(int character)
+{
+    if (g_rules_changed_character != character)
+        return;
+    g_rules_changed_character = -1;
+    save_active_file();
+}
+
 /* Goes back to the run the selected player's profile had in use last time the game was open. */
 static void resume_active_run(void)
 {
@@ -472,7 +498,7 @@ static void resume_active_run(void)
             activate_run_deck();
             /* An offer left on screen when the game closed comes straight back. */
             if (g_active && g_run.phase == STS_PHASE_REWARD)
-                g_match_reward_due[g_player] = 1;
+                match_owe_waiting_reward(g_player);
             return;
         }
         slog("could not resume the run for character %d: %s", character, sts_run_status_str(status));
@@ -507,6 +533,24 @@ void note_slot_change(const char *where)
         ids_text(text, sizeof text, active_slot());
         slog("slot no longer holds the run deck, noticed at %s, menus open %d. Now: %s",
              where, (int)SokuLib::menuManager.size(), text);
+    }
+}
+
+void keep_run_deck_in_place(const char *where)
+{
+    char why[96] = "";
+
+    if (!g_active)
+        return;
+    note_slot_change(where);
+    if (!g_slot_differs)
+        return;
+    remember_real_deck();
+    if (write_active_deck(why, sizeof why)) {
+        slog("wrote player %d's run deck again", g_player + 1);
+        g_slot_differs = 0;
+    } else {
+        slog("could not write player %d's run deck again: %s", g_player + 1, why);
     }
 }
 

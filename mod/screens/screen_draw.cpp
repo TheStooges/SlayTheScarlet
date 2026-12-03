@@ -75,12 +75,14 @@ static void make_hint_line(Sprite *sprite, const char *text, int pos_y, unsigned
  * text must, and the colour to show it in. */
 static int hint_state(unsigned *color)
 {
-    if (!g_active && g_rules_changed_character >= 0) {
+    int in_use = run_deck_character();
+
+    if (in_use < 0 && rules_changed_character() >= 0) {
         *color = COLOR_RED;
-        return 100 + g_rules_changed_character;
+        return 100 + rules_changed_character();
     }
-    *color = g_active ? COLOR_GREEN : COLOR_GREY;
-    return g_active ? g_active_character : -1;
+    *color = in_use >= 0 ? COLOR_GREEN : COLOR_GREY;
+    return in_use;
 }
 
 void screen_render_title_hint(void)
@@ -621,7 +623,7 @@ static void run_status(int character, char (&out)[128], unsigned *color)
     } else if (g_saved_phase[character] == STS_PHASE_FINISHED) {
         format_text(out, tr("Finished"));
         *color = COLOR_GREY;
-    } else if (g_active && g_active_character == character) {
+    } else if (run_deck_character() == character) {
         format_text(out, tr("In use"));
         *color = COLOR_GREEN;
     } else {
