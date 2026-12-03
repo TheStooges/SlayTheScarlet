@@ -3,7 +3,7 @@
  *
  * A player with a run in use sends its deck change as soon as it is made (peers.h delivers it to every
  * machine with the mod), so a spectator sees it while the players are still choosing: the players' own
- * Deck changes screen opens over its loading screen (screen.cpp, ST_WATCH). A spectator also receives
+ * Deck changes screen opens over its loading screen (changes_screen.cpp, ST_WATCH). A spectator also receives
  * both players' decks in each GAME_MATCH, with the match's number, and works the changes out from those.
  * That comparison is the fallback, drawn here as small cards under each player's HP bar at the start of
  * the match, only for a player whose change did not arrive: it works whether the players have the mod

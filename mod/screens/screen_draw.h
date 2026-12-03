@@ -1,20 +1,35 @@
 /* What every screen draws with, from screen_draw.cpp: the fonts, labels and key prompts that a screen's
- * rebuild adds, and the boxes its drawing puts around cards and the cursor. A screen with its own file
- * (gallery.cpp, settings_screen.cpp) rebuilds and draws itself with these; screen_draw.cpp calls it for its states. */
+ * rebuild adds, and the boxes its drawing puts around cards and the cursor. Each screen's file rebuilds
+ * and draws that screen with these; screen_draw.cpp calls it for its states and draws the rest. */
 #ifndef STS_SCREEN_DRAW_H
 #define STS_SCREEN_DRAW_H
 
 #include "internal.h"
 
-/* The box under the cursor. */
+/* The box under the cursor, and under a warning. */
 #define CURSOR_FILL     0x60FFE080u
 #define CURSOR_BORDER   0xFFFFE080u
+#define WARNING_FILL    0x60FF6060u
+#define WARNING_BORDER  0xFFFF6060u
 
 /* The character grid, on the main menu and the gallery: a cell of 116 by 60 for each character. */
 #define CELL_X(index) (24 + ((index) % COLS) * 120)
 #define CELL_Y(index) (80 + ((index) / COLS) * 70)
 #define CELL_W 116
 #define CELL_H 60
+
+/* Small cards, as the draft and score screens show a deck: two rows of 10. */
+#define SMALL_CARD_COLS 10
+#define SMALL_CARD_SLOTS 20
+#define SMALL_CARD_PITCH_X 32
+#define SMALL_CARD_PITCH_Y 49
+#define SMALL_CARD_W 28
+#define SMALL_CARD_H 46
+/* The game's card images have an empty margin, so the image is drawn larger than the box for the
+ * visible card to fill it. */
+#define SMALL_CARD_IMAGE_W 31
+#define SMALL_CARD_IMAGE_H 47
+#define SMALL_CARD_IMAGE_OFFSET_X (-1)
 
 /* The game's font for titles and for the rest. */
 SokuLib::SWRFont &big_font(void);
@@ -43,6 +58,10 @@ int count_wrapped_lines(const char *text, int cols, int at_spaces);
 int add_help(const char *text, int pos_y, int max_lines, unsigned color);
 /* Name, type and description of one of the character's cards, starting at y. */
 void add_card_details(int character, uint16_t id, int pos_y);
+/* The card's type line. Skills also show their input and button, as the game's deck screen does. */
+void add_card_kind(const sts_card *card, int character, int pos_x, int pos_y, int width);
+/* How many bytes a row of a card's description takes. */
+int description_row_bytes(void);
 
 /* A button by what it does in a match, and the key or pad button it is on for the selected player
  * (player 2 works their own screens): "Melee (Z)". Keeps a few buffers, so one line of text can name
@@ -59,8 +78,9 @@ unsigned rarity_border(int rarity);
 /* A box around a card in the deck grid, with an even margin around the part of the card that can be
  * seen. The image must be at its full size. thick doubles the outline, for the selected card. */
 void draw_box_around(Sprite *sprite, int has_art, int pos_x, int pos_y, unsigned fill, unsigned border, int thick);
-/* A box, filled and outlined. */
+/* A box, filled and outlined; draw_thick_box with an outline twice as thick. */
 void draw_box(int pos_x, int pos_y, int width, int height, unsigned fill, unsigned border);
+void draw_thick_box(int pos_x, int pos_y, int width, int height, unsigned fill, unsigned border);
 /* The cursor's box. */
 void draw_cursor_box(int pos_x, int pos_y, int width, int height);
 /* A thin bar beside a list that shows `shown` of its `total` entries from `top`: the track, and the

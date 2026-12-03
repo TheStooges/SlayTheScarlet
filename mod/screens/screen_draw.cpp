@@ -2,15 +2,11 @@
  * to the game's font untouched. */
 #include <stdio.h>
 #include <string.h>
-#include "animations.h"
 #include "internal.h"
 #include "screen_draw.h"
-#include "spectator.h"
 #include "peers.h"
 
 /* The box under a warning, and the bar beside a list that scrolls. */
-#define WARNING_FILL    0x60FF6060u
-#define WARNING_BORDER  0xFFFF6060u
 #define SCROLL_TRACK    0x30FFFFFFu
 #define SCROLL_THUMB    0xC0FFE080u
 #define SCROLLBAR_X     616
@@ -19,13 +15,7 @@ static SokuLib::SWRFont g_font_big, g_font_small;
 static int g_fonts_ready = 0;
 static Sprite g_labels[MAX_TEXTS];
 static int g_label_count = 0;
-static Sprite g_art[STS_OFFER_MAX];
-static int g_has_art[STS_OFFER_MAX];
 static RectangleShape g_box;
-
-static Sprite g_deck_art[MAX_DECK_ART];
-static int g_has_deck_art[MAX_DECK_ART];
-int g_deck_art_dirty = 1;
 
 static void init_font(SokuLib::SWRFont &font, int height, int weight)
 {
@@ -447,7 +437,7 @@ static size_t take_line(const char *text, int cols, int at_spaces, char *out)
 /* The game stores card descriptions in rows of a fixed number of bytes, padded with spaces where a
  * sentence ends early: 36 in the English translation, 30 (15 full-width characters) in Japanese.
  * Splitting at the same width puts each sentence where the game's deck editor shows it. */
-static int description_row_bytes(void)
+int description_row_bytes(void)
 {
     return game_is_japanese() ? 30 : 36;
 }
@@ -500,19 +490,6 @@ int add_help(const char *text, int pos_y, int max_lines, unsigned color)
     return pos_y + lines * 17;
 }
 
-/* A line about the reward in progress, its last row at last_y. Long card names can take it onto a
- * second row, which goes above the first so the key prompts stay clear. */
-#define REWARD_NOTICE_Y 416
-static void add_reward_notice(const char *text, int last_y, unsigned color)
-{
-    int at_spaces = !game_is_japanese();
-    int lines = count_wrapped_lines(text, HELP_COLUMNS, at_spaces);
-
-    if (lines > 2)
-        lines = 2;
-    add_wrapped(text, g_font_small, 20, last_y - (lines - 1) * 17, 600, 17, HELP_COLUMNS, at_spaces, lines, color);
-}
-
 /* A card's image. The character is whose card it is: the same ID is a different card for each. */
 int load_card_sprite(Sprite *sprite, int character, uint16_t id, int pos_x, int pos_y, unsigned scale)
 {
@@ -535,26 +512,8 @@ int load_card_sprite(Sprite *sprite, int character, uint16_t id, int pos_x, int 
     return 1;
 }
 
-static void load_art(int index, uint16_t id, int pos_x, int pos_y)
-{
-    g_has_art[index] = load_card_sprite(&g_art[index], g_run.character, id, pos_x, pos_y, 2);
-}
-
-/* Reading card files takes a moment, so the deck images load once per deck rather than
- * on every cursor move. */
-static void load_deck_art(void)
-{
-    int wau;
-
-    for (wau = 0; wau < MAX_DECK_ART; wau++)
-        g_has_deck_art[wau] = wau < g_run.deck.count
-            && load_card_sprite(&g_deck_art[wau], g_run.character, g_run.deck.ids[wau],
-                                DECK_X + (wau % DECK_COLS) * DECK_PITCH_X, DECK_Y + (wau / DECK_COLS) * DECK_PITCH_Y, 1);
-    g_deck_art_dirty = 0;
-}
-
 /* The card's type line. Skills also show their input and button, as the game's deck screen does. */
-static void add_card_kind(const sts_card *card, int character, int pos_x, int pos_y, int width)
+void add_card_kind(const sts_card *card, int character, int pos_x, int pos_y, int width)
 {
     char text[48], skill[STS_SKILL_LABEL_SIZE];
 
@@ -593,249 +552,6 @@ static void add_card_kind(const sts_card *card, int character, int pos_x, int po
     add_label(text, g_font_small, pos_x, pos_y, width, 20, COLOR_GOLD);
 }
 
-#define OFFER_W 180
-#define OFFER_GAP 16
-#define OFFER_Y 70
-
-static int offer_x(int wau, int count)
-{
-    int total = count * OFFER_W + (count - 1) * OFFER_GAP;
-    return (SCREEN_W - total) / 2 + wau * (OFFER_W + OFFER_GAP);
-}
-
-/* What a character's run is doing, under its name on the main menu, and the colour to show it in.
- * Empty for a character with no run. */
-static void run_status(int character, char (&out)[128], unsigned *color)
-{
-    out[0] = 0;
-    *color = COLOR_WHITE;
-    if (!g_has_save[character])
-        return;
-    if (g_saved_rules_changed[character]) {
-        format_text(out, tr("Rules changed"));
-        *color = COLOR_RED;
-    } else if (g_saved_phase[character] == STS_PHASE_DRAFT) {
-        format_text(out, tr("Draft %d/%d"), g_saved_picks[character], sts_settings_draft_length(&g_settings, character));
-        *color = COLOR_GOLD;
-    } else if (g_saved_phase[character] == STS_PHASE_REWARD) {
-        format_text(out, tr("Reward waiting"));
-        *color = COLOR_GOLD;
-    } else if (g_saved_phase[character] == STS_PHASE_FINISHED) {
-        format_text(out, tr("Finished"));
-        *color = COLOR_GREY;
-    } else if (run_deck_character() == character) {
-        format_text(out, tr("In use"));
-        *color = COLOR_GREEN;
-    } else {
-        format_text(out, tr("Deck ready"));
-        *color = COLOR_GREY;
-    }
-}
-
-static void rebuild_choose(void)
-{
-    int character;
-    char line[128];
-
-    /* With a mod loaded that runs do not work with, the menu only says so. */
-    if (blocking_mod()) {
-        add_label(tr("Slay the Scarlet"), g_font_big, 20, 16, 600, 30, COLOR_WHITE);
-        format_text(line, tr("Slay the Scarlet does not work alongside %s."), blocking_mod());
-        add_label(line, g_font_small, 20, 200, 600, 20, COLOR_RED);
-        add_label(tr("Disable it, then restart the game."), g_font_small, 20, 218,
-                  600, 20, COLOR_RED);
-        format_text(line, tr("%s: close"), BUTTON_B);
-        add_prompts(NULL, line);
-        return;
-    }
-    add_label(choose_roulette_running() ? tr("Slay the Scarlet: a choice overflowing with romance")
-                                        : tr("Slay the Scarlet: choose a character"), g_font_big, 20, 16, 600, 30, COLOR_WHITE);
-    if (g_settings.seed[0]) {
-        format_text(line, tr("Currently set seed: %s."), g_settings.seed);
-        add_label(line, g_font_small, 20, 396, 600, 20, COLOR_GOLD);
-    }
-    if (g_settings.starter_enabled)
-        add_label(tr("Starting decks are on."),
-                  g_font_small, 20, 396, 600, 20, COLOR_GOLD);   /* above three lines of key prompts */
-    /* Whose runs these are: the selected player in gold, and their profile. */
-    add_label(tr("Player 1"), g_font_big, CELL_X(0) + 6, CHOOSE_PLAYER_Y, 110, 26, g_player == 0 ? COLOR_GOLD : COLOR_GREY);
-    add_label(tr("Player 2"), g_font_big, CELL_X(1) + 6, CHOOSE_PLAYER_Y, 110, 26, g_player == 1 ? COLOR_GOLD : COLOR_GREY);
-    format_text(line, tr("Profile: %s"), player_profile_name(g_player));
-    add_label(line, g_font_small, CELL_X(2) + 6, CHOOSE_PLAYER_Y + 6, 350, 20, COLOR_GREY);
-    add_label(tr("Settings"), g_font_big, CHOOSE_SETTINGS_X + 6, CHOOSE_SETTINGS_Y + 4, 200, 26, COLOR_WHITE);
-    add_label(tr("Random"), g_font_big, CHOOSE_RANDOM_X + 6, CHOOSE_RANDOM_Y + 4, 110, 26, COLOR_WHITE);
-    add_label(tr("Gallery"), g_font_big, CHOOSE_GALLERY_X + 6, CHOOSE_GALLERY_Y + 4, 110, 26, COLOR_WHITE);
-    for (character = 0; character < STS_NUM_CHARACTERS; character++) {
-        int pos_x = CELL_X(character);
-        int pos_y = CELL_Y(character);
-        unsigned color;
-
-        add_label(character_label(character), g_font_big, pos_x + 6, pos_y + 6, 110, 26, COLOR_WHITE);
-        run_status(character, line, &color);
-        add_label(line, g_font_small, pos_x + 6, pos_y + 32, 110, 20, color);
-    }
-    {
-        char toggle[192];
-
-        toggle[0] = 0;
-        if (choose_roulette_running()) {
-            format_text(line, tr("%s: skip"), BUTTON_A);
-            add_prompts(NULL, line);
-            return;
-        }
-        switch (choose_toggle_for(g_cursor)) {
-        case TOGGLE_USE:
-            format_text(toggle, tr("%s: use %s's run"), BUTTON_D, character_label(g_cursor));
-            break;
-        case TOGGLE_STOP:
-            format_text(toggle, tr("%s: stop using %s's run"), BUTTON_D, character_label(g_cursor));
-            break;
-        case TOGGLE_NONE:
-            break;
-        }
-        if (g_alt_armed)
-            format_text(line, tr("Press %s again to delete this character's run."), BUTTON_C);
-        else if (g_cursor == CHOOSE_PLAYER)
-            format_text(line, tr("%s: close"), BUTTON_B);
-        else if (g_cursor == CHOOSE_SETTINGS || g_cursor == CHOOSE_RANDOM || g_cursor == CHOOSE_GALLERY
-                 || !run_file_exists(g_cursor))
-            format_text(line, tr("%s: open   %s: close"), BUTTON_A, BUTTON_B);
-        else
-            format_text(line, tr("%s: open   %s: close   %s twice: delete run"), BUTTON_A, BUTTON_B, BUTTON_C);
-        add_key_prompts(g_cursor == CHOOSE_PLAYER ? tr("Up/Down: choose   Left/Right: switch player") : tr("Arrows: choose"),
-                        line, g_alt_armed ? COLOR_RED : COLOR_GREY, toggle, COLOR_GREY);
-    }
-}
-
-/* The deck so far, beside the description on the draft screen. Cards are drawn small, with
- * outlines of the same size for the picks still to come. Larger decks show their most recent cards. */
-#define DRAFT_DECK_X 296
-#define DRAFT_DECK_Y 332
-#define DRAFT_DECK_COLS 10
-#define DRAFT_DECK_SLOTS 20
-#define DRAFT_DECK_PITCH_X 32
-#define DRAFT_DECK_PITCH_Y 49
-#define DRAFT_DECK_CARD_W 28
-#define DRAFT_DECK_CARD_H 46
-/* The game's card images have an empty margin, so the image is drawn larger than the box for the
- * visible card to fill it. */
-#define DRAFT_DECK_IMAGE_W 31
-#define DRAFT_DECK_IMAGE_H 47
-#define DRAFT_DECK_IMAGE_OFFSET_X (-1)
-
-static int draft_deck_shown(void)
-{
-    return g_state == ST_DRAFT && g_settings.draft_show_deck;
-}
-
-/* The offers on screen: the run's, or the ones the roulette runs through. */
-static const sts_offer *shown_offers(int *count)
-{
-    if (g_state == ST_ROULETTE)
-        return roulette_offers(count);
-    *count = g_run.offer_count;
-    return g_run.offers;
-}
-
-/* The match whose offer is on screen, and how far the run has come towards its end. */
-static void add_run_progress(char *line, size_t size)
-{
-    int match = g_run.matches_played - g_run.owed_count, progress = sts_run_progress(&g_run, &g_settings);
-
-    switch (g_settings.run_ends) {
-    case STS_RUN_ENDS_MATCHES:
-        format_bounded(line, size, tr("Match %d of %d"), match, g_settings.run_ends_after);
-        break;
-    case STS_RUN_ENDS_WINS:
-        format_bounded(line, size, tr("Match %d   Wins %d of %d"), match, progress, g_settings.run_ends_after);
-        break;
-    case STS_RUN_ENDS_LOSSES:
-        format_bounded(line, size, tr("Match %d   Losses %d of %d"), match, progress, g_settings.run_ends_after);
-        break;
-    default:
-        format_bounded(line, size, tr("Match %d"), match);
-        break;
-    }
-}
-
-/* What the offers are for, and where the run is: the match on the reward screen, the pick and the deck
- * on the draft. */
-static void add_offers_heading(void)
-{
-    char line[192];
-
-    if (g_state == ST_REWARD || g_state == ST_ROULETTE) {
-        const char *format = g_state == ST_ROULETTE ? tr("%s: a card is picked at random")
-                           : g_settings.reward.mode == STS_REWARD_ADD ? tr("%s: choose a card to add")
-                           : g_settings.reward.mode == STS_REWARD_REMOVE ? tr("%s: choose a card to remove")
-                           : g_settings.offer_pick == STS_OFFER_PICK_RANDOM ? tr("%s: this card swaps in")
-                           : tr("%s: choose a card to swap in");
-        format_text(line, format, character_label(g_run.character));
-        add_label(line, g_font_big, 20, 16, 440, 30, COLOR_WHITE);
-        /* Owed rewards come from the latest matches, so the offer on screen is from an earlier one. */
-        add_run_progress(line, sizeof line);
-        add_label(line, g_font_small, 470, 22, 160, 20, COLOR_GREY);
-    } else {
-        format_text(line, tr("%s: pick %d of %d"), character_label(g_run.character),
-                g_run.picks_done + 1, sts_settings_draft_length(&g_settings, g_run.character));
-        add_label(line, g_font_big, 20, 16, 400, 30, COLOR_WHITE);
-        format_text(line, tr("Deck %d/%d"), g_run.deck.count, g_settings.rules.deck_min);
-        add_label(line, g_font_small, 500, 22, 130, 20, COLOR_GREY);
-    }
-}
-
-/* One offer in its box: the card's image, name, type, and copies when there is more than one. */
-static void add_offer_card(int index, const sts_offer *offer, int offer_count)
-{
-    char copies[16];
-    const card_text *entry = find_text(offer->id);
-    const sts_card *card = sts_card_db_find(&g_db, g_run.character, offer->id);
-    int pos_x = offer_x(index, offer_count);
-
-    load_art(index, offer->id, pos_x + 8, OFFER_Y + 8);
-    add_wrapped(entry ? entry->name : "?", g_font_small, pos_x + 8, OFFER_Y + 146, OFFER_W - 16, 17, 22, 1, 3,
-                COLOR_WHITE);
-    if (card)
-        add_card_kind(card, g_run.character, pos_x + 8, OFFER_Y + 202, OFFER_W - 16);
-    if (offer->copies > 1) {
-        format_text(copies, "x%d", offer->copies);
-        add_label(copies, g_font_big, pos_x + OFFER_W - 40, OFFER_Y + 8, 36, 28, COLOR_GOLD);
-    }
-}
-
-static void rebuild_draft(void)
-{
-    char line[192];
-    int wau, offer_count;
-    const sts_offer *offers = shown_offers(&offer_count);
-
-    if (draft_deck_shown()) {
-        if (g_deck_art_dirty)
-            load_deck_art();
-        add_label(tr("Your deck so far"), g_font_small, DRAFT_DECK_X, DRAFT_DECK_Y - 24, 320, 20, COLOR_GREY);
-    }
-    add_offers_heading();
-    for (wau = 0; wau < offer_count && wau < STS_OFFER_MAX; wau++)
-        add_offer_card(wau, &offers[wau], offer_count);
-    if (g_cursor < offer_count) {
-        const card_text *entry = find_text(offers[g_cursor].id);
-        if (entry)
-            add_wrapped(entry->desc, g_font_small, 24, OFFER_Y + 236, 592, 17, description_row_bytes(), 0, 6,
-                        COLOR_WHITE);
-    }
-    if (g_state == ST_ROULETTE)
-        format_text(line, tr("%s: skip"), BUTTON_A);
-    else if (g_state == ST_REWARD)
-        format_text(line, card_sounds_on() ? tr("%s: take   %s: play sound") : tr("%s: take"), BUTTON_A, BUTTON_CARD);
-    else if (card_sounds_on())
-        format_text(line, tr("%s: take   %s: play sound   %s: back (progress is saved)"), BUTTON_A, BUTTON_CARD, BUTTON_B);
-    else
-        format_text(line, tr("%s: take   %s: back (progress is saved)"), BUTTON_A, BUTTON_B);
-    /* One offer has nothing to choose between, and the roulette takes no directions. */
-    add_prompts(g_state == ST_ROULETTE || (g_state == ST_REWARD && g_run.offer_count == 1) ? NULL : tr("Left/Right: choose"),
-                line);
-}
-
 void add_card_details(int character, uint16_t id, int pos_y)
 {
     const card_text *entry = find_text(id);
@@ -854,491 +570,29 @@ void add_card_details(int character, uint16_t id, int pos_y)
                     COLOR_WHITE);
 }
 
-/* One heading and its cards. Returns the y position after them. */
-static int add_change_section(const char *heading, const deck_change *list, int count, int pos_y, unsigned color)
-{
-    const int pos_x = 288;
-    int wau;
-
-    if (count == 0)
-        return pos_y;
-    add_label(heading, g_font_small, pos_x, pos_y, 340, 20, color);
-    pos_y += 18;
-    for (wau = 0; wau < count; wau++) {
-        const card_text *entry = find_text(list[wau].id);
-        char text[NAME_SIZE + 32];
-
-        /* Names only: the card details beside the list show the type, cost or skill input. */
-        if (list[wau].copies > 1)
-            format_text(text, "%s x%d", entry ? entry->name : "?", list[wau].copies);
-        else
-            format_text(text, "%s", entry ? entry->name : "?");
-        add_label(text, g_font_small, pos_x, pos_y, 340, 20, COLOR_WHITE);
-        pos_y += 17;
-    }
-    return pos_y + 6;
-}
-
-/* What a reward changed, or is about to, in the space beside the card details. y is the top of
- * those details; the list starts below their first line, which a long card name fills. */
-static void add_change_list(int pos_y, const char *removed_heading, const char *added_heading)
-{
-    pos_y += 30;
-    pos_y = add_change_section(removed_heading, g_changes_removed, g_changes_removed_count, pos_y, COLOR_RED);
-    add_change_section(added_heading, g_changes_added, g_changes_added_count, pos_y, COLOR_GREEN);
-}
-
-static void rebuild_reward_remove(void)
-{
-    char line[192];
-    const sts_offer *offer = &g_run.offers[g_pending_offer];
-    const card_text *entry = find_text(offer->id);
-    int remaining = offer->copies - g_selected_count;
-
-    if (g_deck_art_dirty)
-        load_deck_art();
-    if (g_state == ST_REWARD_CONFIRM) {
-        add_label(tr("Choose what leaves your deck"), g_font_big, 20, 16, 600, 30, COLOR_WHITE);
-        add_label(tr("Confirm?"), g_font_big, 455, 432, 175, 30, COLOR_GOLD);
-        if (g_cursor < g_run.deck.count)
-            add_card_details(g_run.character, g_run.deck.ids[g_cursor], DECK_Y + 2 * DECK_PITCH_Y + 8);
-        add_change_list(DECK_Y + 2 * DECK_PITCH_Y + 8, tr("Removing"), tr("Adding"));
-        format_text(line, tr("%s: confirm   %s: change the last pick"), BUTTON_A, BUTTON_B);
-        add_prompts(NULL, line);
-        return;
-    }
-    add_label(tr("Choose what leaves your deck"), g_font_big, 20, 16, 600, 30, COLOR_WHITE);
-    if (g_cursor < g_run.deck.count)
-        add_card_details(g_run.character, g_run.deck.ids[g_cursor], DECK_Y + 2 * DECK_PITCH_Y + 8);
-    if (g_cursor < g_run.deck.count && g_run.deck.ids[g_cursor] == offer->id) {
-        add_reward_notice(tr("This is the card you are taking, so it cannot leave."), REWARD_NOTICE_Y, COLOR_RED);
-    } else {
-        format_text(line, tr("Replacing with %dx %.90s."), offer->copies, entry ? entry->name : "?");
-        add_reward_notice(line, REWARD_NOTICE_Y - 17, COLOR_GOLD);
-        format_text(line, tr("Choose %d more."), remaining);
-        add_reward_notice(line, REWARD_NOTICE_Y, COLOR_GOLD);
-    }
-    format_text(line, tr("%s: select   %s: back to the offers"), BUTTON_A, BUTTON_B);
-    add_prompts(tr("Arrows: choose"), line);
-}
-
-/* What going back to the run's rules would change in settings.ini, before it does. */
-static void rebuild_rules_restore(void)
-{
-    char line[256];
-    int pos_y, lines = rule_table_line_count();
-
-    format_text(line, tr("%s: go back to this run's rules"), character_label(g_run.character));
-    add_label(line, g_font_big, 20, 16, 600, 30, COLOR_WHITE);
-    add_label(tr("These settings in settings.ini would change:"), g_font_small, 40, 58, 580, 20, COLOR_WHITE);
-
-    add_rule_change_table(g_rule_table_top);
-    pos_y = RULE_TABLE_Y + (lines < rule_table_rows() ? lines : rule_table_rows()) * RULE_TABLE_ROW_H;
-    if (g_rules_restore_others > 0) {
-        format_text(line, tr("Then these runs would show Rules changed: %s"), settings_affected_runs());
-        add_wrapped(line, g_font_small, 40, pos_y + 6, 580, 17, HELP_COLUMNS, 1, 2, COLOR_RED);
-    }
-    format_text(line, tr("%s: change the rules   %s: back"), BUTTON_A, BUTTON_B);
-    add_prompts(lines > rule_table_rows() ? tr("Up/Down: scroll") : NULL, line);
-}
-
-static void rebuild_rules(void)
-{
-    char line[192];
-    int wau;
-
-    format_text(line, tr("%s: the rules have changed"), character_label(g_run.character));
-    add_label(line, g_font_big, 20, 16, 600, 30, COLOR_WHITE);
-    add_label(tr("This run was made under different rules."),
-              g_font_small, 40, 72, 580, 20, COLOR_WHITE);
-    add_label(g_rules_problem, g_font_small, 40, 96, 580, 20, COLOR_RED);
-    /* Where to allow it, when the setting is what stops the run continuing. */
-    if (!g_settings.allow_rule_changes)
-        add_label(tr("To allow it, turn on \"Continue after rule changes\" in Settings, Runs."),
-                  g_font_small, 40, 118, 580, 20, COLOR_WHITE);
-
-    for (wau = 0; wau < rules_option_count(); wau++) {
-        int pos_y = RULES_ROW_Y + wau * RULES_ROW_PITCH;
-        const char *note = NULL;
-        unsigned note_color = COLOR_GREY;
-
-        switch (rules_option_at(wau)) {
-        case RULES_CARRY_ON:
-            add_label(tr("Continue under the current rules"), g_font_big, 56, pos_y, 500, 28, COLOR_WHITE);
-            if (g_rules_continue_ends) {
-                note = tr("Ends the run now: it has already reached the new end.");
-                note_color = COLOR_RED;
-            } else {
-                note = tr("Your deck and progress stay as they are.");
-            }
-            break;
-        case RULES_RESTORE:
-            add_label(tr("Go back to this run's rules"), g_font_big, 56, pos_y, 500, 28, COLOR_WHITE);
-            note = tr("Changes settings.ini back to the rules this run was made under.");
-            break;
-        case RULES_OPTION_COUNT:
-            break;
-        case RULES_BACK:
-            add_label(tr("Back"), g_font_big, 56, pos_y, 500, 28, COLOR_WHITE);
-            note = tr("Changes nothing for now.");
-            break;
-        case RULES_START_OVER:
-            add_label(tr("Start over"), g_font_big, 56, pos_y, 500, 28, g_rules_start_over_armed ? COLOR_RED : COLOR_WHITE);
-            note = tr("Discards this deck and its progress.");
-            break;
-        }
-        if (note)
-            add_label(note, g_font_small, 72, pos_y + 26, 540, 20, note_color);
-    }
-    if (g_rules_start_over_armed)
-        format_text(line, tr("Press %s again to discard this run.   %s: cancel"), BUTTON_A, BUTTON_B);
-    else
-        format_text(line, tr("%s: select   %s: back"), BUTTON_A, BUTTON_B);
-    add_key_prompts(tr("Up/Down: choose"), line, g_rules_start_over_armed ? COLOR_RED : COLOR_GREY, NULL, COLOR_GREY);
-}
-
-/* Cards leaving at random: the deck as it was, the cursor on it. */
-static void rebuild_sweep(void)
-{
-    char line[192];
-    const card_text *entry = g_changes_added_count > 0 ? find_text(g_changes_added[0].id) : NULL;
-
-    if (g_deck_art_dirty)
-        load_deck_art();
-    format_text(line, tr("%s: cards leave at random"), character_label(g_run.character));
-    add_label(line, g_font_big, 20, 16, 600, 30, COLOR_WHITE);
-    if (g_cursor < g_run.deck.count)
-        add_card_details(g_run.character, g_run.deck.ids[g_cursor], DECK_Y + 2 * DECK_PITCH_Y + 8);
-    if (g_changes_added_count > 0) {
-        format_text(line, tr("Replacing with %dx %.90s."), g_changes_added[0].copies, entry ? entry->name : "?");
-        add_reward_notice(line, REWARD_NOTICE_Y, COLOR_GOLD);
-    }
-    format_text(line, tr("%s: skip"), BUTTON_A);
-    add_prompts(NULL, line);
-}
-
-/* The type choices, below the two rows of the deck. */
-#define REWARD_TYPE_Y (DECK_Y + 2 * DECK_PITCH_Y + 14)
-#define REWARD_TYPE_PITCH 42
-
-static void rebuild_reward_type(void)
-{
-    char line[192];
-    const sts_offer *offer = &g_run.offers[g_pending_offer];
-    const card_text *entry = find_text(offer->id);
-    unsigned mask = sts_replace_types_available(&g_db, g_run.character, &g_run.deck, offer->id, offer->copies);
-    int type;
-
-    if (g_deck_art_dirty)
-        load_deck_art();
-    add_label(tr("Choose what type leaves your deck"), g_font_big, 20, 16, 600, 30, COLOR_WHITE);
-    for (type = 0; type < 3; type++) {
-        /* Copies of the incoming card are not counted, as they cannot leave. */
-        int count = sts_replace_count_of_type(&g_db, g_run.character, &g_run.deck, offer->id, type);
-        const char *name = type == STS_CARD_SYSTEM ? tr("System cards")
-                         : type == STS_CARD_SKILL ? tr("Skill cards") : tr("Spell cards");
-
-        format_text(line, tr("%s (%d can leave)"), name, count);
-        add_label(line, g_font_big, 56, REWARD_TYPE_Y + type * REWARD_TYPE_PITCH, 500, 28,
-                  (mask & STS_TYPE_BIT(type)) ? COLOR_WHITE : COLOR_GREY);
-    }
-    format_text(line, tr("Replacing with %dx %.90s."), offer->copies, entry ? entry->name : "?");
-    add_reward_notice(line, REWARD_NOTICE_Y - 17, COLOR_GOLD);
-    add_reward_notice(tr("Random cards of that type leave."), REWARD_NOTICE_Y, COLOR_GOLD);
-    format_text(line, tr("%s: confirm   %s: back to the offers"), BUTTON_A, BUTTON_B);
-    add_prompts(tr("Up/Down: choose"), line);
-}
-
-static void rebuild_deck(void)
-{
-    char line[192];
-    int rows = (g_run.deck.count + DECK_COLS - 1) / DECK_COLS;
-    int pos_y;
-
-    if (g_deck_art_dirty)
-        load_deck_art();
-
-    if (g_run.phase == STS_PHASE_FINISHED && g_viewed_match == -1)
-        format_text(line, tr("%s: the deck after the draft"), character_label(g_run.character));
-    else if (g_run.phase == STS_PHASE_FINISHED && g_viewed_match == g_run.history_count - 1)
-        format_text(line, tr("%s: the final deck"), character_label(g_run.character));
-    else if (g_run.phase == STS_PHASE_FINISHED && g_viewed_match >= 0)
-        format_text(line, tr("%s: the deck after match %d"), character_label(g_run.character),
-                g_run.history_forgotten + g_viewed_match + 1);
-    else
-        format_text(line, tr("%s: your deck"), character_label(g_run.character));
-    add_label(line, g_font_big, 20, 16, 500, 30, COLOR_WHITE);
-    format_text(line, tr("%d cards"), g_run.deck.count);
-    add_label(line, g_font_small, 540, 22, 90, 20, COLOR_GREY);
-
-    /* Details of the card under the cursor, below however many rows the deck needs. */
-    if (rows > 2)
-        rows = 2;
-    pos_y = DECK_Y + rows * DECK_PITCH_Y + 8;
-    if (g_cursor < g_run.deck.count)
-        add_card_details(g_run.character, g_run.deck.ids[g_cursor], pos_y);
-    add_change_list(pos_y, tr("Removed"), tr("Added"));
-    if (g_run.phase == STS_PHASE_FINISHED) {
-        add_label(tr("Finished: this deck is no longer used."), g_font_small, 20, 396, 600, 20, COLOR_GREY);
-        if (card_sounds_on())
-            format_text(line, tr("%s: play sound   %s: back to the score"), BUTTON_CARD, BUTTON_B);
-        else
-            format_text(line, tr("%s: back to the score"), BUTTON_B);
-        add_prompts(tr("Arrows: inspect"), line);
-        return;
-    }
-    add_label(g_status, g_font_small, 20, 396, 600, 20, run_deck_in_use() ? COLOR_GREEN : COLOR_GOLD);
-    {
-        /* With the other key prompts at the bottom, not the status line above. */
-        char toggle[192];
-
-        if (card_sounds_on())
-            format_text(toggle, run_deck_in_use() ? tr("%s: stop using this deck   %s: play sound") : tr("%s: use this deck   %s: play sound"),
-                    BUTTON_D, BUTTON_CARD);
-        else
-            format_text(toggle, run_deck_in_use() ? tr("%s: stop using this deck") : tr("%s: use this deck"), BUTTON_D);
-        if (g_run.phase == STS_PHASE_REWARD)
-            format_text(line, tr("%s: next offer"), BUTTON_A);
-        else if (g_alt_armed)
-            format_text(line, tr("Press %s again to discard this run and start over."), BUTTON_C);
-        else
-            format_text(line, tr("%s: back   %s twice: start over"), BUTTON_B, BUTTON_C);
-        add_key_prompts(tr("Arrows: inspect"), line, g_alt_armed ? COLOR_RED : COLOR_GREY, toggle, COLOR_GREY);
-    }
-}
-
-/* A finished run: its results, then the starting deck and each match, with what its reward changed.
- * The deck at the chosen point is drawn above the list (draw_score_deck). */
-/* The run's results, and for events the seed and rules it was played under and how often it was
- * started over, so a screenshot of this screen shows them. */
-static void add_score_summary(void)
-{
-    char line[192];
-
-    format_text(line, tr("%s: the run is over"), character_label(g_run.character));
-    add_label(line, g_font_big, 20, 16, 600, 30, COLOR_WHITE);
-    format_text(line, tr("Won %d of %d matches."), g_run.matches_won, g_run.matches_played);
-    add_label(line, g_font_big, 40, 52, 560, 28, COLOR_GOLD);
-    format_text(line, tr("Rounds won %d, lost %d."), g_run.rounds_won, g_run.rounds_lost);
-    add_label(line, g_font_small, 40, 82, 240, 20, COLOR_WHITE);
-    if (g_run.has_rules && g_run.rules.seed[0])
-        format_text(line, tr("Seed %s   Rules %08x   Started over: %d"), g_run.rules.seed,
-                    (unsigned)g_run.settings_hash, g_run.restarts);
-    else
-        format_text(line, tr("Rules %08x   Started over: %d"), (unsigned)g_run.settings_hash, g_run.restarts);
-    add_label(line, g_font_small, 270, 82, 360, 20, COLOR_GREY);
-}
-
-/* The draft and each match, in two lines each, from the first one shown: the result, and what the
- * match's reward changed. */
-static void add_score_entries(void)
-{
-    char result[192], change[640];
-    int entry, match;
-
-    for (entry = g_score_top; entry < score_entry_count() && entry < g_score_top + SCORE_VISIBLE; entry++) {
-        int pos_y = SCORE_LIST_Y + (entry - g_score_top) * SCORE_ENTRY_H;
-
-        match = score_entry_match(entry);
-        if (match < 0) {
-            add_label(tr("The draft"), g_font_small, 48, pos_y, 552, 20, COLOR_WHITE);
-            continue;
-        }
-        describe_match(&g_run, match, result, sizeof result, change, sizeof change);
-        add_label(result, g_font_small, 48, pos_y, 552, 20, g_run.history[match].won ? COLOR_GREEN : COLOR_RED);
-        if (change[0])
-            add_label(change, g_font_small, 68, pos_y + 17, 532, 20, COLOR_WHITE);
-    }
-}
-
-static void rebuild_score(void)
-{
-    char line[192];
-    int match;
-    sts_deck deck;
-
-    add_score_summary();
-    /* What the deck beside it is. */
-    match = score_entry_match(g_cursor);
-    if (match < 0)
-        format_text(line, "%s", tr("The draft"));
-    else if (match == g_run.history_count - 1)
-        format_text(line, "%s", tr("The final match"));
-    else
-        format_text(line, tr("After match %d"), g_run.history_forgotten + match + 1);
-    add_label(line, g_font_big, SCORE_DECK_X + 340, SCORE_DECK_Y, 240, 28, COLOR_WHITE);
-    /* Above the cards that left, drawn below it. */
-    if (sts_run_deck_after(&g_run, match, &deck) && match >= 0 && g_run.history[match].removed_count > 0)
-        add_label(tr("Replaced"), g_font_small, SCORE_DECK_X + 340, SCORE_DECK_Y + 30, 240, 20, COLOR_RED);
-    add_score_entries();
-
-    if (g_alt_armed)
-        format_text(line, tr("Press %s again to discard this run and start over."), BUTTON_C);
-    else
-        format_text(line, tr("%s: see this deck   %s: back   %s twice: start over"), BUTTON_A, BUTTON_B, BUTTON_C);
-    add_key_prompts(tr("Up/Down: choose"), line, g_alt_armed ? COLOR_RED : COLOR_GREY, NULL, COLOR_GREY);
-}
-
-/* Both players' deck changes, once both have finished with the screen after the match: player 1's (the
- * host, on the left in the match) on top and player 2's below, as in the match, each with the cards that came in on the left and the ones that
- * left on the right, a little larger than the deck screen's cards. 4 a side, as a reward brings at
- * most 4 copies. */
-#define SHARE_CARDS 4
-#define SHARE_IN_X 28
-#define SHARE_OUT_X 336
-#define SHARE_PITCH_X 68
-#define SHARE_SECTION_Y(player) ((player) ? 216 : 56)
-#define SHARE_CARDS_Y(player) (SHARE_SECTION_Y(player) + 44)
-static Sprite g_share_art[2][2][SHARE_CARDS];   /* player (0 the host), kind (0 in, 1 out), card */
-static int g_share_art_loaded[2][2][SHARE_CARDS];
-static int g_share_art_count[2][2];
-
-static void load_share_cards(int player, int kind, int character, const sts_deck *cards)
-{
-    int wau;
-
-    g_share_art_count[player][kind] = cards->count < SHARE_CARDS ? cards->count : SHARE_CARDS;
-    for (wau = 0; wau < g_share_art_count[player][kind]; wau++) {
-        Sprite *sprite = &g_share_art[player][kind][wau];
-        int *loaded = &g_share_art_loaded[player][kind][wau];
-
-        *loaded = load_card_sprite(sprite, character, cards->ids[wau], 0, 0, 1);
-        if (*loaded) {
-            SokuLib::Vector2u size = sprite->texture.getSize();
-
-            sprite->setSize({size.x * 3 / 2, size.y * 3 / 2});
-        }
-    }
-}
-
-/* One player's part: whose deck (their profile name and character; character -1 if not known), then what
- * came in and what left, or no_change if neither. */
-static void add_share_section(int player, int character, const sts_deck *added, const sts_deck *removed,
-                              const char *no_change)
-{
-    int pos_y = SHARE_SECTION_Y(player);
-    char line[160], name[32];
-    const char *shown_name;
-
-    share_profile_name(player, name, sizeof name);
-    shown_name = name[0] ? name : (player ? tr("Player 2") : tr("Player 1"));
-    if (character >= 0)
-        format_text(line, tr("%s (%s)"), shown_name, character_label(character));
-    else
-        format_text(line, "%s", shown_name);
-    add_label(line, g_font_small, 20, pos_y, 600, 20, COLOR_GOLD);
-    if (!added->count && !removed->count) {
-        add_label(no_change, g_font_small, SHARE_IN_X, pos_y + 22, 300, 20, COLOR_GREY);
-        return;
-    }
-    add_label(tr("Came in"), g_font_small, SHARE_IN_X, pos_y + 22, 120, 20, COLOR_GREEN);
-    add_label(tr("Left"), g_font_small, SHARE_OUT_X, pos_y + 22, 120, 20, COLOR_RED);
-    if (added->count > SHARE_CARDS) {
-        format_text(line, tr("And %d more."), added->count - SHARE_CARDS);
-        add_label(line, g_font_small, SHARE_IN_X + 130, pos_y + 22, 160, 20, COLOR_GREY);
-    }
-    if (removed->count > SHARE_CARDS) {
-        format_text(line, tr("And %d more."), removed->count - SHARE_CARDS);
-        add_label(line, g_font_small, SHARE_OUT_X + 130, pos_y + 22, 160, 20, COLOR_GREY);
-    }
-    load_share_cards(player, 0, character, added);
-    load_share_cards(player, 1, character, removed);
-}
-
-static void rebuild_opponent(void)
-{
-    sts_deck added, removed;
-    char line[160];
-    int character, player;
-
-    memset(g_share_art_count, 0, sizeof g_share_art_count);
-    if (!g_opponent_shown) {
-        add_label(tr("Girls are now praying..."), g_font_big, 20, 200, 600, 30, COLOR_WHITE);
-        add_label(tr("Your opponent is still taking their reward."), g_font_small, 20, 236, 600, 20, COLOR_GREY);
-        format_text(line, tr("%s: stop waiting"), BUTTON_B);
-        add_prompts(NULL, line);
-        return;
-    }
-    add_label(tr("Deck changes"), g_font_big, 20, 16, 600, 30, COLOR_WHITE);
-    for (player = 0; player < 2; player++) {
-        if (player == share_own_side())
-            share_own_change(&character, &added, &removed);
-        else
-            share_opponent_change(&character, &added, &removed);
-        add_share_section(player, character, &added, &removed, tr("No change."));
-    }
-    format_text(line, tr("%s: continue"), BUTTON_A);
-    add_prompts(NULL, line);
-}
-
-/* A spectator's: the same screen, each player's part filling in as their change comes. No prompts, as it
- * takes no input: the battle starting closes it. */
-static void rebuild_watch(void)
-{
-    sts_deck added, removed;
-    int character, player;
-
-    memset(g_share_art_count, 0, sizeof g_share_art_count);
-    add_label(tr("Deck changes"), g_font_big, 20, 16, 600, 30, COLOR_WHITE);
-    for (player = 0; player < 2; player++) {
-        watch_change(player, &character, &added, &removed);
-        add_share_section(player, character, &added, &removed, tr("No change yet."));
-    }
-}
-
-static void draw_opponent_cards(void)
-{
-    int player, kind, wau;
-
-    for (player = 0; player < 2; player++) {
-        for (kind = 0; kind < 2; kind++) {
-            for (wau = 0; wau < g_share_art_count[player][kind]; wau++) {
-                Sprite *sprite = &g_share_art[player][kind][wau];
-                SokuLib::Vector2u size;
-                int pos_x = (kind ? SHARE_OUT_X : SHARE_IN_X) + wau * SHARE_PITCH_X, pos_y = SHARE_CARDS_Y(player);
-
-                if (!g_share_art_loaded[player][kind][wau])
-                    continue;
-                size = sprite->texture.getSize();
-                size.x = size.x * 3 / 2;
-                size.y = size.y * 3 / 2;
-                draw_box(pos_x - 2, pos_y - 2, (int)size.x + 4, (int)size.y + 4, kind ? 0x60FF9090u : 0x6090FF90u,
-                         kind ? COLOR_RED : COLOR_GREEN);
-                sprite->tint = COLOR_WHITE;
-                sprite->setPosition({pos_x, pos_y});
-                sprite->draw();
-            }
-        }
-    }
-}
-
 static void rebuild(void)
 {
-    int wau;
-
     ensure_fonts();
     g_label_count = 0;
     g_input_draw_count = 0;
-    for (wau = 0; wau < STS_OFFER_MAX; wau++)
-        g_has_art[wau] = 0;
 
     switch (g_state) {
-    case ST_CHOOSE: rebuild_choose(); break;
+    case ST_CHOOSE: choose_rebuild(); break;
     case ST_DRAFT:
+    case ST_DECK:
     case ST_REWARD:
-    case ST_ROULETTE:
-        rebuild_draft();
-        break;
-    case ST_DECK:          rebuild_deck(); break;
+    case ST_REWARD_TYPE:
     case ST_REWARD_REMOVE:
     case ST_REWARD_CONFIRM:
-        rebuild_reward_remove();
+    case ST_ROULETTE:
+    case ST_SWEEP:
+        run_rebuild();
         break;
-    case ST_REWARD_TYPE:   rebuild_reward_type(); break;
-    case ST_SWEEP:         rebuild_sweep(); break;
-    case ST_RULES:         rebuild_rules(); break;
-    case ST_RULES_RESTORE: rebuild_rules_restore(); break;
-    case ST_SCORE:         rebuild_score(); break;
+    case ST_RULES:
+    case ST_RULES_RESTORE:
+        rules_rebuild();
+        break;
+    case ST_SCORE:         score_rebuild(); break;
     case ST_SETTINGS:
     case ST_SETTINGS_CONFIRM:
         settings_rebuild();
@@ -1348,8 +602,10 @@ static void rebuild(void)
     case ST_GALLERY_CARDS:
         gallery_rebuild();
         break;
-    case ST_OPPONENT:      rebuild_opponent(); break;
-    case ST_WATCH:         rebuild_watch(); break;
+    case ST_OPPONENT:
+    case ST_WATCH:
+        changes_rebuild();
+        break;
     case ST_CLOSED:        break;
     }
     /* The clocks, under the match number or the card count. */
@@ -1385,7 +641,7 @@ void draw_box(int pos_x, int pos_y, int width, int height, unsigned fill, unsign
 
 /* A box with an outline twice as thick: the selected one, where the outline's colour tells the rarity
  * rather than the cursor. */
-static void draw_thick_box(int pos_x, int pos_y, int width, int height, unsigned fill, unsigned border)
+void draw_thick_box(int pos_x, int pos_y, int width, int height, unsigned fill, unsigned border)
 {
     draw_box(pos_x, pos_y, width, height, fill, border);
     draw_box(pos_x + 1, pos_y + 1, width - 2, height - 2, 0, border);
@@ -1495,115 +751,6 @@ void draw_box_around(Sprite *sprite, int has_art, int pos_x, int pos_y, unsigned
         draw_box(pos_x, pos_y, width, height, fill, border);
 }
 
-static void draw_card_box(int index, int pos_x, int pos_y, unsigned fill, unsigned border)
-{
-    draw_box_around(&g_deck_art[index], g_has_deck_art[index], pos_x, pos_y, fill, border, 0);
-}
-
-static void draw_draft_deck(void)
-{
-    int first = g_run.deck.count > DRAFT_DECK_SLOTS ? g_run.deck.count - DRAFT_DECK_SLOTS : 0;
-    int slots = g_settings.rules.deck_min < DRAFT_DECK_SLOTS ? g_settings.rules.deck_min : DRAFT_DECK_SLOTS;
-    int wau;
-
-    for (wau = 0; wau < DRAFT_DECK_SLOTS; wau++) {
-        int index = first + wau;
-        int pos_x = DRAFT_DECK_X + (wau % DRAFT_DECK_COLS) * DRAFT_DECK_PITCH_X;
-        int pos_y = DRAFT_DECK_Y + (wau / DRAFT_DECK_COLS) * DRAFT_DECK_PITCH_Y;
-
-        if (index < g_run.deck.count && index < MAX_DECK_ART && g_has_deck_art[index]) {
-            g_deck_art[index].setSize({DRAFT_DECK_IMAGE_W, DRAFT_DECK_IMAGE_H});
-            g_deck_art[index].tint = COLOR_WHITE;
-            g_deck_art[index].setPosition({pos_x + DRAFT_DECK_IMAGE_OFFSET_X, pos_y});
-            g_deck_art[index].draw();
-        } else if (wau < slots) {
-            draw_box(pos_x, pos_y, DRAFT_DECK_CARD_W, DRAFT_DECK_CARD_H, 0x18FFFFFFu, 0x50FFFFFFu);
-        }
-    }
-}
-
-/* The score screen's deck changes with the cursor, so its card images are kept by ID: the decks of
- * one run share most of their cards. */
-#define SCORE_ART_MAX 64
-static Sprite g_score_art[SCORE_ART_MAX];
-static uint16_t g_score_art_id[SCORE_ART_MAX];
-static int g_score_art_loaded[SCORE_ART_MAX];
-static int g_score_art_count = 0;
-static int g_score_art_character = -1;
-
-static Sprite *score_art(uint16_t id)
-{
-    int wau;
-
-    if (g_score_art_character != g_run.character) {
-        g_score_art_count = 0;
-        g_score_art_character = g_run.character;
-    }
-    for (wau = 0; wau < g_score_art_count; wau++)
-        if (g_score_art_id[wau] == id)
-            return g_score_art_loaded[wau] ? &g_score_art[wau] : NULL;
-    if (g_score_art_count == SCORE_ART_MAX)
-        return NULL;
-    g_score_art_id[g_score_art_count] = id;
-    g_score_art_loaded[g_score_art_count] = load_card_sprite(&g_score_art[g_score_art_count], g_run.character, id, 0, 0, 1);
-    g_score_art_count++;
-    return g_score_art_loaded[g_score_art_count - 1] ? &g_score_art[g_score_art_count - 1] : NULL;
-}
-
-/* The deck after the chosen match, small, with the cards that match brought in outlined. */
-static void draw_score_deck(void)
-{
-    int match = score_entry_match(g_cursor);
-    uint16_t brought_in[STS_RUN_CHANGE_MAX];
-    int brought_in_count = 0, wau, card;
-    sts_deck deck;
-
-    if (!sts_run_deck_after(&g_run, match, &deck))
-        return;
-    if (match >= 0) {
-        brought_in_count = g_run.history[match].added_count;
-        memcpy(brought_in, g_run.history[match].added, sizeof brought_in);
-    }
-    for (wau = 0; wau < deck.count && wau < DRAFT_DECK_SLOTS; wau++) {
-        int pos_x = SCORE_DECK_X + (wau % DRAFT_DECK_COLS) * DRAFT_DECK_PITCH_X;
-        int pos_y = SCORE_DECK_Y + (wau / DRAFT_DECK_COLS) * DRAFT_DECK_PITCH_Y;
-        Sprite *sprite = score_art(deck.ids[wau]);
-
-        /* Each copy brought in is outlined once. */
-        for (card = 0; card < brought_in_count; card++) {
-            if (brought_in[card] == deck.ids[wau]) {
-                brought_in[card] = brought_in[--brought_in_count];
-                draw_box(pos_x - 2, pos_y - 2, DRAFT_DECK_CARD_W + 4, DRAFT_DECK_CARD_H + 4, 0x6090FF90u, 0xFF90FF90u);
-                break;
-            }
-        }
-        if (sprite) {
-            sprite->setSize({DRAFT_DECK_IMAGE_W, DRAFT_DECK_IMAGE_H});
-            sprite->tint = COLOR_WHITE;
-            sprite->setPosition({pos_x + DRAFT_DECK_IMAGE_OFFSET_X, pos_y});
-            sprite->draw();
-        }
-    }
-
-    /* The cards that match took out are no longer in the deck, so they get a row of their own beside
-     * it, under the key. */
-    if (match < 0)
-        return;
-    for (card = 0; card < g_run.history[match].removed_count; card++) {
-        int pos_x = SCORE_DECK_X + 340 + card * DRAFT_DECK_PITCH_X;
-        int pos_y = SCORE_DECK_Y + DRAFT_DECK_PITCH_Y + 2;
-        Sprite *sprite = score_art(g_run.history[match].removed[card]);
-
-        draw_box(pos_x - 2, pos_y - 2, DRAFT_DECK_CARD_W + 4, DRAFT_DECK_CARD_H + 4, 0x60FF9090u, 0xFFFF9090u);
-        if (sprite) {
-            sprite->setSize({DRAFT_DECK_IMAGE_W, DRAFT_DECK_IMAGE_H});
-            sprite->tint = COLOR_WHITE;
-            sprite->setPosition({pos_x + DRAFT_DECK_IMAGE_OFFSET_X, pos_y});
-            sprite->draw();
-        }
-    }
-}
-
 void draw_cursor_box(int pos_x, int pos_y, int width, int height)
 {
     draw_box(pos_x, pos_y, width, height, CURSOR_FILL, CURSOR_BORDER);
@@ -1617,137 +764,12 @@ void draw_scrollbar(int pos_y, int height, int shown, int total, int top)
     draw_box(SCROLLBAR_X, pos_y + height * top / total, 4, height * shown / total, SCROLL_THUMB, SCROLL_THUMB);
 }
 
-/* The offers on screen, to tell when new ones appear. */
-static uint32_t offers_signature(const sts_offer *offers, int count)
-{
-    uint32_t hash = 2166136261u ^ (uint32_t)count ^ ((uint32_t)g_run.picks_done << 8) ^ ((uint32_t)g_run.matches_played << 16);
-    int wau;
-
-    for (wau = 0; wau < count; wau++)
-        hash = (hash ^ offers[wau].id ^ ((uint32_t)offers[wau].copies << 12)) * 16777619u;
-    return hash;
-}
-
-static void draw_offers(void)
-{
-    static unsigned shown = 0;
-    static uint32_t last_signature = 0;
-    static DWORD last_drawn = 0;
-    const sts_offer *offers;
-    int offer_count, wau;
-    int rarity = g_run.phase == STS_PHASE_DRAFT ? g_settings.draft.rarity : g_settings.reward.rarity;
-    uint32_t signature;
-    DWORD now = GetTickCount();
-
-    offers = shown_offers(&offer_count);
-    /* The effects start again with each new set of offers, as a spell's do when it is used, and when
-     * the offers come back on screen after a while away. The highest rarity's spell sound plays. */
-    signature = offers_signature(offers, offer_count);
-    if (signature != last_signature || now - last_drawn > 250) {
-        int highest = -1;
-
-        last_signature = signature;
-        shown = 0;
-        for (wau = 0; wau < offer_count && rarity; wau++) {
-            const sts_card *card = sts_card_db_find(&g_db, g_run.character, offers[wau].id);
-
-            if (card && sts_card_tier(card) > highest)
-                highest = sts_card_tier(card);
-        }
-        offer_effect_sound(highest);
-    }
-    last_drawn = now;
-    for (wau = 0; wau < offer_count && wau < STS_OFFER_MAX; wau++) {
-        const sts_card *card = sts_card_db_find(&g_db, g_run.character, offers[wau].id);
-        int selected = wau == g_cursor, pos_x = offer_x(wau, offer_count);
-        unsigned border = selected ? CURSOR_BORDER : 0x80FFFFFFu;
-
-        if (rarity && card)
-            border = rarity_border(sts_card_tier(card));
-        if (selected && rarity && card)
-            draw_thick_box(pos_x, OFFER_Y, OFFER_W, 226, CURSOR_FILL, border);
-        else
-            draw_box(pos_x, OFFER_Y, OFFER_W, 226, selected ? CURSOR_FILL : 0x40FFFFFFu, border);
-        if (g_has_art[wau]) {
-            /* The effect behind the card, in step on every offer, as a pick's offers share their rarity;
-             * each turns its lightning its own way. */
-            if (rarity && card) {
-                SokuLib::Vector2i where = g_art[wau].getPosition();
-                SokuLib::Vector2u size = g_art[wau].getSize();
-
-                draw_offer_effect(sts_card_tier(card), where.x + (int)size.x / 2, where.y + (int)size.y / 2, shown,
-                                  (unsigned)wau);
-            }
-            g_art[wau].draw();
-        }
-    }
-    shown++;
-    if (draft_deck_shown())
-        draw_draft_deck();
-}
-
-/* The run deck as a grid, two rows at a time (the details of the card under the cursor go below), on
- * the deck screen and the screens that take cards out of it. */
-static void draw_deck_grid(void)
-{
-    /* The type screen's cursor is on the types, not the cards, so its grid does not scroll. */
-    int on_cards = g_state != ST_REWARD_TYPE;
-    int removing = g_state == ST_REWARD_REMOVE || g_state == ST_REWARD_CONFIRM || g_state == ST_SWEEP;
-    int incoming = g_run.offers[g_pending_offer].id;
-    int top = on_cards && g_cursor / DECK_COLS > 0 ? g_cursor / DECK_COLS - 1 : 0;
-    int wau;
-
-    for (wau = top * DECK_COLS; wau < g_run.deck.count && wau < MAX_DECK_ART && wau < (top + 2) * DECK_COLS; wau++) {
-        int pos_x = DECK_X + (wau % DECK_COLS) * DECK_PITCH_X;
-        int pos_y = DECK_Y + (wau / DECK_COLS - top) * DECK_PITCH_Y;
-        int picked = removing && g_selected[wau];
-
-        /* The draft screen draws these same images smaller. */
-        if (g_has_deck_art[wau])
-            g_deck_art[wau].setSize(g_deck_art[wau].texture.getSize());
-
-        /* On the type screen, a soft outline on the cards of the type under the cursor that can leave,
-         * so it does not compete with the cursor box. */
-        if (!on_cards && g_run.deck.ids[wau] != incoming) {
-            const sts_card *card = sts_card_db_find(&g_db, g_run.character, g_run.deck.ids[wau]);
-
-            if (card && (int)card->type == g_cursor)
-                draw_card_box(wau, pos_x, pos_y, 0x28FFE080u, 0x90FFE080u);
-        }
-        if (picked)
-            draw_card_box(wau, pos_x, pos_y, 0x80FF6060u, WARNING_BORDER);
-        else if (on_cards && wau == g_cursor)
-            draw_card_box(wau, pos_x, pos_y, CURSOR_FILL, CURSOR_BORDER);
-        if (g_has_deck_art[wau]) {
-            /* Cards that cannot leave are greyed out: copies of the incoming card, or on the sweep, the
-             * cards that were never in the running. */
-            int blocked = g_state == ST_SWEEP ? !sweep_card_could_leave(wau)
-                : (removing || g_state == ST_REWARD_TYPE) && g_run.deck.ids[wau] == incoming;
-
-            g_deck_art[wau].tint = blocked ? 0xFF505050u : COLOR_WHITE;
-            g_deck_art[wau].setPosition({pos_x, pos_y});
-            g_deck_art[wau].draw();
-        }
-    }
-}
-
 /* What each screen draws under its text: the cursor, card images, and scrollbars. */
 static void draw_screen_parts(void)
 {
     switch (g_state) {
     case ST_CHOOSE:
-        if (blocking_mod())
-            break;   /* only the warning: no cursor */
-        if (g_cursor == CHOOSE_PLAYER)
-            draw_cursor_box(CELL_X(0), CHOOSE_PLAYER_Y - 4, CELL_W * 2 + 4, 30);
-        else if (g_cursor == CHOOSE_SETTINGS)
-            draw_cursor_box(CHOOSE_SETTINGS_X, CHOOSE_SETTINGS_Y, 116, 32);
-        else if (g_cursor == CHOOSE_GALLERY)
-            draw_cursor_box(CHOOSE_GALLERY_X, CHOOSE_GALLERY_Y, 116, 32);
-        else if (g_cursor == CHOOSE_RANDOM)
-            draw_cursor_box(CHOOSE_RANDOM_X, CHOOSE_RANDOM_Y, 116, 32);
-        else
-            draw_cursor_box(CELL_X(g_cursor), CELL_Y(g_cursor), CELL_W, CELL_H);
+        choose_draw();
         break;
     case ST_GALLERY_KINDS:
     case ST_GALLERY_CHARACTERS:
@@ -1758,38 +780,26 @@ static void draw_screen_parts(void)
     case ST_SETTINGS_CONFIRM:
         settings_draw();
         break;
-    case ST_RULES_RESTORE:
-        draw_scrollbar(RULE_TABLE_Y, rule_table_rows() * RULE_TABLE_ROW_H, rule_table_rows(), rule_table_line_count(),
-                       g_rule_table_top);
-        break;
     case ST_RULES:
-        draw_box(44, RULES_ROW_Y - 6 + g_cursor * RULES_ROW_PITCH, 552, 58,
-                 g_rules_start_over_armed ? WARNING_FILL : CURSOR_FILL,
-                 g_rules_start_over_armed ? WARNING_BORDER : CURSOR_BORDER);
+    case ST_RULES_RESTORE:
+        rules_draw();
         break;
     case ST_SCORE:
-        draw_cursor_box(36, SCORE_LIST_Y - 3 + (g_cursor - g_score_top) * SCORE_ENTRY_H, 568, SCORE_ENTRY_H - 2);
-        draw_scrollbar(SCORE_LIST_Y, SCORE_VISIBLE * SCORE_ENTRY_H, SCORE_VISIBLE, score_entry_count(), g_score_top);
-        draw_score_deck();
+        score_draw();
         break;
     case ST_DRAFT:
-    case ST_REWARD:
-    case ST_ROULETTE:
-        draw_offers();
-        break;
-    case ST_REWARD_TYPE:
-        draw_cursor_box(44, REWARD_TYPE_Y - 6 + g_cursor * REWARD_TYPE_PITCH, 552, 38);
-        draw_deck_grid();
-        break;
     case ST_DECK:
+    case ST_REWARD:
+    case ST_REWARD_TYPE:
     case ST_REWARD_REMOVE:
     case ST_REWARD_CONFIRM:
+    case ST_ROULETTE:
     case ST_SWEEP:
-        draw_deck_grid();
+        run_draw();
         break;
     case ST_OPPONENT:
     case ST_WATCH:
-        draw_opponent_cards();
+        changes_draw();
         break;
     case ST_CLOSED:
         break;

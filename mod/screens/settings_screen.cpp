@@ -541,8 +541,7 @@ static int list_affected_runs(uint32_t new_hash)
             char name[96];
 
             /* A finished run is not played any more, so its rules do not matter. */
-            if (!g_has_save[character] || g_saved_hash[character] != old_hash
-                || g_saved_phase[character] == STS_PHASE_FINISHED)
+            if (!saved_run_follows(character, old_hash))
                 continue;
             if (player == 1)
                 format_text(name, tr("%s (player 2)"), character_label(character));
@@ -705,11 +704,6 @@ typedef struct {
 #define RULE_CHANGE_MAX (SETTINGS_MENU_COUNT * MAX_SETTINGS_ROWS)
 static rule_change g_rule_changes[RULE_CHANGE_MAX];
 static int g_rule_change_count = 0;
-
-int rule_table_rows(void)
-{
-    return 16 - 2 * (g_rules_restore_others > 0);
-}
 
 int rule_table_line_count(void)
 {
@@ -1045,7 +1039,7 @@ void on_settings_confirm_event(screen_event event)
 #define RULE_TABLE_NOW_X 266
 #define RULE_TABLE_RUN_X 446
 
-void add_rule_change_table(int top)
+void add_rule_change_table(int top, int rows)
 {
     int pos_y = RULE_TABLE_Y - 21, wau, menu = -1, line_number = 0;
 
@@ -1060,12 +1054,12 @@ void add_rule_change_table(int top)
         if (change->menu != menu) {
             menu = change->menu;
             row = line_number++ - top;
-            if (row >= 0 && row < rule_table_rows())
+            if (row >= 0 && row < rows)
                 add_label(settings_menu_name(menu), small_font(), 40, RULE_TABLE_Y + row * RULE_TABLE_ROW_H, 200, 20,
                           COLOR_GOLD);
         }
         row = line_number++ - top;
-        if (row < 0 || row >= rule_table_rows())
+        if (row < 0 || row >= rows)
             continue;
         pos_y = RULE_TABLE_Y + row * RULE_TABLE_ROW_H;
         add_label(change->label, small_font(), 56, pos_y, RULE_TABLE_NOW_X - 64, 20, COLOR_WHITE);

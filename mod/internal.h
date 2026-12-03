@@ -56,8 +56,6 @@ void move_run_decks_to_setting(void);
 #define CHOOSE_RANDOM (STS_NUM_CHARACTERS + 3)
 #define CHOOSE_RANDOM_X (24 + (COLS / 2) * 120)
 #define CHOOSE_RANDOM_Y CHOOSE_SETTINGS_Y
-/* 1 while the cursor runs over the characters to land on a random one. */
-int choose_roulette_running(void);
 /* Rows of the character menu: the player switch, the characters, and Settings and the gallery. */
 #define CHOOSE_ROWS (STS_NUM_CHARACTERS / COLS + 2)
 /* How many cards the draft and reward screens fit side by side. */
@@ -116,20 +114,6 @@ typedef struct {
     uint16_t id;
     int copies;
 } deck_change;
-
-/* The choices on the rule change screen. Carrying on, and going back to the run's own rules, are left
- * out when they are not possible. */
-typedef enum { RULES_CARRY_ON, RULES_RESTORE, RULES_BACK, RULES_START_OVER, RULES_OPTION_COUNT } rules_option;
-#define RULES_ROW_Y 150
-#define RULES_ROW_PITCH 64
-
-/* The score screen: a small grid of the deck at the chosen point, and below it the starting deck and
- * each match, in two lines each, this many at a time. */
-#define SCORE_DECK_X 40
-#define SCORE_DECK_Y 112
-#define SCORE_LIST_Y 226
-#define SCORE_ENTRY_H 38
-#define SCORE_VISIBLE 5
 
 /* embedded.cpp: a data file built into the DLL, by its resource name (CARDS_CSV, LANG_JA). The
  * bytes are not NUL-terminated and stay valid while the DLL is loaded. NULL if missing. */
@@ -279,25 +263,14 @@ void match_owe_waiting_reward(int player);
 /* The match earned no offer: the result menu closes without appearing. */
 void match_earned_no_offer(void);
 
-/* screen.cpp */
-typedef enum { TOGGLE_NONE, TOGGLE_USE, TOGGLE_STOP } choose_toggle;
-choose_toggle choose_toggle_for(int character);
+/* screen.cpp: what every screen shares. */
+extern screen_state g_state;
+extern int g_cursor;
+extern int g_alt_armed;
+extern int g_dirty;
+extern char g_error[256];
+extern char g_status[256];
 void set_error(const char *what, const char *detail);
-void maybe_start_reward(void);
-/* A match whose screen after it was skipped: its reward starts without a screen and is saved, so its
- * offers come up after the next match, as an owed reward's do. Player 1 only (online). */
-void record_skipped_reward(void);
-void deck_on_skipped_result(void);
-/* Online, on each battle frame before the game's: when the win quote begins, a run match's reward starts
- * at once (saved, so closing the game there keeps it). Esc on the win quote would skip the screen it is
- * shown on, so with a reward waiting it is hidden from the game and 1 is returned: the caller presses
- * confirm for the player until that screen opens. */
-int deck_on_win_quote_frame(void);
-void begin_reward_early(void);
-int reward_waits_for_screen(void);
-/* Reads what each of the selected player's saved runs is doing, for the character menu. */
-void scan_saves(void);
-void go_to_chooser_at(int cursor);
 /* True on the first frame a button is held, then again every few frames while it stays held, as
  * menus move while a direction is held. held counts frames, negative for left and up. */
 int repeats_while_held(int held);
@@ -306,49 +279,50 @@ int repeats_while_held(int held);
 void move_card_grid(screen_event event, int count, int last_row_right);
 /* The column a card of that grid is drawn in. */
 int card_grid_column(int index, int count, int last_row_right);
+/* Pressing the third button twice gives up on a run: returns 1 on the second press. */
+int alt_twice(void);
+
+/* run_screen.cpp: the run's screens (ST_DRAFT, ST_DECK, the ST_REWARD ones, ST_ROULETTE, ST_SWEEP),
+ * and the reward flow after a match. */
+/* Shows g_run as its phase calls for: the draft, the deck or offers, or a finished run's score. */
+void enter_phase(void);
+/* Starts a new run for this character, in place of any it has, and shows it. */
+void start_new_run(int character);
+/* The run just ended: its deck stops being used. */
+void on_run_finished(void);
+/* A character's run is going away (started over or deleted): one more started over under the rules
+ * it was made under; its run deck stops being used, which puts the player's own deck back, and it no
+ * longer waits on a rule change. */
+void discard_run(int character);
+/* Leaving the deck or score screen: it closes if it opened after a match, else the characters show. */
+void leave_deck_screen(void);
+/* Moves the cursor through the deck screen's grid. */
+void move_grid_cursor(screen_event event);
+/* Puts this deck in g_run for the deck screen to show, with no card marked; mark_deck_card marks one,
+ * as the sweep does each card that left. */
+void show_deck_cards(const sts_deck *deck);
+void mark_deck_card(int index);
+/* What a reward changed, listed on the deck screen: worked out from the deck before it, or cleared. */
+void describe_deck_change(const sts_deck *before);
+void clear_deck_change(void);
+/* Runs on the first title or character select frame after a finished match, and when the game
+ * starts with an offer still waiting: each player whose run deck played gets their reward. */
+void maybe_start_reward(void);
+/* A match whose screen after it was skipped: its reward starts without a screen and is saved, so its
+ * offers come up after the next match, as an owed reward's do. Player 1 only (online). */
+void record_skipped_reward(void);
+/* On the win quote: the reward starts at once, and waits for the screen after the match to show it. */
+void begin_reward_early(void);
+int reward_waits_for_screen(void);
 /* Seconds left to take the reward on screen, or -1 if there is no limit or no reward. */
 int reward_seconds_left(void);
 /* Seconds before the deck screen after a reward moves on by itself, or -1. */
 int deck_seconds_left(void);
-/* Seconds before the opponent's deck change closes by itself (only with a time limit), or -1. */
-int opponent_seconds_left(void);
-/* A spectator's screen: a side's change for the coming match. Returns 0 if it has not come yet.
- * character is -1 if not known. */
-int watch_change(int side, int *character, sts_deck *added, sts_deck *removed);
-/* On the opponent screen: 0 while waiting for them, 1 once their change shows. */
-extern int g_opponent_shown;
-int rules_option_count(void);
-rules_option rules_option_at(int index);
-extern screen_state g_state;
-extern int g_cursor;
-extern int g_alt_armed;
-extern int g_dirty;
-extern char g_error[256];
-extern char g_status[256];
-extern sts_run_phase g_saved_phase[STS_NUM_CHARACTERS];
-extern int g_saved_picks[STS_NUM_CHARACTERS];
-extern int g_has_save[STS_NUM_CHARACTERS];
-extern int g_saved_rules_changed[STS_NUM_CHARACTERS];
-extern uint32_t g_saved_hash[STS_NUM_CHARACTERS];
-extern int g_rules_start_over_armed;
-extern int g_rules_restore_others;   /* other runs that going back to this run's rules would affect */
-extern int g_rules_continue_ends;    /* continuing would end the run: it is past the new Run ends */
-extern char g_rules_problem[128];
-extern int g_pending_offer;
-extern int g_selected[MAX_DECK_ART];
-extern int g_selected_count;
-extern deck_change g_changes_removed[MAX_CHANGE_LINES];
-extern deck_change g_changes_added[MAX_CHANGE_LINES];
-extern int g_changes_removed_count;
-extern int g_changes_added_count;
-extern int g_score_top;   /* the first entry the score screen shows; g_cursor is the chosen one */
-/* The score screen's entries: the starting deck (if no match was forgotten), then each match. */
-int score_entry_count(void);
-int score_entry_match(int entry);   /* its index in the history, or -1 for the draft */
-/* The point of the run the deck screen shows for a finished run: a match's index in the history, -1
- * for the draft, or SCORE_FINAL_DECK. */
-#define SCORE_FINAL_DECK (-2)
-extern int g_viewed_match;
+/* Each frame: the animations, the reward's clock, and the deck screen's. */
+void run_tick(void);
+void on_run_event(screen_event event);
+void run_rebuild(void);
+void run_draw(void);
 
 /* settings_screen.cpp */
 const char *offers_off_screen(const sts_settings *settings);
@@ -364,14 +338,12 @@ int restore_rules(const sts_settings *rules);
  * screen names it and its values, in menu order. Settings the screen does not show are only counted. */
 void describe_rule_changes(const sts_settings *rules);
 /* The table of those changes: a heading for each menu, then its settings, with their values now and
- * under the run's rules. It scrolls when the lines are more than fit above the notes under it: top is
- * the first line in view. */
+ * under the run's rules. It scrolls when its lines are more than its rows: top is the first line in
+ * view. */
 int rule_table_line_count(void);
-int rule_table_rows(void);
-void add_rule_change_table(int top);
+void add_rule_change_table(int top, int rows);
 #define RULE_TABLE_Y 107
 #define RULE_TABLE_ROW_H 19
-extern int g_rule_table_top;
 void open_settings(void);
 /* The text box for the seed and for the number a run ends after, typed into with the keyboard.
  * text_entry_key is the setting being typed, or NULL while the box is closed. While it is open, the
@@ -384,7 +356,47 @@ void on_settings_confirm_event(screen_event event);
 void settings_rebuild(void);
 void settings_draw(void);
 
-/* screen_draw.cpp */
-extern int g_deck_art_dirty;
+/* choose_screen.cpp: the character menu (ST_CHOOSE). */
+/* Reads what each of the selected player's saved runs is doing, for the character menu. */
+void scan_saves(void);
+/* Whether the character's saved run, as scan_saves last read it, is still played and was made under
+ * these rules. */
+int saved_run_follows(int character, uint32_t rules_hash);
+/* Back to the character menu: on this entry, or on the character the screen was last opened for. */
+void go_to_chooser_at(int cursor);
+void go_to_chooser(void);
+/* Each frame: moves the cursor of a random character's roulette on. */
+void choose_tick(void);
+void on_choose_event(screen_event event);
+void choose_rebuild(void);
+void choose_draw(void);
+
+/* score_screen.cpp: a finished run (ST_SCORE), and its deck at each point on the deck screen. */
+void open_score(void);
+/* The point of the run the deck screen shows for a finished run: a match's index in the history, -1
+ * for the draft, or another value for the run's own deck. */
+int score_viewed_match(void);
+/* Puts the run's own deck back, if the deck screen was showing an earlier one. */
+void stop_viewing_past_deck(void);
+void on_finished_deck_event(screen_event event);
+void on_score_event(screen_event event);
+void score_rebuild(void);
+void score_draw(void);
+
+/* rules_screen.cpp: a run made under other rules (ST_RULES, ST_RULES_RESTORE). */
+void open_rules_screen(void);
+void on_rules_event(screen_event event);
+void on_rules_restore_event(screen_event event);
+void rules_rebuild(void);
+void rules_draw(void);
+
+/* changes_screen.cpp: the Deck changes screens (ST_OPPONENT, ST_WATCH). opponent_tick runs each frame:
+ * it waits for the opponent, and closes the screen when its time is up. */
+void opponent_tick(void);
+/* Seconds before the opponent's deck change closes by itself (only with a time limit), or -1. */
+int opponent_seconds_left(void);
+void on_opponent_event(screen_event event);
+void changes_rebuild(void);
+void changes_draw(void);
 
 #endif

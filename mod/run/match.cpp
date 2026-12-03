@@ -15,7 +15,8 @@ static int g_match_score_right = 0;
  * to show an offer that was already waiting when the game started. */
 static int g_match_reward_due[RUN_PLAYERS];
 static int g_match_new[RUN_PLAYERS];
-static sts_match_result g_match_result[RUN_PLAYERS] = {{0, 0, 0, -1, 0}, {0, 0, 0, -1, 0}};   /* from each run deck's side */
+/* The last finished match, from each run deck's side. */
+static sts_match_result g_match_result[RUN_PLAYERS] = {{0, 0, 0, -1, 0}, {0, 0, 0, -1, 0}};
 static int g_match_no_offer = 0;
 
 int match_reward_due(int player)

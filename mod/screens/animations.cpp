@@ -179,9 +179,7 @@ void sweep_forget(void)
 void sweep_start(void)
 {
     g_sweep_waiting = 0;
-    g_run.deck = g_sweep_before;
-    g_deck_art_dirty = 1;
-    memset(g_selected, 0, sizeof g_selected);
+    show_deck_cards(&g_sweep_before);
     g_sweep_next = 0;
     g_sweep_place = (g_sweep_targets[0] - 10 + 10 * g_sweep_list_count) % g_sweep_list_count;
     begin_sweep_segment();
@@ -194,10 +192,7 @@ void sweep_start(void)
 /* The new deck goes back in place, with nothing marked. */
 static void end_sweep(void)
 {
-    g_run.deck = g_sweep_after;
-    g_deck_art_dirty = 1;
-    memset(g_selected, 0, sizeof g_selected);
-    g_selected_count = 0;
+    show_deck_cards(&g_sweep_after);
 }
 
 int sweep_tick(void)
@@ -222,7 +217,7 @@ int sweep_tick(void)
         g_sweep_wait = sweep_gap(g_sweep_step);
         return 0;
     }
-    g_selected[g_cursor] = 1;
+    mark_deck_card(g_cursor);
     g_sweep_next++;
     SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CONFIRM);
     g_sweep_wait = g_sweep_next < g_sweep_target_count ? SWEEP_LANDING_HOLD : SWEEP_FINAL_HOLD;

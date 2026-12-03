@@ -19,4 +19,13 @@ int deck_take_result_skip(void);
 /* Records what the Result menu returned while being told to close. */
 void deck_log_result_close(int result);
 
+/* An online battle went straight on to character select: a match whose screen after it was skipped
+ * is counted now. */
+void deck_on_skipped_result(void);
+/* Online, on each battle frame before the game's: when the win quote begins, a run match's reward starts
+ * at once (saved, so closing the game there keeps it). Esc on the win quote would skip the screen it is
+ * shown on, so with a reward waiting it is hidden from the game and 1 is returned: the caller presses
+ * confirm for the player until that screen opens. */
+int deck_on_win_quote_frame(void);
+
 #endif

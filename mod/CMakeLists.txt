@@ -29,9 +29,14 @@ add_library(SlayTheScarlet MODULE
   run/run_data.cpp
   run/run_deck.cpp
   screens/animations.cpp
+  screens/changes_screen.cpp
+  screens/choose_screen.cpp
   screens/gallery.cpp
   screens/history.cpp
   screens/offer_effects.cpp
+  screens/rules_screen.cpp
+  screens/run_screen.cpp
+  screens/score_screen.cpp
   screens/screen.cpp
   screens/screen_draw.cpp
   screens/settings_screen.cpp
