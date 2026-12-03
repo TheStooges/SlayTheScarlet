@@ -74,6 +74,12 @@ ja=ダッシュ
 en=Use Card
 ja=カード使用
 
+# Arrows, as the key prompts start with them ("Up/Down: choose")
+en=Up/Down
+ja=上下
+en=Left/Right
+ja=左右
+
 # Character screen
 en=Slay the Scarlet: choose a character
 ja=Slay the Scarlet: キャラクター選択

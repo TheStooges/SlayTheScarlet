@@ -778,36 +778,51 @@ static void preview_selected_swap(void)
 
 /* Left and right wrap around within a row, as on the character menu; a shorter last row wraps at
  * its own end. Up and down keep the column, wrapping between the top and bottom rows, and land on
- * the last card of a shorter last row when the column is past its end. The column is remembered
+ * the nearest card of a shorter last row when the column is past its end. The column is remembered
  * through that row, as the character menu does, so going down and back up returns to the same card. */
 static int g_grid_column = 0;
 static int g_grid_last_cursor = -1, g_grid_last_count = -1;   /* where the cursor was left */
 
-void move_card_grid(screen_event event, int count)
+/* How many cards the grid's row starting at row_start holds. */
+static int grid_row_length(int row_start, int count)
 {
-    int rows, row, row_start, row_length, column;
+    return count - row_start < DECK_COLS ? count - row_start : DECK_COLS;
+}
+
+int card_grid_column(int index, int count, int last_row_right)
+{
+    int row_start = index / DECK_COLS * DECK_COLS, row_length = grid_row_length(row_start, count);
+
+    return index - row_start + (last_row_right ? DECK_COLS - row_length : 0);
+}
+
+void move_card_grid(screen_event event, int count, int last_row_right)
+{
+    int rows, row, row_start, row_length, place;
 
     if (count <= 0)
         return;
     rows = (count + DECK_COLS - 1) / DECK_COLS;
     row = g_cursor / DECK_COLS;
     row_start = row * DECK_COLS;
-    row_length = count - row_start < DECK_COLS ? count - row_start : DECK_COLS;
-    column = g_cursor - row_start;
+    row_length = grid_row_length(row_start, count);
+    place = g_cursor - row_start;
     /* Anything else that moved the cursor (a new screen, a new deck) sets the column afresh. */
     if (g_cursor != g_grid_last_cursor || count != g_grid_last_count)
-        g_grid_column = column;
-    if (event == EV_RIGHT) {
-        g_cursor = row_start + (column + 1) % row_length;
-        g_grid_column = g_cursor - row_start;
-    } else if (event == EV_LEFT) {
-        g_cursor = row_start + (column + row_length - 1) % row_length;
-        g_grid_column = g_cursor - row_start;
+        g_grid_column = card_grid_column(g_cursor, count, last_row_right);
+    if (event == EV_RIGHT || event == EV_LEFT) {
+        g_cursor = row_start + (place + (event == EV_RIGHT ? 1 : row_length - 1)) % row_length;
+        g_grid_column = card_grid_column(g_cursor, count, last_row_right);
     } else {
         row = (row + (event == EV_DOWN ? 1 : rows - 1)) % rows;
-        g_cursor = row * DECK_COLS + g_grid_column;
-        if (g_cursor >= count)
-            g_cursor = count - 1;
+        row_start = row * DECK_COLS;
+        row_length = grid_row_length(row_start, count);
+        place = g_grid_column - (last_row_right ? DECK_COLS - row_length : 0);
+        if (place < 0)
+            place = 0;
+        if (place >= row_length)
+            place = row_length - 1;
+        g_cursor = row_start + place;
     }
     g_grid_last_cursor = g_cursor;
     g_grid_last_count = count;
@@ -818,7 +833,7 @@ void move_card_grid(screen_event event, int count)
 /* The card grid shared by the deck and removal screens. */
 static void move_grid_cursor(screen_event event)
 {
-    move_card_grid(event, g_run.deck.count < MAX_DECK_ART ? g_run.deck.count : MAX_DECK_ART);
+    move_card_grid(event, g_run.deck.count < MAX_DECK_ART ? g_run.deck.count : MAX_DECK_ART, 0);
 }
 
 static void next_available_type(int direction)

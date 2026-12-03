@@ -5,14 +5,34 @@
 #include <stdlib.h>
 #include <string.h>
 #include "internal.h"
+#include "screen_draw.h"
 
-settings_row g_settings_rows[MAX_SETTINGS_ROWS];
-int g_settings_row_count = 0;
-int g_settings_top = 0;
-int g_settings_leave_armed = 0;
-int g_settings_menu = -1;
-char g_settings_affected[192];
-sts_settings g_settings_edit;
+/* One setting on the settings screen. Its help is a few lines: some always shown, and some about one
+ * value (help_value, as the file writes it), shown only while that value is selected. */
+#define SETTINGS_HELP_LINES 8
+typedef struct {
+    const char *section, *key;
+    const char *label;
+    const char *help[SETTINGS_HELP_LINES];
+    const char *help_value[SETTINGS_HELP_LINES];   /* NULL: always shown */
+    int help_count;
+    int disabled;   /* needs another setting changed first: shown grey, and the cursor skips it */
+} settings_row;
+#define MAX_SETTINGS_ROWS 48
+/* The settings are split into menus, listed in this order and followed by Save changes. */
+enum { SETTINGS_MENU_DRAFT, SETTINGS_MENU_REWARD, SETTINGS_MENU_RUN, SETTINGS_MENU_NETPLAY,
+       SETTINGS_MENU_DISPLAY, SETTINGS_MENU_COUNT };
+#define SETTINGS_LIST_Y 56
+#define SETTINGS_ROW_H 19
+#define SETTINGS_VISIBLE_ROWS 14
+
+static settings_row g_settings_rows[MAX_SETTINGS_ROWS];
+static int g_settings_row_count = 0;
+static int g_settings_top = 0;
+static int g_settings_leave_armed = 0;
+static int g_settings_menu = -1;   /* the open menu, or -1 on the list of menus */
+static char g_settings_affected[192];
+static sts_settings g_settings_edit;
 
 /* The file as it was when the screen opened. Saving checks nobody changed it in the meantime. */
 static sts_settings g_settings_file;
@@ -55,7 +75,7 @@ static void add_value_help(settings_row *row, const char *value, const char *lin
     }
 }
 
-int settings_help_shown(const settings_row *row, int line)
+static int settings_help_shown(const settings_row *row, int line)
 {
     char value[64];
 
@@ -77,7 +97,7 @@ static void add_offer_rows(const char *section)
     add_value_help(row, "one_of_each", tr("One of each: every offer shows a system card, a skill card, and a spell card."));
 }
 
-const char *settings_menu_name(int menu)
+static const char *settings_menu_name(int menu)
 {
     switch (menu) {
     case SETTINGS_MENU_DRAFT:  return tr("Draft");
@@ -89,7 +109,7 @@ const char *settings_menu_name(int menu)
     return tr("Save changes");
 }
 
-const char *settings_menu_help(int menu)
+static const char *settings_menu_help(int menu)
 {
     switch (menu) {
     case SETTINGS_MENU_DRAFT:  return tr("Building the deck.");
@@ -199,9 +219,9 @@ static void build_rows(void)
     g_settings_row_count = g_settings_menu >= 0 ? build_menu_rows(g_settings_menu, g_settings_rows) : 0;
 }
 
-int settings_row_changed(const settings_row *row);
+static int settings_row_changed(const settings_row *row);
 
-int settings_menu_changed(int menu)
+static int settings_menu_changed(int menu)
 {
     static settings_row rows[MAX_SETTINGS_ROWS];
     int count = build_menu_rows(menu, rows), wau;
@@ -234,7 +254,7 @@ static const char *choice_text(const char *raw)
     return NULL;
 }
 
-void settings_value_text(const settings_row *row, char *out, size_t size)
+static void settings_value_text(const settings_row *row, char *out, size_t size)
 {
     char raw[256];
     const char *words;
@@ -256,12 +276,13 @@ void settings_value_text(const settings_row *row, char *out, size_t size)
     format_bounded(out, size, "%s", words ? words : raw);
 }
 
-int edited_run_deck(void)
+/* The deck slot the settings being edited name, 1 to 4. */
+static int edited_run_deck(void)
 {
     return g_settings_edit.run_deck;
 }
 
-int settings_row_changed(const settings_row *row)
+static int settings_row_changed(const settings_row *row)
 {
     char before[256], now[256];
 
@@ -669,8 +690,20 @@ int runs_following_other_rules(const sts_settings *rules)
     return list_affected_runs(sts_settings_hash(&changed));
 }
 
-rule_change g_rule_changes[RULE_CHANGE_MAX];
-int g_rule_change_count = 0;
+const char *settings_affected_runs(void)
+{
+    return g_settings_affected;
+}
+
+typedef struct {
+    int menu;
+    const char *label;
+    char now[96];
+    char restored[96];
+} rule_change;
+#define RULE_CHANGE_MAX (SETTINGS_MENU_COUNT * MAX_SETTINGS_ROWS)
+static rule_change g_rule_changes[RULE_CHANGE_MAX];
+static int g_rule_change_count = 0;
 
 int rule_table_rows(void)
 {
@@ -821,7 +854,7 @@ static void close_menu(void)
 
 /* The setting being typed, or NULL while the box is closed. */
 static const char *g_text_entry_key = NULL;
-char g_text_entry[STS_SEED_SIZE];
+static char g_text_entry[STS_SEED_SIZE];
 static unsigned char g_key_was_down[256];
 static int g_backspace_frames = 0;   /* how long Backspace has been held, for deleting while held */
 static int g_backspace_waiting = 0;  /* held when the box opened, so not counted until let go */
@@ -939,7 +972,8 @@ void text_entry_update(void)
     }
 }
 
-const char *settings_typed_row(void)
+/* The key of the setting under the cursor if it is typed, or NULL. */
+static const char *settings_typed_row(void)
 {
     const char *key;
 
@@ -1002,4 +1036,268 @@ void on_settings_confirm_event(screen_event event)
     default:
         break;
     }
+}
+
+/* ---------- drawing ---------- */
+
+/* Where the rule change table's value columns start. */
+#define RULE_TABLE_NOW_X 266
+#define RULE_TABLE_RUN_X 446
+
+void add_rule_change_table(int top)
+{
+    int pos_y = RULE_TABLE_Y - 21, wau, menu = -1, line_number = 0;
+
+    /* A table: the setting, its value now, and its value under this run's rules, under each menu. */
+    add_label(tr("Current settings"), small_font(), RULE_TABLE_NOW_X, pos_y, 170, 20, COLOR_GREY);
+    add_label(tr("This run's rules"), small_font(), RULE_TABLE_RUN_X, pos_y, 190, 20, COLOR_GREY);
+    /* Only the lines in view, when there are more than fit. */
+    for (wau = 0; wau < g_rule_change_count; wau++) {
+        const rule_change *change = &g_rule_changes[wau];
+        int row;
+
+        if (change->menu != menu) {
+            menu = change->menu;
+            row = line_number++ - top;
+            if (row >= 0 && row < rule_table_rows())
+                add_label(settings_menu_name(menu), small_font(), 40, RULE_TABLE_Y + row * RULE_TABLE_ROW_H, 200, 20,
+                          COLOR_GOLD);
+        }
+        row = line_number++ - top;
+        if (row < 0 || row >= rule_table_rows())
+            continue;
+        pos_y = RULE_TABLE_Y + row * RULE_TABLE_ROW_H;
+        add_label(change->label, small_font(), 56, pos_y, RULE_TABLE_NOW_X - 64, 20, COLOR_WHITE);
+        add_label(change->now, small_font(), RULE_TABLE_NOW_X, pos_y, RULE_TABLE_RUN_X - RULE_TABLE_NOW_X - 8, 20, COLOR_WHITE);
+        add_label(change->restored, small_font(), RULE_TABLE_RUN_X, pos_y, 610 - RULE_TABLE_RUN_X, 20, COLOR_GREEN);
+    }
+}
+
+/* Where each entry of the list of menus sits. Save changes stands a little apart from the menus. */
+static int settings_menu_y(int index)
+{
+    return 70 + index * 44 + (index == SETTINGS_MENU_COUNT ? 16 : 0);
+}
+
+/* The seed's text box, over the help below the settings. */
+#define SEED_BOX_Y 344
+
+/* The help runs from SETTINGS_HELP_Y down to four lines below it, or fewer above a longer error. */
+#define SETTINGS_HELP_Y 349
+
+/* The deck slots' icons, from the game's character select: one image of five, the first four being
+ * Deck 1 to 4 (green, red, blue, yellow). Shown beside the setting that picks the run's slot. */
+#define DECK_ICONS_PATH "data/scene/select/character/kidoairaku.bmp"
+#define DECK_ICON_SIZE 16
+
+static int is_deck_slot_row(const settings_row *row)
+{
+    return row->key && strcmp(row->section, "run") == 0 && strcmp(row->key, "deck") == 0;
+}
+
+/* The title, and the list of menus or the open menu's settings, with what changed marked in gold. */
+static void add_settings_list(void)
+{
+    char line[256], value[128];
+    int wau, unsaved = 0;
+
+    for (wau = 0; wau < SETTINGS_MENU_COUNT; wau++)
+        if (settings_menu_changed(wau))
+            unsaved = 1;
+    if (unsaved)
+        add_label(tr("Not saved yet"), small_font(), 470, 22, 160, 20, COLOR_GOLD);
+
+    if (g_settings_menu < 0) {
+        add_label(tr("Slay the Scarlet: settings"), big_font(), 20, 16, 440, 30, COLOR_WHITE);
+        for (wau = 0; wau <= SETTINGS_MENU_COUNT; wau++) {
+            int pos_y = settings_menu_y(wau);
+
+            add_label(settings_menu_name(wau), big_font(), 56, pos_y, 400, 28, COLOR_WHITE);
+            if (wau < SETTINGS_MENU_COUNT && settings_menu_changed(wau))
+                add_label(tr("Changed"), small_font(), 470, pos_y + 6, 140, 20, COLOR_GOLD);
+        }
+        return;
+    }
+    format_text(line, tr("Settings: %s"), settings_menu_name(g_settings_menu));
+    add_label(line, big_font(), 20, 16, 440, 30, COLOR_WHITE);
+    for (wau = 0; wau < SETTINGS_VISIBLE_ROWS && g_settings_top + wau < g_settings_row_count; wau++) {
+        const settings_row *row = &g_settings_rows[g_settings_top + wau];
+        int pos_y = SETTINGS_LIST_Y + wau * SETTINGS_ROW_H;
+
+        /* A greyed-out setting needs another changed first. */
+        add_label(row->label, small_font(), 48, pos_y, 320, 20, row->disabled ? COLOR_GREY : COLOR_WHITE);
+        settings_value_text(row, value, sizeof value);
+        /* The deck slot's value leaves room for its icon, drawn by draw_deck_slot_icon. */
+        add_label(value, small_font(), is_deck_slot_row(row) ? 380 + DECK_ICON_SIZE + 4 : 380, pos_y, 226, 20,
+                  row->disabled ? COLOR_GREY : settings_row_changed(row) ? COLOR_GOLD : COLOR_WHITE);
+    }
+}
+
+/* Saving would change the rules of saved runs: which ones, and the choice. */
+static void add_settings_confirm(void)
+{
+    char line[256];
+
+    format_text(line, tr("Saving would change the rules of: %s."), g_settings_affected);
+    add_help(line, 348, 2, COLOR_GOLD);
+    add_help(tr("Those runs will need to start over, or continue if that is allowed."), 383, 2, COLOR_WHITE);
+    format_text(line, tr("%s: save anyway   %s: keep editing"), BUTTON_A, BUTTON_B);
+    add_prompts(NULL, line);
+}
+
+/* The error (in red, up to two lines, ending above the key prompts) or the status line. Returns where
+ * the help must end: an error of two lines takes a line from it. */
+static int add_settings_error(int help_bottom)
+{
+    int error_lines;
+
+    if (!g_error[0]) {
+        add_label(g_status, small_font(), 28, 416, 590, 20, COLOR_GREEN);
+        return help_bottom;
+    }
+    error_lines = count_wrapped_lines(g_error, HELP_COLUMNS, !game_is_japanese());
+    if (error_lines > 2)
+        error_lines = 2;
+    add_wrapped(g_error, small_font(), 28, 416 - (error_lines - 1) * 17, 590, 17, HELP_COLUMNS, !game_is_japanese(), 2,
+                COLOR_RED);
+    return help_bottom - (error_lines - 1) * 17;
+}
+
+/* The text box for the seed or a number, in place of the help while it is open. */
+static void add_text_entry(void)
+{
+    int number = strcmp(text_entry_key(), "ends_after") == 0;
+    char line[256];
+
+    format_text(line, "%s_", g_text_entry);
+    add_label(number ? tr("Type a number:") : tr("Type a seed:"), small_font(), 36, SEED_BOX_Y + 8, 140, 20,
+              COLOR_WHITE);
+    add_label(line, big_font(), 176, SEED_BOX_Y + 4, 420, 28, COLOR_GOLD);
+    add_label(number ? tr("From 1 to 20.") : tr("Up to 24 case-sensitive letters, digits, - and _. Empty turns the seed off."),
+              small_font(), 36, SEED_BOX_Y + 38, 580, 20, COLOR_GREY);
+    add_prompts(NULL, tr("Enter: done   Esc: cancel   Backspace: delete"));
+}
+
+/* The setting under the cursor: where it is in settings.ini, its help (each value's line starting on
+ * a line of its own), and the keys. */
+static void add_setting_help(int help_bottom)
+{
+    char line[256];
+    const char *typed;
+    int help_y = SETTINGS_HELP_Y, wau;
+
+    if (g_cursor < g_settings_row_count) {
+        const settings_row *current = &g_settings_rows[g_cursor];
+
+        format_text(line, "settings.ini: [%s] %s", current->section, current->key);
+        add_label(line, small_font(), 28, 331, 590, 20, COLOR_GREY);
+        for (wau = 0; wau < current->help_count; wau++)
+            if (settings_help_shown(current, wau))
+                help_y = add_help(current->help[wau], help_y, (help_bottom - help_y) / 17, COLOR_WHITE);
+    }
+    typed = settings_typed_row();
+    if (typed && strcmp(typed, "seed") == 0)
+        format_text(line, tr("%s: type a seed   %s: back   %s: default value"), BUTTON_A, BUTTON_B, BUTTON_C);
+    else if (typed)
+        format_text(line, tr("%s: type a number   %s: back   %s: default value"), BUTTON_A, BUTTON_B, BUTTON_C);
+    else
+        format_text(line, tr("%s: save   %s: back   %s: default value"), BUTTON_A, BUTTON_B, BUTTON_C);
+    /* A seed is only typed; a number also steps. */
+    add_prompts(typed && strcmp(typed, "seed") == 0 ? tr("Up/Down: choose") : tr("Up/Down: choose   Left/Right: change"),
+                line);
+}
+
+void settings_rebuild(void)
+{
+    char line[256];
+    int help_bottom = SETTINGS_HELP_Y + 4 * 17;
+
+    add_settings_list();
+    if (g_state == ST_SETTINGS_CONFIRM) {
+        add_settings_confirm();
+        return;
+    }
+    help_bottom = add_settings_error(help_bottom);
+    if (g_settings_menu < 0) {
+        add_help(settings_menu_help(g_cursor), 366, (help_bottom - 366) / 17, COLOR_WHITE);
+        if (g_settings_leave_armed)
+            format_text(line, tr("Press %s again to leave without saving."), BUTTON_B);
+        else
+            format_text(line, tr("%s: open   %s: back"), BUTTON_A, BUTTON_B);
+        add_key_prompts(tr("Up/Down: choose"), line, g_settings_leave_armed ? COLOR_RED : COLOR_GREY, NULL, COLOR_GREY);
+        return;
+    }
+    if (text_entry_key())
+        add_text_entry();
+    else
+        add_setting_help(help_bottom);
+}
+
+
+/* The icon of the slot the deck setting names, on its row if it is in view. The five icons sit side by
+ * side or one above another; the image's shape says which. */
+static void draw_deck_slot_icon(void)
+{
+    static Sprite icons;
+    static int loaded = -1;
+    static int across = 1, icon_w = 0, icon_h = 0;
+    int wau, slot;
+
+    if (g_settings_menu < 0)
+        return;
+    if (loaded < 0) {
+        SokuLib::Vector2u size;
+
+        loaded = icons.texture.loadFromGame(DECK_ICONS_PATH);
+        if (!loaded) {
+            slog("could not load %s", DECK_ICONS_PATH);
+            return;
+        }
+        size = icons.texture.getSize();
+        across = size.x >= size.y;
+        icon_w = across ? (int)size.x / 5 : (int)size.x;
+        icon_h = across ? (int)size.y : (int)size.y / 5;
+        slog("deck icons: %ux%u, %s", size.x, size.y, across ? "side by side" : "one above another");
+    }
+    if (!loaded)
+        return;
+    for (wau = 0; wau < SETTINGS_VISIBLE_ROWS && g_settings_top + wau < g_settings_row_count; wau++) {
+        const settings_row *row = &g_settings_rows[g_settings_top + wau];
+
+        if (!is_deck_slot_row(row))
+            continue;
+        slot = edited_run_deck() - 1;
+        if (slot < 0 || slot > 3)
+            slot = 0;
+        icons.rect.left = across ? slot * icon_w : 0;
+        icons.rect.top = across ? 0 : slot * icon_h;
+        icons.rect.width = icon_w;
+        icons.rect.height = icon_h;
+        icons.setSize({DECK_ICON_SIZE, DECK_ICON_SIZE});
+        icons.setPosition({380, SETTINGS_LIST_Y + wau * SETTINGS_ROW_H + 1});
+        icons.tint = COLOR_WHITE;
+        icons.draw();
+    }
+}
+
+static void draw_settings_cursor(void)
+{
+    int row = g_cursor - g_settings_top;
+
+    if (g_settings_menu < 0) {
+        draw_cursor_box(44, settings_menu_y(g_cursor) - 6, 552, 38);
+        return;
+    }
+    if (row >= 0 && row < SETTINGS_VISIBLE_ROWS)
+        draw_cursor_box(40, SETTINGS_LIST_Y + row * SETTINGS_ROW_H - 1, 568, SETTINGS_ROW_H + 1);
+    draw_scrollbar(SETTINGS_LIST_Y, SETTINGS_VISIBLE_ROWS * SETTINGS_ROW_H, SETTINGS_VISIBLE_ROWS,
+                   g_settings_row_count, g_settings_top);
+}
+
+void settings_draw(void)
+{
+    draw_settings_cursor();
+    draw_deck_slot_icon();
+    if (g_state == ST_SETTINGS && text_entry_key())
+        draw_box(24, SEED_BOX_Y, 592, 64, 0xC0101010u, CURSOR_BORDER);
 }

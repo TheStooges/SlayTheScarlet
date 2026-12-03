@@ -183,9 +183,10 @@ void add_label_right(const char *text, SokuLib::SWRFont &font, int right_x, int 
  * A prompt turns white while its key is held, and for a moment after a quick press, so the press can
  * be seen. The font is monospaced, so the lit part is drawn over the grey line as a copy of the line
  * with everything else blanked out: it sits exactly on its words, and each line is still translated
- * whole. Buttons are found by their names in the line ("Melee (Z)"); any direction lights the
- * directions line. Only grey lines light up, not warnings. */
-enum { PROMPT_DIRECTIONS, PROMPT_A, PROMPT_B, PROMPT_C, PROMPT_D, PROMPT_CARD, PROMPT_KEYS };
+ * whole. Buttons are found by their names in the line ("Melee (Z)"). On the directions line, a prompt
+ * that starts with "Up/Down" or "Left/Right" (as translated) lights for its own arrows, and any other
+ * ("Arrows") for all four. Only grey lines light up, not warnings. */
+enum { PROMPT_VERTICAL, PROMPT_HORIZONTAL, PROMPT_A, PROMPT_B, PROMPT_C, PROMPT_D, PROMPT_CARD, PROMPT_KEYS };
 #define PROMPT_LIT_FRAMES 10
 #define COLOR_PROMPT_LIT COLOR_WHITE
 static int g_prompt_lit[PROMPT_KEYS];
@@ -195,7 +196,8 @@ void screen_light_prompts(const SokuLib::KeyInput &input, int escape)
     int held[PROMPT_KEYS];
     int wau, changed = 0;
 
-    held[PROMPT_DIRECTIONS] = input.horizontalAxis != 0 || input.verticalAxis != 0;
+    held[PROMPT_VERTICAL] = input.verticalAxis != 0;
+    held[PROMPT_HORIZONTAL] = input.horizontalAxis != 0;
     held[PROMPT_A] = input.a > 0;
     held[PROMPT_B] = input.b > 0 || escape;
     held[PROMPT_C] = input.c > 0;
@@ -230,6 +232,23 @@ static const char *lit_button(int key)
     return NULL;
 }
 
+static int starts_with(const char *text, const char *start)
+{
+    return strncmp(text, start, strlen(start)) == 0;
+}
+
+/* Whether a prompt of the directions line is lit: by the arrows it names. */
+static int direction_lit(const char *part)
+{
+    int vertical = g_prompt_lit[PROMPT_VERTICAL] > 0, horizontal = g_prompt_lit[PROMPT_HORIZONTAL] > 0;
+
+    if (starts_with(part, tr("Up/Down")))
+        return vertical;
+    if (starts_with(part, tr("Left/Right")))
+        return horizontal;
+    return vertical || horizontal;
+}
+
 /* Draws the lit prompts of one line over it. Prompts are separated by three spaces. */
 static void add_lit_prompts(const char *text, int is_directions, int pos_y)
 {
@@ -239,20 +258,17 @@ static void add_lit_prompts(const char *text, int is_directions, int pos_y)
 
     if (length >= sizeof lit)
         return;
-    if (is_directions) {
-        if (g_prompt_lit[PROMPT_DIRECTIONS] > 0)
-            add_label(text, g_font_small, 20, pos_y, 600, 20, COLOR_PROMPT_LIT);
-        return;
-    }
-    /* Copied, since button_name only keeps its last few. */
-    for (wau = PROMPT_A; wau < PROMPT_KEYS; wau++) {
-        const char *name = lit_button(wau);
+    if (!is_directions) {
+        /* Copied, since button_name only keeps its last few. */
+        for (wau = PROMPT_A; wau < PROMPT_KEYS; wau++) {
+            const char *name = lit_button(wau);
 
-        if (name)
-            format_text(names[name_count++], "%s", name);
+            if (name)
+                format_text(names[name_count++], "%s", name);
+        }
+        if (name_count == 0)
+            return;
     }
-    if (name_count == 0)
-        return;
     memset(lit, ' ', length);
     lit[length] = 0;
     while (start < length) {
@@ -262,11 +278,13 @@ static void add_lit_prompts(const char *text, int is_directions, int pos_y)
 
         memcpy(part, text + start, end - start);
         part[end - start] = 0;
-        for (wau = 0; wau < name_count; wau++) {
-            if (strstr(part, names[wau])) {
-                memcpy(lit + start, text + start, end - start);
-                any = 1;
-            }
+        /* With no names (the directions line), this finds none. */
+        for (wau = 0; wau < name_count; wau++)
+            if (strstr(part, names[wau]))
+                break;
+        if (is_directions ? direction_lit(part) : wau < name_count) {
+            memcpy(lit + start, text + start, end - start);
+            any = 1;
         }
         start = end;
         while (start < length && text[start] == ' ')
@@ -276,10 +294,8 @@ static void add_lit_prompts(const char *text, int is_directions, int pos_y)
         add_label(lit, g_font_small, 20, pos_y, 600, 20, COLOR_PROMPT_LIT);
 }
 
-/* The key prompts at the bottom of a screen: the directions on a line of their own, then the buttons,
- * on one line or two, the last line at the bottom of the screen. NULL or empty leaves a line out. */
-static void add_key_prompts(const char *directions, const char *buttons, unsigned buttons_color,
-                            const char *more_buttons, unsigned more_color)
+void add_key_prompts(const char *directions, const char *buttons, unsigned buttons_color, const char *more_buttons,
+                     unsigned more_color)
 {
     const char *texts[3];
     unsigned colors[3];
@@ -434,8 +450,8 @@ static int description_row_bytes(void)
     return game_is_japanese() ? 30 : 36;
 }
 
-static void add_wrapped(const char *text, SokuLib::SWRFont &font, int pos_x, int pos_y, int width, int line_h,
-                        int cols, int at_spaces, int max_lines, unsigned color)
+void add_wrapped(const char *text, SokuLib::SWRFont &font, int pos_x, int pos_y, int width, int line_h, int cols,
+                 int at_spaces, int max_lines, unsigned color)
 {
     char line[DESC_SIZE];
     int row;
@@ -450,12 +466,7 @@ static void add_wrapped(const char *text, SokuLib::SWRFont &font, int pos_x, int
     }
 }
 
-/* Help text wraps at this many bytes: 40 full-width characters in Japanese, which has no spaces
- * to break at, or about 84 letters in English, broken at spaces. */
-#define HELP_COLUMNS (game_is_japanese() ? 80 : 78)
-
-/* How many lines add_wrapped takes for this text. */
-static int count_wrapped_lines(const char *text, int cols, int at_spaces)
+int count_wrapped_lines(const char *text, int cols, int at_spaces)
 {
     char line[DESC_SIZE];
     int lines = 0;
@@ -473,8 +484,7 @@ static int count_wrapped_lines(const char *text, int cols, int at_spaces)
     return lines;
 }
 
-/* A paragraph of help below the settings, from pos_y. Returns the y after it. */
-static int add_help(const char *text, int pos_y, int max_lines, unsigned color)
+int add_help(const char *text, int pos_y, int max_lines, unsigned color)
 {
     int at_spaces = !game_is_japanese();
     int lines;
@@ -911,43 +921,19 @@ static void rebuild_reward_remove(void)
 }
 
 /* What going back to the run's rules would change in settings.ini, before it does. */
-#define RULE_TABLE_NOW_X 266
-#define RULE_TABLE_RUN_X 446
 static void rebuild_rules_restore(void)
 {
     char line[256];
-    int pos_y = RULE_TABLE_Y - 21, wau, menu = -1, line_number = 0, lines = rule_table_line_count();
+    int pos_y, lines = rule_table_line_count();
 
     format_text(line, tr("%s: go back to this run's rules"), character_label(g_run.character));
     add_label(line, g_font_big, 20, 16, 600, 30, COLOR_WHITE);
     add_label(tr("These settings in settings.ini would change:"), g_font_small, 40, 58, 580, 20, COLOR_WHITE);
 
-    /* A table: the setting, its value now, and its value under this run's rules, under each menu. */
-    add_label(tr("Current settings"), g_font_small, RULE_TABLE_NOW_X, pos_y, 170, 20, COLOR_GREY);
-    add_label(tr("This run's rules"), g_font_small, RULE_TABLE_RUN_X, pos_y, 190, 20, COLOR_GREY);
-    /* Only the lines in view, when there are more than fit. */
-    for (wau = 0; wau < g_rule_change_count; wau++) {
-        const rule_change *change = &g_rule_changes[wau];
-        int row;
-
-        if (change->menu != menu) {
-            menu = change->menu;
-            row = line_number++ - g_rule_table_top;
-            if (row >= 0 && row < rule_table_rows())
-                add_label(settings_menu_name(menu), g_font_small, 40, RULE_TABLE_Y + row * RULE_TABLE_ROW_H, 200, 20,
-                          COLOR_GOLD);
-        }
-        row = line_number++ - g_rule_table_top;
-        if (row < 0 || row >= rule_table_rows())
-            continue;
-        pos_y = RULE_TABLE_Y + row * RULE_TABLE_ROW_H;
-        add_label(change->label, g_font_small, 56, pos_y, RULE_TABLE_NOW_X - 64, 20, COLOR_WHITE);
-        add_label(change->now, g_font_small, RULE_TABLE_NOW_X, pos_y, RULE_TABLE_RUN_X - RULE_TABLE_NOW_X - 8, 20, COLOR_WHITE);
-        add_label(change->restored, g_font_small, RULE_TABLE_RUN_X, pos_y, 610 - RULE_TABLE_RUN_X, 20, COLOR_GREEN);
-    }
+    add_rule_change_table(g_rule_table_top);
     pos_y = RULE_TABLE_Y + (lines < rule_table_rows() ? lines : rule_table_rows()) * RULE_TABLE_ROW_H;
     if (g_rules_restore_others > 0) {
-        format_text(line, tr("Then these runs would show Rules changed: %s"), g_settings_affected);
+        format_text(line, tr("Then these runs would show Rules changed: %s"), settings_affected_runs());
         add_wrapped(line, g_font_small, 40, pos_y + 6, 580, 17, HELP_COLUMNS, 1, 2, COLOR_RED);
     }
     format_text(line, tr("%s: change the rules   %s: back"), BUTTON_A, BUTTON_B);
@@ -1191,169 +1177,6 @@ static void rebuild_score(void)
     add_key_prompts(tr("Up/Down: choose"), line, g_alt_armed ? COLOR_RED : COLOR_GREY, NULL, COLOR_GREY);
 }
 
-/* Where each entry of the list of menus sits. Save changes stands a little apart from the menus. */
-static int settings_menu_y(int index)
-{
-    return 70 + index * 44 + (index == SETTINGS_MENU_COUNT ? 16 : 0);
-}
-
-/* The list of menus, or one menu's settings, with help for the entry under the cursor below. */
-/* The seed's text box, over the help below the settings. */
-#define SEED_BOX_Y 344
-
-/* The help runs from SETTINGS_HELP_Y down to four lines below it, or fewer above a longer error. */
-#define SETTINGS_HELP_Y 349
-
-/* The deck slots' icons, from the game's character select: one image of five, the first four being
- * Deck 1 to 4 (green, red, blue, yellow). Shown beside the setting that picks the run's slot. */
-#define DECK_ICONS_PATH "data/scene/select/character/kidoairaku.bmp"
-#define DECK_ICON_SIZE 16
-
-static int is_deck_slot_row(const settings_row *row)
-{
-    return row->key && strcmp(row->section, "run") == 0 && strcmp(row->key, "deck") == 0;
-}
-
-/* The title, and the list of menus or the open menu's settings, with what changed marked in gold. */
-static void add_settings_list(void)
-{
-    char line[256], value[128];
-    int wau, unsaved = 0;
-
-    for (wau = 0; wau < SETTINGS_MENU_COUNT; wau++)
-        if (settings_menu_changed(wau))
-            unsaved = 1;
-    if (unsaved)
-        add_label(tr("Not saved yet"), g_font_small, 470, 22, 160, 20, COLOR_GOLD);
-
-    if (g_settings_menu < 0) {
-        add_label(tr("Slay the Scarlet: settings"), g_font_big, 20, 16, 440, 30, COLOR_WHITE);
-        for (wau = 0; wau <= SETTINGS_MENU_COUNT; wau++) {
-            int pos_y = settings_menu_y(wau);
-
-            add_label(settings_menu_name(wau), g_font_big, 56, pos_y, 400, 28, COLOR_WHITE);
-            if (wau < SETTINGS_MENU_COUNT && settings_menu_changed(wau))
-                add_label(tr("Changed"), g_font_small, 470, pos_y + 6, 140, 20, COLOR_GOLD);
-        }
-        return;
-    }
-    format_text(line, tr("Settings: %s"), settings_menu_name(g_settings_menu));
-    add_label(line, g_font_big, 20, 16, 440, 30, COLOR_WHITE);
-    for (wau = 0; wau < SETTINGS_VISIBLE_ROWS && g_settings_top + wau < g_settings_row_count; wau++) {
-        const settings_row *row = &g_settings_rows[g_settings_top + wau];
-        int pos_y = SETTINGS_LIST_Y + wau * SETTINGS_ROW_H;
-
-        /* A greyed-out setting needs another changed first. */
-        add_label(row->label, g_font_small, 48, pos_y, 320, 20, row->disabled ? COLOR_GREY : COLOR_WHITE);
-        settings_value_text(row, value, sizeof value);
-        /* The deck slot's value leaves room for its icon, drawn by draw_deck_slot_icon. */
-        add_label(value, g_font_small, is_deck_slot_row(row) ? 380 + DECK_ICON_SIZE + 4 : 380, pos_y, 226, 20,
-                  row->disabled ? COLOR_GREY : settings_row_changed(row) ? COLOR_GOLD : COLOR_WHITE);
-    }
-}
-
-/* Saving would change the rules of saved runs: which ones, and the choice. */
-static void add_settings_confirm(void)
-{
-    char line[256];
-
-    format_text(line, tr("Saving would change the rules of: %s."), g_settings_affected);
-    add_help(line, 348, 2, COLOR_GOLD);
-    add_help(tr("Those runs will need to start over, or continue if that is allowed."), 383, 2, COLOR_WHITE);
-    format_text(line, tr("%s: save anyway   %s: keep editing"), BUTTON_A, BUTTON_B);
-    add_prompts(NULL, line);
-}
-
-/* The error (in red, up to two lines, ending above the key prompts) or the status line. Returns where
- * the help must end: an error of two lines takes a line from it. */
-static int add_settings_error(int help_bottom)
-{
-    int error_lines;
-
-    if (!g_error[0]) {
-        add_label(g_status, g_font_small, 28, 416, 590, 20, COLOR_GREEN);
-        return help_bottom;
-    }
-    error_lines = count_wrapped_lines(g_error, HELP_COLUMNS, !game_is_japanese());
-    if (error_lines > 2)
-        error_lines = 2;
-    add_wrapped(g_error, g_font_small, 28, 416 - (error_lines - 1) * 17, 590, 17, HELP_COLUMNS, !game_is_japanese(), 2,
-                COLOR_RED);
-    return help_bottom - (error_lines - 1) * 17;
-}
-
-/* The text box for the seed or a number, in place of the help while it is open. */
-static void add_text_entry(void)
-{
-    int number = strcmp(text_entry_key(), "ends_after") == 0;
-    char line[256];
-
-    format_text(line, "%s_", g_text_entry);
-    add_label(number ? tr("Type a number:") : tr("Type a seed:"), g_font_small, 36, SEED_BOX_Y + 8, 140, 20,
-              COLOR_WHITE);
-    add_label(line, g_font_big, 176, SEED_BOX_Y + 4, 420, 28, COLOR_GOLD);
-    add_label(number ? tr("From 1 to 20.") : tr("Up to 24 case-sensitive letters, digits, - and _. Empty turns the seed off."),
-              g_font_small, 36, SEED_BOX_Y + 38, 580, 20, COLOR_GREY);
-    add_prompts(NULL, tr("Enter: done   Esc: cancel   Backspace: delete"));
-}
-
-/* The setting under the cursor: where it is in settings.ini, its help (each value's line starting on
- * a line of its own), and the keys. */
-static void add_setting_help(int help_bottom)
-{
-    char line[256];
-    const char *typed;
-    int help_y = SETTINGS_HELP_Y, wau;
-
-    if (g_cursor < g_settings_row_count) {
-        const settings_row *current = &g_settings_rows[g_cursor];
-
-        format_text(line, "settings.ini: [%s] %s", current->section, current->key);
-        add_label(line, g_font_small, 28, 331, 590, 20, COLOR_GREY);
-        for (wau = 0; wau < current->help_count; wau++)
-            if (settings_help_shown(current, wau))
-                help_y = add_help(current->help[wau], help_y, (help_bottom - help_y) / 17, COLOR_WHITE);
-    }
-    typed = settings_typed_row();
-    if (typed && strcmp(typed, "seed") == 0)
-        format_text(line, tr("%s: type a seed   %s: back   %s: default value"), BUTTON_A, BUTTON_B, BUTTON_C);
-    else if (typed)
-        format_text(line, tr("%s: type a number   %s: back   %s: default value"), BUTTON_A, BUTTON_B, BUTTON_C);
-    else
-        format_text(line, tr("%s: save   %s: back   %s: default value"), BUTTON_A, BUTTON_B, BUTTON_C);
-    /* A seed is only typed; a number also steps. */
-    add_prompts(typed && strcmp(typed, "seed") == 0 ? tr("Up/Down: choose") : tr("Up/Down: choose   Left/Right: change"),
-                line);
-}
-
-static void rebuild_settings(void)
-{
-    char line[256];
-    int help_bottom = SETTINGS_HELP_Y + 4 * 17;
-
-    add_settings_list();
-    if (g_state == ST_SETTINGS_CONFIRM) {
-        add_settings_confirm();
-        return;
-    }
-    help_bottom = add_settings_error(help_bottom);
-    if (g_settings_menu < 0) {
-        add_help(settings_menu_help(g_cursor), 366, (help_bottom - 366) / 17, COLOR_WHITE);
-        if (g_settings_leave_armed)
-            format_text(line, tr("Press %s again to leave without saving."), BUTTON_B);
-        else
-            format_text(line, tr("%s: open   %s: back"), BUTTON_A, BUTTON_B);
-        add_key_prompts(tr("Up/Down: choose"), line, g_settings_leave_armed ? COLOR_RED : COLOR_GREY, NULL, COLOR_GREY);
-        return;
-    }
-    if (text_entry_key())
-        add_text_entry();
-    else
-        add_setting_help(help_bottom);
-}
-
-static void draw_box(int pos_x, int pos_y, int width, int height, unsigned fill, unsigned border);
-
 /* Both players' deck changes, once both have finished with the screen after the match: player 1's (the
  * host, on the left in the match) on top and player 2's below, as in the match, each with the cards that came in on the left and the ones that
  * left on the right, a little larger than the deck screen's cards. 4 a side, as a reward brings at
@@ -1516,7 +1339,7 @@ static void rebuild(void)
     case ST_SCORE:         rebuild_score(); break;
     case ST_SETTINGS:
     case ST_SETTINGS_CONFIRM:
-        rebuild_settings();
+        settings_rebuild();
         break;
     case ST_GALLERY_KINDS:
     case ST_GALLERY_CHARACTERS:
@@ -1549,7 +1372,7 @@ static void rebuild(void)
     g_dirty = 0;
 }
 
-static void draw_box(int pos_x, int pos_y, int width, int height, unsigned fill, unsigned border)
+void draw_box(int pos_x, int pos_y, int width, int height, unsigned fill, unsigned border)
 {
     g_box.setPosition({pos_x, pos_y});
     g_box.setSize({(unsigned)width, (unsigned)height});
@@ -1784,9 +1607,7 @@ void draw_cursor_box(int pos_x, int pos_y, int width, int height)
     draw_box(pos_x, pos_y, width, height, CURSOR_FILL, CURSOR_BORDER);
 }
 
-/* A thin bar beside a list that shows `shown` of its `total` entries from `top`: the track, and the
- * part of it the visible entries cover. Nothing when everything fits. */
-static void draw_scrollbar(int pos_y, int height, int shown, int total, int top)
+void draw_scrollbar(int pos_y, int height, int shown, int total, int top)
 {
     if (total <= shown)
         return;
@@ -1908,66 +1729,6 @@ static void draw_deck_grid(void)
     }
 }
 
-/* The icon of the slot the deck setting names, on its row if it is in view. The five icons sit side by
- * side or one above another; the image's shape says which. */
-static void draw_deck_slot_icon(void)
-{
-    static Sprite icons;
-    static int loaded = -1;
-    static int across = 1, icon_w = 0, icon_h = 0;
-    int wau, slot;
-
-    if (g_settings_menu < 0)
-        return;
-    if (loaded < 0) {
-        SokuLib::Vector2u size;
-
-        loaded = icons.texture.loadFromGame(DECK_ICONS_PATH);
-        if (!loaded) {
-            slog("could not load %s", DECK_ICONS_PATH);
-            return;
-        }
-        size = icons.texture.getSize();
-        across = size.x >= size.y;
-        icon_w = across ? (int)size.x / 5 : (int)size.x;
-        icon_h = across ? (int)size.y : (int)size.y / 5;
-        slog("deck icons: %ux%u, %s", size.x, size.y, across ? "side by side" : "one above another");
-    }
-    if (!loaded)
-        return;
-    for (wau = 0; wau < SETTINGS_VISIBLE_ROWS && g_settings_top + wau < g_settings_row_count; wau++) {
-        const settings_row *row = &g_settings_rows[g_settings_top + wau];
-
-        if (!is_deck_slot_row(row))
-            continue;
-        slot = edited_run_deck() - 1;
-        if (slot < 0 || slot > 3)
-            slot = 0;
-        icons.rect.left = across ? slot * icon_w : 0;
-        icons.rect.top = across ? 0 : slot * icon_h;
-        icons.rect.width = icon_w;
-        icons.rect.height = icon_h;
-        icons.setSize({DECK_ICON_SIZE, DECK_ICON_SIZE});
-        icons.setPosition({380, SETTINGS_LIST_Y + wau * SETTINGS_ROW_H + 1});
-        icons.tint = COLOR_WHITE;
-        icons.draw();
-    }
-}
-
-static void draw_settings_cursor(void)
-{
-    int row = g_cursor - g_settings_top;
-
-    if (g_settings_menu < 0) {
-        draw_cursor_box(44, settings_menu_y(g_cursor) - 6, 552, 38);
-        return;
-    }
-    if (row >= 0 && row < SETTINGS_VISIBLE_ROWS)
-        draw_cursor_box(40, SETTINGS_LIST_Y + row * SETTINGS_ROW_H - 1, 568, SETTINGS_ROW_H + 1);
-    draw_scrollbar(SETTINGS_LIST_Y, SETTINGS_VISIBLE_ROWS * SETTINGS_ROW_H, SETTINGS_VISIBLE_ROWS,
-                   g_settings_row_count, g_settings_top);
-}
-
 /* What each screen draws under its text: the cursor, card images, and scrollbars. */
 static void draw_screen_parts(void)
 {
@@ -1993,10 +1754,7 @@ static void draw_screen_parts(void)
         break;
     case ST_SETTINGS:
     case ST_SETTINGS_CONFIRM:
-        draw_settings_cursor();
-        draw_deck_slot_icon();
-        if (g_state == ST_SETTINGS && text_entry_key())
-            draw_box(24, SEED_BOX_Y, 592, 64, 0xC0101010u, CURSOR_BORDER);
+        settings_draw();
         break;
     case ST_RULES_RESTORE:
         draw_scrollbar(RULE_TABLE_Y, rule_table_rows() * RULE_TABLE_ROW_H, rule_table_rows(), rule_table_line_count(),

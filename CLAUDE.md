@@ -117,7 +117,7 @@ mod/           Windows-only DLL, built only when MSVC is available. At the top: 
   screens/     The mod's screens: state and input (screen.cpp), drawing (screen_draw.cpp, with
                what every screen draws with in screen_draw.h), the roulette and sweep animations,
                settings, gallery, and the score screen's history. A screen with its own file
-               keeps its state there and rebuilds and draws itself (gallery.cpp so far).
+               keeps its state there and rebuilds and draws itself (gallery.cpp and settings_screen.cpp so far).
   net/         Online: packet hooks and logging (netlog), the handshake and delivery (peers),
                deck changes for players and spectators (spectator).
   lib/         The DirectX import libraries.

@@ -1,6 +1,6 @@
 /* What every screen draws with, from screen_draw.cpp: the fonts, labels and key prompts that a screen's
  * rebuild adds, and the boxes its drawing puts around cards and the cursor. A screen with its own file
- * (gallery.cpp) rebuilds and draws itself with these; screen_draw.cpp calls it for its states. */
+ * (gallery.cpp, settings_screen.cpp) rebuilds and draws itself with these; screen_draw.cpp calls it for its states. */
 #ifndef STS_SCREEN_DRAW_H
 #define STS_SCREEN_DRAW_H
 
@@ -27,6 +27,20 @@ void add_label_right(const char *text, SokuLib::SWRFont &font, int right_x, int 
                      unsigned color);
 /* Directions and one line of buttons at the bottom, both grey, lighting up while their keys are held. */
 void add_prompts(const char *directions, const char *buttons);
+/* The key prompts at the bottom of a screen: the directions on a line of their own, then the buttons,
+ * on one line or two, the last line at the bottom of the screen. NULL or empty leaves a line out. */
+void add_key_prompts(const char *directions, const char *buttons, unsigned buttons_color, const char *more_buttons,
+                     unsigned more_color);
+/* Text over several lines of line_h, cols bytes wide (broken at spaces if at_spaces), up to max_lines. */
+void add_wrapped(const char *text, SokuLib::SWRFont &font, int pos_x, int pos_y, int width, int line_h, int cols,
+                 int at_spaces, int max_lines, unsigned color);
+/* Help text wraps at this many bytes: 40 full-width characters in Japanese, which has no spaces
+ * to break at, or about 84 letters in English, broken at spaces. */
+#define HELP_COLUMNS (game_is_japanese() ? 80 : 78)
+/* How many lines add_wrapped takes for this text. */
+int count_wrapped_lines(const char *text, int cols, int at_spaces);
+/* A paragraph of help across the screen, from pos_y. Returns the y after it. */
+int add_help(const char *text, int pos_y, int max_lines, unsigned color);
 /* Name, type and description of one of the character's cards, starting at y. */
 void add_card_details(int character, uint16_t id, int pos_y);
 
@@ -45,7 +59,12 @@ unsigned rarity_border(int rarity);
 /* A box around a card in the deck grid, with an even margin around the part of the card that can be
  * seen. The image must be at its full size. thick doubles the outline, for the selected card. */
 void draw_box_around(Sprite *sprite, int has_art, int pos_x, int pos_y, unsigned fill, unsigned border, int thick);
+/* A box, filled and outlined. */
+void draw_box(int pos_x, int pos_y, int width, int height, unsigned fill, unsigned border);
 /* The cursor's box. */
 void draw_cursor_box(int pos_x, int pos_y, int width, int height);
+/* A thin bar beside a list that shows `shown` of its `total` entries from `top`: the track, and the
+ * part of it the visible entries cover. Nothing when everything fits. */
+void draw_scrollbar(int pos_y, int height, int shown, int total, int top);
 
 #endif

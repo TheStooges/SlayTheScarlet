@@ -58,6 +58,16 @@ static int gallery_unlock_offered(void)
     return !gallery_unlocked() && !gallery_all_found();
 }
 
+/* The list fits on screen without scrolling when its third row is short enough to sit at the right,
+ * beside the card details, which take the left (as the 21 system cards do). */
+#define GALLERY_BESIDE_MAX 3
+static int gallery_third_row_beside(void)
+{
+    int third_row = g_gallery_count - 2 * DECK_COLS;
+
+    return third_row > 0 && third_row <= GALLERY_BESIDE_MAX;
+}
+
 /* A card of the list on screen shows face up: found, or the gallery is unlocked. */
 static int gallery_card_shown(int index)
 {
@@ -242,7 +252,7 @@ static void on_cards_event(screen_event event)
     case EV_RIGHT:
     case EV_UP:
     case EV_DOWN:
-        move_card_grid(event, g_gallery_count);
+        move_card_grid(event, g_gallery_count, gallery_third_row_beside());
         /* The last card's sounds stop; this one waits for Use Card unless automatic. */
         if (card_sounds_automatic())
             play_card_under_cursor(SOUND_SETTLE_FRAMES);
@@ -469,16 +479,19 @@ void gallery_rebuild(void)
     }
 }
 
-/* The gallery's cards, two rows at a time as on the deck screen, scrolling with the cursor. A card
- * shown face up is outlined in its rarity's colour, twice as thick under the cursor; one face down
- * has only the cursor's box, so it does not give its rarity away. */
+/* The gallery's cards, two rows at a time as on the deck screen, scrolling with the cursor, or all of
+ * them when the third row sits beside the details. A card shown face up is outlined in its rarity's
+ * colour, twice as thick under the cursor; one face down has only the cursor's box, so it does not give
+ * its rarity away. */
 static void draw_gallery_cards(void)
 {
-    int top = g_cursor / DECK_COLS > 0 ? g_cursor / DECK_COLS - 1 : 0;
+    int beside = gallery_third_row_beside();
+    int top = !beside && g_cursor / DECK_COLS > 0 ? g_cursor / DECK_COLS - 1 : 0;
+    int shown_rows = beside ? 3 : 2;
     int wau;
 
-    for (wau = top * DECK_COLS; wau < g_gallery_count && wau < (top + 2) * DECK_COLS; wau++) {
-        int pos_x = DECK_X + (wau % DECK_COLS) * DECK_PITCH_X;
+    for (wau = top * DECK_COLS; wau < g_gallery_count && wau < (top + shown_rows) * DECK_COLS; wau++) {
+        int pos_x = DECK_X + card_grid_column(wau, g_gallery_count, beside) * DECK_PITCH_X;
         int pos_y = DECK_Y + (wau / DECK_COLS - top) * DECK_PITCH_Y;
         int selected = wau == g_cursor;
 

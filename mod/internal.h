@@ -123,25 +123,6 @@ typedef enum { RULES_CARRY_ON, RULES_RESTORE, RULES_BACK, RULES_START_OVER, RULE
 #define RULES_ROW_Y 150
 #define RULES_ROW_PITCH 64
 
-/* One setting on the settings screen. Its help is a few lines: some always shown, and some about one
- * value (help_value, as the file writes it), shown only while that value is selected. */
-#define SETTINGS_HELP_LINES 8
-typedef struct {
-    const char *section, *key;
-    const char *label;
-    const char *help[SETTINGS_HELP_LINES];
-    const char *help_value[SETTINGS_HELP_LINES];   /* NULL: always shown */
-    int help_count;
-    int disabled;   /* needs another setting changed first: shown grey, and the cursor skips it */
-} settings_row;
-#define MAX_SETTINGS_ROWS 48
-/* The settings are split into menus, listed in this order and followed by Save changes. */
-enum { SETTINGS_MENU_DRAFT, SETTINGS_MENU_REWARD, SETTINGS_MENU_RUN, SETTINGS_MENU_NETPLAY,
-       SETTINGS_MENU_DISPLAY, SETTINGS_MENU_COUNT };
-#define SETTINGS_LIST_Y 56
-#define SETTINGS_ROW_H 19
-#define SETTINGS_VISIBLE_ROWS 14
-
 /* The score screen: a small grid of the deck at the chosen point, and below it the starting deck and
  * each match, in two lines each, this many at a time. */
 #define SCORE_DECK_X 40
@@ -307,8 +288,11 @@ void go_to_chooser_at(int cursor);
 /* True on the first frame a button is held, then again every few frames while it stays held, as
  * menus move while a direction is held. held counts frames, negative for left and up. */
 int repeats_while_held(int held);
-/* Moves g_cursor through a grid of count cards, DECK_COLS wide, as on the deck screen. */
-void move_card_grid(screen_event event, int count);
+/* Moves g_cursor through a grid of count cards, DECK_COLS wide, as on the deck screen. With
+ * last_row_right, a shorter last row sits at the right end of its row rather than the left. */
+void move_card_grid(screen_event event, int count, int last_row_right);
+/* The column a card of that grid is drawn in. */
+int card_grid_column(int index, int count, int last_row_right);
 /* Seconds left to take the reward on screen, or -1 if there is no limit or no reward. */
 int reward_seconds_left(void);
 /* Seconds before the deck screen after a reward moves on by itself, or -1. */
@@ -356,55 +340,36 @@ extern int g_viewed_match;
 /* settings_screen.cpp */
 const char *offers_off_screen(const sts_settings *settings);
 /* How many saved runs follow the current rules but would not follow settings.ini with these rules in
- * it, named in g_settings_affected. */
+ * it, named by settings_affected_runs. */
 int runs_following_other_rules(const sts_settings *rules);
+/* The runs the last runs_following_other_rules (or saving) found, as a list to show. */
+const char *settings_affected_runs(void);
 /* Writes these rules into settings.ini (the settings that are not rules stay as they are) and loads
  * it. Returns 0, with g_error set, if that fails. */
 int restore_rules(const sts_settings *rules);
-/* Each setting that putting these rules into settings.ini would change, as the settings screen names
- * it and its values, in menu order. Settings the screen does not show are only counted. */
-typedef struct {
-    int menu;
-    const char *label;
-    char now[96];
-    char restored[96];
-} rule_change;
-#define RULE_CHANGE_MAX (SETTINGS_MENU_COUNT * MAX_SETTINGS_ROWS)
+/* Works out each setting that putting these rules into settings.ini would change, as the settings
+ * screen names it and its values, in menu order. Settings the screen does not show are only counted. */
 void describe_rule_changes(const sts_settings *rules);
-extern rule_change g_rule_changes[RULE_CHANGE_MAX];
-extern int g_rule_change_count;
-/* The table's lines: a heading for each menu, then its settings. It scrolls when they are more than
- * fit above the notes under it. */
+/* The table of those changes: a heading for each menu, then its settings, with their values now and
+ * under the run's rules. It scrolls when the lines are more than fit above the notes under it: top is
+ * the first line in view. */
 int rule_table_line_count(void);
 int rule_table_rows(void);
+void add_rule_change_table(int top);
 #define RULE_TABLE_Y 107
 #define RULE_TABLE_ROW_H 19
 extern int g_rule_table_top;
 void open_settings(void);
 /* The text box for the seed and for the number a run ends after, typed into with the keyboard.
  * text_entry_key is the setting being typed, or NULL while the box is closed. While it is open, the
- * screen's buttons do nothing: text_entry_update reads the keys instead. settings_typed_row is the
- * key of the setting under the cursor if it is typed, or NULL. */
+ * screen's buttons do nothing: text_entry_update reads the keys instead. */
 const char *text_entry_key(void);
-const char *settings_typed_row(void);
 void text_entry_update(void);
-extern char g_text_entry[STS_SEED_SIZE];
 void on_settings_event(screen_event event);
 void on_settings_confirm_event(screen_event event);
-void settings_value_text(const settings_row *row, char *out, size_t size);
-int settings_row_changed(const settings_row *row);
-/* The deck slot the settings being edited name, 1 to 4. */
-int edited_run_deck(void);
-int settings_help_shown(const settings_row *row, int line);
-const char *settings_menu_name(int menu);
-const char *settings_menu_help(int menu);
-int settings_menu_changed(int menu);
-extern settings_row g_settings_rows[MAX_SETTINGS_ROWS];
-extern int g_settings_row_count;
-extern int g_settings_top;
-extern int g_settings_leave_armed;
-extern int g_settings_menu;   /* the open menu, or -1 on the list of menus */
-extern char g_settings_affected[192];
+/* The settings screen rebuilds and draws itself. */
+void settings_rebuild(void);
+void settings_draw(void);
 
 /* screen_draw.cpp */
 extern int g_deck_art_dirty;
