@@ -89,7 +89,8 @@ typedef enum {
     ST_GALLERY_KINDS,      /* the gallery: system, skill, or spell cards */
     ST_GALLERY_CHARACTERS, /* the gallery: whose skill or spell cards */
     ST_GALLERY_CARDS,      /* the gallery: the cards, with their sounds */
-    ST_OPPONENT            /* after a match online: waiting for the opponent, then their deck change */
+    ST_OPPONENT,           /* after a match online: waiting for the opponent, then their deck change */
+    ST_WATCH               /* a spectator's loading screen: both players' deck changes, as they come */
 } screen_state;
 /* What the buttons do on the mod's screens: confirm is Melee, cancel Weak Shot, alt Strong Shot,
  * toggle Dash, and card Use Card. */
@@ -323,6 +324,9 @@ int reward_seconds_left(void);
 int deck_seconds_left(void);
 /* Seconds before the opponent's deck change closes by itself (only with a time limit), or -1. */
 int opponent_seconds_left(void);
+/* A spectator's screen: a side's change for the coming match. Returns 0 if it has not come yet.
+ * character is -1 if not known. */
+int watch_change(int side, int *character, sts_deck *added, sts_deck *removed);
 /* On the opponent screen: 0 while waiting for them, 1 once their change shows. */
 extern int g_opponent_shown;
 int rules_option_count(void);

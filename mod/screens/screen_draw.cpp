@@ -1564,16 +1564,24 @@ static void load_share_cards(int player, int kind, int character, const sts_deck
     }
 }
 
-/* One player's part: whose deck, then what came in and what left. */
-static void add_share_section(int player, const char *heading, int character, const sts_deck *added,
-                              const sts_deck *removed)
+/* One player's part: whose deck (their profile name and character; character -1 if not known), then what
+ * came in and what left, or no_change if neither. */
+static void add_share_section(int player, int character, const sts_deck *added, const sts_deck *removed,
+                              const char *no_change)
 {
     int pos_y = SHARE_SECTION_Y(player);
-    char line[160];
+    char line[160], name[32];
+    const char *shown_name;
 
-    add_label(heading, g_font_small, 20, pos_y, 600, 20, COLOR_GOLD);
+    share_profile_name(player, name, sizeof name);
+    shown_name = name[0] ? name : (player ? tr("Player 2") : tr("Player 1"));
+    if (character >= 0)
+        format_text(line, tr("%s (%s)"), shown_name, character_label(character));
+    else
+        format_text(line, "%s", shown_name);
+    add_label(line, g_font_small, 20, pos_y, 600, 20, COLOR_GOLD);
     if (!added->count && !removed->count) {
-        add_label(tr("No change."), g_font_small, SHARE_IN_X, pos_y + 22, 300, 20, COLOR_GREY);
+        add_label(no_change, g_font_small, SHARE_IN_X, pos_y + 22, 300, 20, COLOR_GREY);
         return;
     }
     add_label(tr("Came in"), g_font_small, SHARE_IN_X, pos_y + 22, 120, 20, COLOR_GREEN);
@@ -1606,19 +1614,29 @@ static void rebuild_opponent(void)
     }
     add_label(tr("Deck changes"), g_font_big, 20, 16, 600, 30, COLOR_WHITE);
     for (player = 0; player < 2; player++) {
-        char name[32];
-
         if (player == share_own_side())
             share_own_change(&character, &added, &removed);
         else
             share_opponent_change(&character, &added, &removed);
-        share_profile_name(player, name, sizeof name);
-        format_text(line, tr("%s (%s)"), name[0] ? name : (player ? tr("Player 2") : tr("Player 1")),
-                character_label(character));
-        add_share_section(player, line, character, &added, &removed);
+        add_share_section(player, character, &added, &removed, tr("No change."));
     }
     format_text(line, tr("%s: continue"), BUTTON_A);
     add_prompts(NULL, line);
+}
+
+/* A spectator's: the same screen, each player's part filling in as their change comes. No prompts, as it
+ * takes no input: the battle starting closes it. */
+static void rebuild_watch(void)
+{
+    sts_deck added, removed;
+    int character, player;
+
+    memset(g_share_art_count, 0, sizeof g_share_art_count);
+    add_label(tr("Deck changes"), g_font_big, 20, 16, 600, 30, COLOR_WHITE);
+    for (player = 0; player < 2; player++) {
+        watch_change(player, &character, &added, &removed);
+        add_share_section(player, character, &added, &removed, tr("No change yet."));
+    }
 }
 
 static void draw_opponent_cards(void)
@@ -1682,6 +1700,7 @@ static void rebuild(void)
     case ST_GALLERY_CHARACTERS: rebuild_gallery_characters(); break;
     case ST_GALLERY_CARDS:      rebuild_gallery_cards(); break;
     case ST_OPPONENT:      rebuild_opponent(); break;
+    case ST_WATCH:         rebuild_watch(); break;
     case ST_CLOSED:        break;
     }
     /* The clocks, under the match number or the card count. */
@@ -1778,7 +1797,8 @@ static void draw_background(int opaque)
      * and nor does most of the gallery: only a character's own cards. */
     if (g_state != ST_CHOOSE && g_state != ST_SETTINGS && g_state != ST_SETTINGS_CONFIRM
         && g_state != ST_GALLERY_KINDS && g_state != ST_GALLERY_CHARACTERS
-        && (g_state != ST_GALLERY_CARDS || g_gallery_character >= 0) && g_state != ST_OPPONENT) {
+        && (g_state != ST_GALLERY_CARDS || g_gallery_character >= 0) && g_state != ST_OPPONENT
+        && g_state != ST_WATCH) {
         int character = g_state == ST_GALLERY_CARDS ? g_gallery_character : g_run.character;
 
         if (g_portrait_character != character) {
@@ -2215,6 +2235,7 @@ static void draw_screen_parts(void)
         draw_deck_grid();
         break;
     case ST_OPPONENT:
+    case ST_WATCH:
         draw_opponent_cards();
         break;
     case ST_CLOSED:

@@ -640,6 +640,57 @@ static void tick_opponent(void)
     }
 }
 
+/* ---------- a spectator's screen: the players' deck changes, while the next match loads ---------- */
+typedef struct {
+    int has;
+    int character;
+    sts_deck added, removed;
+} watch_side;
+static watch_side g_watch[2];
+
+void screen_watch_render(void)
+{
+    watch_side now[2];
+    int side;
+
+    if (!g_settings.spectator_changes || (g_state != ST_CLOSED && g_state != ST_WATCH)) {
+        screen_watch_close();
+        return;
+    }
+    memset(now, 0, sizeof now);
+    for (side = 0; side < 2; side++)
+        now[side].has = spectator_next_change(side, &now[side].character, &now[side].added, &now[side].removed);
+    if (!now[0].has && !now[1].has) {
+        screen_watch_close();
+        return;
+    }
+    if (g_state == ST_CLOSED) {
+        slog("changes: showing the players' deck changes while the match loads");
+        g_state = ST_WATCH;
+        g_error[0] = 0;
+        g_dirty = 1;
+    }
+    if (memcmp(now, g_watch, sizeof now) != 0) {
+        memcpy(g_watch, now, sizeof now);
+        g_dirty = 1;
+    }
+    screen_render(1);
+}
+
+void screen_watch_close(void)
+{
+    if (g_state == ST_WATCH)
+        g_state = ST_CLOSED;
+}
+
+int watch_change(int side, int *character, sts_deck *added, sts_deck *removed)
+{
+    *character = g_watch[side].character;
+    *added = g_watch[side].added;
+    *removed = g_watch[side].removed;
+    return g_watch[side].has;
+}
+
 /* Confirm moves on from the deck changes. While waiting, cancel stops waiting: the change is then
  * not seen. */
 static void on_opponent_event(screen_event event)
@@ -1810,6 +1861,7 @@ static void handle_event(screen_event event)
         on_gallery_event(event);
         break;
     case ST_OPPONENT:       on_opponent_event(event); break;
+    case ST_WATCH:          break;   /* a spectator's: no input */
     case ST_CLOSED:         break;
     }
 }
@@ -1863,6 +1915,13 @@ static int escape_pressed(void)
 void screen_update(const SokuLib::KeyInput &input)
 {
     int escape;
+
+    /* Only a spectator's loading screen draws ST_WATCH, and it takes no input: a scene that does has
+     * left it behind (back to the title, say). */
+    if (g_state == ST_WATCH) {
+        g_state = ST_CLOSED;
+        return;
+    }
 
     tick_timers();
     card_sounds_tick();

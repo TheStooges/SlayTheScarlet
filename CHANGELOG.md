@@ -3,6 +3,16 @@
 What changed in each release of Slay the Scarlet. Releases are on the
 [Releases page](https://github.com/TheStooges/SlayTheScarlet/releases).
 
+## Unreleased
+
+### Changed
+
+- **Spectators see the players' Deck changes screen** while the next match loads, in place of the
+  small cards on the loading screen. It opens by itself as soon as either player takes their reward,
+  fills in as the other does, and gives way to the match when it starts, with no button to press.
+  The small cards under each player's side remain for a change that never arrived, at the start of
+  the match.
+
 ## 0.8.1 - 2026-12-03
 
 ### Changed

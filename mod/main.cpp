@@ -112,14 +112,14 @@ NET_LOADING_HOOK(LoadingWatch, "loading, as spectator")
 NET_LOADING_HOOK(BattleWatch, "battle, as spectator")
 
 /* A spectator's loading screen and battle: each player's deck changes, over the game's drawing. While
- * it loads, the changes the players' mods sent; at the start of the battle, the ones worked out from the
- * decks, for a player whose change did not arrive. */
+ * it loads, the players' Deck changes screen, as their mods send them; at the start of the battle, the
+ * fallback worked out from the decks, for a player whose change did not arrive. */
 static int (SokuLib::LoadingWatch::*g_og_LoadingWatch_render)();
 static int __fastcall on_LoadingWatch_render(SokuLib::LoadingWatch *This)
 {
     int result = (This->*g_og_LoadingWatch_render)();
 
-    spectator_render(1);
+    screen_watch_render();
     return result;
 }
 static int (SokuLib::BattleWatch::*g_og_BattleWatch_render)();
@@ -127,7 +127,8 @@ static int __fastcall on_BattleWatch_render(SokuLib::BattleWatch *This)
 {
     int result = (This->*g_og_BattleWatch_render)();
 
-    spectator_render(0);
+    screen_watch_close();
+    spectator_render_battle();
     return result;
 }
 NET_BATTLE_HOOK(BattleServer, "battle, as host")

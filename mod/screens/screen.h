@@ -15,6 +15,11 @@ void screen_open(void);
  * their reward, then shows what both players' decks gained and lost. Closes once seen, or at once if
  * neither deck changed, or if they leave. */
 void screen_open_opponent(void);
+/* A spectator's loading screen, every frame: once either player's deck change for the coming match has
+ * come, the players' Deck changes screen, filling in as each player's comes. It takes no input and
+ * closes by itself when the battle starts (screen_watch_close). */
+void screen_watch_render(void);
+void screen_watch_close(void);
 
 /* Handles one frame of input. */
 void screen_update(const SokuLib::KeyInput &input);

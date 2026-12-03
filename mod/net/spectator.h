@@ -55,8 +55,14 @@ int share_own_change(int *character, sts_deck *added, sts_deck *removed);
 /* The opponent's change since the last match. Returns 0 if their deck did not change. */
 int share_opponent_change(int *character, sts_deck *added, sts_deck *removed);
 
-/* Every frame of the spectator's loading screen (loading 1) or battle (loading 0), after the game has
- * drawn it. */
-void spectator_render(int loading);
+/* A spectator: a side's change for the coming match (0 the host, on the left), if its player's mod has
+ * sent it. It stays the coming match's until the spectator watches that match's battle, even once the
+ * match's GAME_MATCH has come or after a catch-up replay of the match before. character is the side's
+ * character, or -1 if not known yet. Returns 0 if none has come. */
+int spectator_next_change(int side, int *character, sts_deck *added, sts_deck *removed);
+
+/* Every frame of the spectator's battle, after the game has drawn it: the fallback, each player's change
+ * worked out from the decks, for a player whose own change did not arrive. */
+void spectator_render_battle(void);
 
 #endif

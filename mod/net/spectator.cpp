@@ -1,13 +1,13 @@
-/* Each player's deck changes between matches, online: sent by the players' mods and shown on a
- * spectator's screen as card images under that player's side, green outlines for cards that came in and
- * red for cards that left.
+/* Each player's deck changes between matches, online: sent by the players' mods, and shown to a
+ * spectator.
  *
  * A player with a run in use sends its deck change as soon as it is made (peers.h delivers it to every
- * machine with the mod), so a spectator can show it on its loading screen while the players are still
- * choosing. A spectator also receives both players' decks in each GAME_MATCH, with the match's number,
- * and works the changes out from those. That comparison is the fallback, shown at the start of the
- * match only for a player whose change did not arrive: it works whether the players have the mod or not.
- * Everything here only draws or sends the mod's own packets, so it cannot change the match.
+ * machine with the mod), so a spectator sees it while the players are still choosing: the players' own
+ * Deck changes screen opens over its loading screen (screen.cpp, ST_WATCH). A spectator also receives
+ * both players' decks in each GAME_MATCH, with the match's number, and works the changes out from those.
+ * That comparison is the fallback, drawn here as small cards under each player's HP bar at the start of
+ * the match, only for a player whose change did not arrive: it works whether the players have the mod
+ * or not. Everything here only draws or sends the mod's own packets, so it cannot change the match.
  *
  * A spectator is sometimes sent back to the last match to catch up on it, so the notice is tied to
  * the match the spectator is watching (the number in its replay requests, which counts the same way as
@@ -18,7 +18,7 @@
 #include "spectator.h"
 
 /* How long the start-of-match notice stays, from when the match it belongs to is first shown, and how
- * long of that it takes to fade. Real time, as it only draws. The loading screen's stays all along. */
+ * long of that it takes to fade. Real time, as it only draws. */
 #define NOTICE_MS 8000
 #define NOTICE_FADE_MS 1000
 /* Cards per side: each copy that came in or left is a card of its own, at half size, under that
@@ -166,6 +166,10 @@ void spectator_on_match(const unsigned char *packet, int len)
                 log_ids("out", &compared->removed);
             }
         }
+        /* A change that came before the spectator knew any match number belongs to this match. */
+        for (side = 0; side < 2; side++)
+            if (g_received[side].has && g_received[side].match < 0)
+                g_received[side].match = match;
         g_last[0] = sides[0];
         g_last[1] = sides[1];
         g_last_match = match;
@@ -202,7 +206,9 @@ void spectator_on_sent_match(const unsigned char *packet, int len)
 
 void spectator_on_replay_request(int match)
 {
+    EnterCriticalSection(&g_lock);
     g_watching_match = match;
+    LeaveCriticalSection(&g_lock);
 }
 
 void changes_on_connection_end(void)
@@ -447,7 +453,6 @@ static notice_card g_cards[2][NOTICE_CARDS];
 static int g_card_count[2];
 static RectangleShape g_outline;
 static int g_built_serial = -1;
-static int g_built_loading = -1;
 static int g_built_match = -1;
 /* When the notice was first on screen (GetTickCount), 0 before it was. */
 static DWORD g_shown_since = 0;
@@ -473,31 +478,49 @@ static void add_cards(int side, int character, const sts_deck *cards, int added)
     }
 }
 
-/* What to show. On the loading screen: the changes the players sent for the coming match. At the start
- * of a match: the changes worked out from the decks, for each player whose own change did not arrive. */
-static void build_notice(int loading)
+/* What to show at the start of a match: the changes worked out from the decks, for each player whose own
+ * change did not arrive. */
+static void build_notice(void)
 {
-    int next = g_last_match >= 0 ? (g_last_match + 1) & 0xFF : -1, side;
+    int side;
 
-    g_built_match = loading ? next : g_last_match;
+    g_built_match = g_last_match;
     for (side = 0; side < 2; side++) {
         const side_change *received = &g_received[side];
-        const side_change *shown = NULL;
+        const side_change *compared = &g_compared[side];
 
         g_card_count[side] = 0;
-        if (loading) {
-            if (received->has && (next < 0 || received->match < 0 || received->match == next))
-                shown = received;
-        } else if (g_compared[side].has && g_compared[side].match == g_last_match
-                   && !(received->has && received->match == g_last_match)) {
-            shown = &g_compared[side];
-        }
-        if (!shown)
+        if (!compared->has || compared->match != g_last_match || (received->has && received->match == g_last_match))
             continue;
-        add_cards(side, shown->character, &shown->added, 1);
-        add_cards(side, shown->character, &shown->removed, 0);
+        add_cards(side, compared->character, &compared->added, 1);
+        add_cards(side, compared->character, &compared->removed, 0);
     }
 }
+
+int spectator_next_change(int side, int *character, sts_deck *added, sts_deck *removed)
+{
+    const side_change *received = &g_received[side];
+    int next, has;
+
+    EnterCriticalSection(&g_lock);
+    next = g_last_match >= 0 ? (g_last_match + 1) & 0xFF : -1;
+    /* For the match after the last GAME_MATCH, or for that match itself while its battle is not on
+     * screen yet (its GAME_MATCH comes during the loading screen). */
+    has = received->has && received->match != g_watching_match
+          && (received->match < 0 || received->match == next || received->match == g_last_match);
+    *character = has ? received->character : g_last_match >= 0 ? g_last[side].character : -1;
+    if (has) {
+        *added = received->added;
+        *removed = received->removed;
+    } else {
+        sts_deck_clear(added);
+        sts_deck_clear(removed);
+    }
+    LeaveCriticalSection(&g_lock);
+    return has;
+}
+
+
 
 /* A colour with its alpha scaled by strength, out of 255. */
 static unsigned faded(unsigned color, int strength)
@@ -541,7 +564,7 @@ static void draw_cards(int strength)
     }
 }
 
-void spectator_render(int loading)
+void spectator_render_battle(void)
 {
     DWORD now = GetTickCount(), elapsed;
     int strength;
@@ -549,23 +572,18 @@ void spectator_render(int loading)
     if (!g_settings.spectator_changes)
         return;
     EnterCriticalSection(&g_lock);
-    if (g_built_serial != g_content_serial || g_built_loading != loading) {
+    if (g_built_serial != g_content_serial) {
         int match_before = g_built_match;
 
-        build_notice(loading);
-        if (g_built_loading != loading || g_built_match != match_before)
+        build_notice();
+        if (g_built_match != match_before)
             g_shown_since = 0;
         g_built_serial = g_content_serial;
-        g_built_loading = loading;
     }
     LeaveCriticalSection(&g_lock);
 
     if (!g_card_count[0] && !g_card_count[1])
         return;
-    if (loading) {
-        draw_cards(255);
-        return;
-    }
     /* Only over the match it belongs to, not a catch-up of the one before. */
     if (g_built_match < 0 || g_watching_match != g_built_match)
         return;

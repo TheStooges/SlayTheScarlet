@@ -52,7 +52,10 @@ above 4; both need patches to the game's checks, and full mode online.
    a peer without the mod) holds. Once the opponent is known to have the mod, the players can also
    compare settings, for tournaments (casual play can ignore a mismatch). Deck changes are sent on
    confirm and shown on the spectator's loading screen; the comparison above shows only when that
-   packet was missed. Two settings, not rules: players see each other's changes only when BOTH
+   packet was missed. Changed (2026-12-03, after 0.8.1, by decision): the loading screen shows the
+   players' own Deck changes screen (`ST_WATCH`, the same screen driven by the network rather than
+   by input), opening by itself when either change arrives and closing when the battle starts, in
+   place of the half-size cards, which stay only for the fallback. Two settings, not rules: players see each other's changes only when BOTH
    players have theirs on (off by default); a spectator has its own on/off for showing changes (on
    by default). Delivery (decided 2026-11-19, to avoid needless traffic): each change has a serial
    and is acknowledged hop by hop, as the game does with GAME_MATCH and MATCH_ACK. The sender sends

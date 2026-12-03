@@ -124,8 +124,11 @@ If your opponent has the mod too:
 - If their version of the mod, their rules, or their set seed differ from yours, character select
   says so at the bottom left. It does not stop you playing, and shows nothing when they match.
 
-A spectator with the mod sees each player's deck changes under that player's side of the screen:
-green outlines for cards that came in, red for cards that left. Turn this off with "Show deck
+A spectator with the mod sees each player's deck changes while the next match loads, on the same
+Deck changes screen the players see: it opens by itself as soon as either player takes their reward,
+fills in as the other does, and gives way to the match when it starts, with no button to press. If
+a player's change never arrives (for example, that player has no mod), it shows instead at the start
+of the match, as small cards under that player's side of the screen. Turn this off with "Show deck
 changes when spectating".
 
 The mod only sends its own messages to machines that answer that they have it too, so players and
