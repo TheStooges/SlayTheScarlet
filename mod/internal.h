@@ -189,22 +189,13 @@ void card_sounds_tick(void);
 void card_sounds_release(void);
 
 /* gallery.cpp: every card, by type and then by character, each playing its sounds. Only cards found in
- * a run are shown; the others are face down and silent. */
+ * a run are shown; the others are face down and silent. It rebuilds and draws its own screens. */
 void open_gallery(void);
 void on_gallery_event(screen_event event);
-int gallery_card_shown(int index);   /* of g_gallery_cards: found, or the gallery is unlocked */
-extern int g_gallery_unlock_armed;  /* Unlock the gallery was chosen once, and waits for a second press */
-int gallery_all_found(void);       /* every card in the game has been offered in a run */
-int gallery_unlock_offered(void);  /* Unlock the gallery can still be chosen */
+void gallery_rebuild(void);
+void gallery_draw(void);
 /* The character whose cards are shown, or -1 for the system cards. */
-extern int g_gallery_character;
-extern int g_gallery_kind;   /* an sts_card_type */
-extern sts_card g_gallery_cards[STS_POOL_MAX_CARDS];
-extern int g_gallery_count;
-extern int g_gallery_art_dirty;
-/* The kinds of card listed first, in this order, then Unlock the gallery until it is used. */
-#define GALLERY_KINDS 3
-#define GALLERY_UNLOCK_ROW GALLERY_KINDS
+int gallery_character(void);
 
 /* run_data.cpp */
 void run_path(char *out, size_t size, int character);
@@ -219,7 +210,7 @@ extern sts_run g_run;
 
 /* text.cpp: the mod's own text in the game's language. tr takes the English text as written in
  * the source and returns its translation, or the English if there is none. Use it with a string
- * literal, tr("..."), so the tests can check every one has a translation. */
+ * literal as its argument, so the tests can check every one has a translation. */
 const char *tr(const char *english);
 const char *character_label(int character);
 /* 1 if the game runs in Japanese, 0 under the English translation (th123e). */

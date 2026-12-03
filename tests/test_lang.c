@@ -93,7 +93,7 @@ static void test_lang_shipped(void)
     sts_lang lang;
     size_t length = 0;
     char *text = sts_read_file(STS_LANG_JA_PATH, &length);
-    char sources[2048];
+    static char sources[8192];   /* every path under mod/, joined by | */
     char *path, *next_path;
     int line = 0, character, found = 0, wau;
     int *used;

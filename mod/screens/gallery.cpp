@@ -9,16 +9,24 @@
  * step, and from the kinds to the main menu. */
 #include <stdlib.h>
 #include "internal.h"
+#include "screen_draw.h"
 
 /* How long the cursor rests on a card before its sounds play, so moving across the grid does not
  * start a sound on every card passed: the same as on the offer screens. */
 #define SOUND_SETTLE_FRAMES CARD_SOUNDS_SETTLE_FRAMES
 
-int g_gallery_kind = STS_CARD_SYSTEM;
-int g_gallery_character = -1;
-sts_card g_gallery_cards[STS_POOL_MAX_CARDS];
-int g_gallery_count = 0;
-int g_gallery_art_dirty = 1;
+/* The kinds of card listed first, in this order, then Unlock the gallery until it is used. */
+#define GALLERY_KINDS 3
+#define GALLERY_UNLOCK_ROW GALLERY_KINDS
+
+static int g_gallery_kind = STS_CARD_SYSTEM;   /* an sts_card_type */
+/* The character whose cards are shown, or -1 for the system cards. */
+static int g_gallery_character = -1;
+static sts_card g_gallery_cards[STS_POOL_MAX_CARDS];
+static int g_gallery_count = 0;
+static int g_gallery_art_dirty = 1;
+/* Unlock the gallery was chosen once, and waits for a second press. */
+static int g_gallery_unlock_armed = 0;
 
 /* Where the cursor was on the kinds and the characters, for coming back to them. */
 static int g_kind_cursor = 0;
@@ -29,9 +37,8 @@ static const sts_card *card_under_cursor(void)
     return g_cursor >= 0 && g_cursor < g_gallery_count ? &g_gallery_cards[g_cursor] : NULL;
 }
 
-int g_gallery_unlock_armed = 0;
-
-int gallery_all_found(void)
+/* Every card in the game has been offered in a run. */
+static int gallery_all_found(void)
 {
     int character, wau;
 
@@ -45,12 +52,14 @@ int gallery_all_found(void)
     return 1;
 }
 
-int gallery_unlock_offered(void)
+/* Unlock the gallery can still be chosen. */
+static int gallery_unlock_offered(void)
 {
     return !gallery_unlocked() && !gallery_all_found();
 }
 
-int gallery_card_shown(int index)
+/* A card of the list on screen shows face up: found, or the gallery is unlocked. */
+static int gallery_card_shown(int index)
 {
     return index >= 0 && index < g_gallery_count
         && (gallery_unlocked() || card_found(g_gallery_character, g_gallery_cards[index].id));
@@ -267,6 +276,231 @@ void on_gallery_event(screen_event event)
     case ST_GALLERY_KINDS:      on_kinds_event(event); break;
     case ST_GALLERY_CHARACTERS: on_characters_event(event); break;
     case ST_GALLERY_CARDS:      on_cards_event(event); break;
+    default: break;
+    }
+}
+
+int gallery_character(void)
+{
+    return g_gallery_character;
+}
+
+/* ---------- drawing ---------- */
+
+/* The gallery's card images, loaded once for each list of cards. A card not found in a run yet shows
+ * the game's face-down card, at the size of the others. */
+#define CARD_FACE_DOWN_PATH "data/infoEffect/cardFaceDown.bmp"
+static Sprite g_gallery_art[STS_POOL_MAX_CARDS];
+static int g_has_gallery_art[STS_POOL_MAX_CARDS];
+
+static void load_gallery_art(void)
+{
+    int character = g_gallery_character < 0 ? 0 : g_gallery_character, wau;
+    SokuLib::Vector2u card_size = {0, 0};
+
+    for (wau = 0; wau < STS_POOL_MAX_CARDS; wau++) {
+        g_has_gallery_art[wau] = 0;
+        if (wau >= g_gallery_count)
+            continue;
+        if (gallery_card_shown(wau)) {
+            g_has_gallery_art[wau] = load_card_sprite(&g_gallery_art[wau], character, g_gallery_cards[wau].id, 0, 0, 1);
+            if (g_has_gallery_art[wau] && card_size.x == 0)
+                card_size = g_gallery_art[wau].getSize();
+        } else if (g_gallery_art[wau].texture.loadFromGame(CARD_FACE_DOWN_PATH)) {
+            SokuLib::Vector2u size = g_gallery_art[wau].texture.getSize();
+
+            g_gallery_art[wau].setSize(size);
+            g_gallery_art[wau].rect.left = 0;
+            g_gallery_art[wau].rect.top = 0;
+            g_gallery_art[wau].rect.width = (int)size.x;
+            g_gallery_art[wau].rect.height = (int)size.y;
+            g_has_gallery_art[wau] = 1;
+        } else {
+            slog("could not load %s", CARD_FACE_DOWN_PATH);
+        }
+    }
+    /* Face-down cards take the size of the cards beside them, or a card image's usual size. */
+    if (card_size.x == 0) {
+        Sprite probe;
+
+        if (load_card_sprite(&probe, character, g_gallery_count > 0 ? g_gallery_cards[0].id : 0, 0, 0, 1))
+            card_size = probe.getSize();
+    }
+    for (wau = 0; wau < g_gallery_count && card_size.x > 0; wau++)
+        if (g_has_gallery_art[wau] && !gallery_card_shown(wau))
+            g_gallery_art[wau].setSize(card_size);
+    g_gallery_art_dirty = 0;
+}
+
+/* How many cards of a kind a character has found, or the system cards for -1. */
+static int found_of_kind(int character, int kind)
+{
+    const sts_card_list *list = character < 0 ? &g_db.system : &g_db.characters[character];
+    int count = 0, wau;
+
+    for (wau = 0; wau < list->count; wau++)
+        count += list->cards[wau].type == kind && card_found(character, list->cards[wau].id);
+    return count;
+}
+
+static const char *gallery_kind_name(int kind)
+{
+    switch (kind) {
+    case STS_CARD_SYSTEM: return tr("System cards");
+    case STS_CARD_SKILL:  return tr("Skill cards");
+    default:              return tr("Spell cards");
+    }
+}
+
+/* How many cards of a kind a character has, or the system cards for -1. */
+static int count_of_kind(int character, int kind)
+{
+    const sts_card_list *list = character < 0 ? &g_db.system : &g_db.characters[character];
+    int count = 0, wau;
+
+    for (wau = 0; wau < list->count; wau++)
+        count += list->cards[wau].type == kind;
+    return count;
+}
+
+/* The rows of the gallery's first screen. Unlock the gallery sits apart from the kinds of card. */
+#define GALLERY_KIND_Y(index) (70 + (index) * 44 + ((index) == GALLERY_UNLOCK_ROW ? 16 : 0))
+
+static void rebuild_gallery_kinds(void)
+{
+    char line[128];
+    int kind, character;
+
+    add_label(tr("Slay the Scarlet: gallery"), big_font(), 20, 16, 600, 30, COLOR_WHITE);
+    for (kind = 0; kind < GALLERY_KINDS; kind++) {
+        int count = kind == STS_CARD_SYSTEM ? count_of_kind(-1, kind) : 0;
+        int found = kind == STS_CARD_SYSTEM ? found_of_kind(-1, kind) : 0;
+
+        for (character = 0; kind != STS_CARD_SYSTEM && character < STS_NUM_CHARACTERS; character++) {
+            count += count_of_kind(character, kind);
+            found += found_of_kind(character, kind);
+        }
+        add_label(gallery_kind_name(kind), big_font(), 56, GALLERY_KIND_Y(kind), 400, 28, COLOR_WHITE);
+        format_text(line, tr("%d of %d found"), found, count);
+        /* Right-aligned in the row's box (44 to 596), so counts of any length line up. */
+        add_label_right(line, small_font(), 588, GALLERY_KIND_Y(kind) + 6, 200, 20, COLOR_GREY);
+    }
+    /* Once every card shows, the row says why, greyed out: found in runs, or unlocked. */
+    if (gallery_all_found()) {
+        add_label(tr("All cards obtained. Thank you for playing!"), big_font(), 56, GALLERY_KIND_Y(GALLERY_UNLOCK_ROW),
+                  560, 28, COLOR_GREY);
+    } else if (gallery_unlocked()) {
+        add_label(tr("Gallery unlocked"), big_font(), 56, GALLERY_KIND_Y(GALLERY_UNLOCK_ROW), 560, 28, COLOR_GREY);
+    } else {
+        add_label(tr("Unlock the gallery"), big_font(), 56, GALLERY_KIND_Y(GALLERY_UNLOCK_ROW), 400, 28, COLOR_WHITE);
+        if (g_cursor == GALLERY_UNLOCK_ROW && g_gallery_unlock_armed) {
+            format_text(line, tr("Press %s again to show every card. This cannot be undone."), BUTTON_A);
+            add_label(line, small_font(), 20, 396, 600, 20, COLOR_RED);
+        } else if (g_cursor == GALLERY_UNLOCK_ROW) {
+            add_label(tr("Shows every card, as if each had been found."), small_font(), 20, 396, 600, 20,
+                      COLOR_GREY);
+        }
+    }
+    format_text(line, tr("%s: open   %s: back"), BUTTON_A, BUTTON_B);
+    add_prompts(tr("Up/Down: choose"), line);
+}
+
+static void rebuild_gallery_characters(void)
+{
+    char line[128];
+    int character;
+
+    add_label(g_gallery_kind == STS_CARD_SKILL ? tr("Gallery: skill cards") : tr("Gallery: spell cards"),
+              big_font(), 20, 16, 600, 30, COLOR_WHITE);
+    for (character = 0; character < STS_NUM_CHARACTERS; character++) {
+        int pos_x = CELL_X(character);
+        int pos_y = CELL_Y(character);
+
+        add_label(character_label(character), big_font(), pos_x + 6, pos_y + 6, 110, 26, COLOR_WHITE);
+        format_text(line, tr("%d of %d found"), found_of_kind(character, g_gallery_kind),
+                count_of_kind(character, g_gallery_kind));
+        add_label(line, small_font(), pos_x + 6, pos_y + 32, 110, 20, COLOR_GREY);
+    }
+    format_text(line, tr("%s: open   %s: back"), BUTTON_A, BUTTON_B);
+    add_prompts(tr("Arrows: choose"), line);
+}
+
+/* The card under the cursor, as on the deck screen. */
+static void rebuild_gallery_cards(void)
+{
+    char line[192];
+    int character = g_gallery_character < 0 ? 0 : g_gallery_character;
+    int rows = (g_gallery_count + DECK_COLS - 1) / DECK_COLS;
+
+    if (g_gallery_art_dirty)
+        load_gallery_art();
+    if (g_gallery_kind == STS_CARD_SYSTEM)
+        format_text(line, "%s", tr("System cards"));
+    else
+        format_text(line, g_gallery_kind == STS_CARD_SKILL ? tr("%s: skill cards") : tr("%s: spell cards"),
+                character_label(g_gallery_character));
+    add_label(line, big_font(), 20, 16, 500, 30, COLOR_WHITE);
+    format_text(line, tr("%d of %d found"), found_of_kind(g_gallery_character, g_gallery_kind), g_gallery_count);
+    add_label(line, small_font(), 500, 22, 130, 20, COLOR_GREY);
+
+    if (rows > 2)
+        rows = 2;
+    if (g_cursor < g_gallery_count && !gallery_card_shown(g_cursor)) {
+        add_label(tr("Not found yet."), small_font(), 24,
+                  DECK_Y + rows * DECK_PITCH_Y + 8, 592, 20, COLOR_GREY);
+    } else if (g_cursor < g_gallery_count) {
+        add_card_details(character, g_gallery_cards[g_cursor].id, DECK_Y + rows * DECK_PITCH_Y + 8);
+    }
+    /* Nothing to play again on a face-down card, or with card sounds off. */
+    if ((g_cursor < g_gallery_count && !gallery_card_shown(g_cursor)) || !card_sounds_on())
+        format_text(line, tr("%s: back"), BUTTON_B);
+    else
+        format_text(line, tr("%s: play sound   %s: back"), BUTTON_CARD, BUTTON_B);
+    add_prompts(tr("Arrows: inspect"), line);
+}
+
+void gallery_rebuild(void)
+{
+    switch (g_state) {
+    case ST_GALLERY_KINDS:      rebuild_gallery_kinds(); break;
+    case ST_GALLERY_CHARACTERS: rebuild_gallery_characters(); break;
+    case ST_GALLERY_CARDS:      rebuild_gallery_cards(); break;
+    default: break;
+    }
+}
+
+/* The gallery's cards, two rows at a time as on the deck screen, scrolling with the cursor. A card
+ * shown face up is outlined in its rarity's colour, twice as thick under the cursor; one face down
+ * has only the cursor's box, so it does not give its rarity away. */
+static void draw_gallery_cards(void)
+{
+    int top = g_cursor / DECK_COLS > 0 ? g_cursor / DECK_COLS - 1 : 0;
+    int wau;
+
+    for (wau = top * DECK_COLS; wau < g_gallery_count && wau < (top + 2) * DECK_COLS; wau++) {
+        int pos_x = DECK_X + (wau % DECK_COLS) * DECK_PITCH_X;
+        int pos_y = DECK_Y + (wau / DECK_COLS - top) * DECK_PITCH_Y;
+        int selected = wau == g_cursor;
+
+        if (gallery_card_shown(wau))
+            draw_box_around(&g_gallery_art[wau], g_has_gallery_art[wau], pos_x, pos_y, selected ? CURSOR_FILL : 0,
+                            rarity_border(g_gallery_cards[wau].rarity), selected);
+        else if (selected)
+            draw_box_around(&g_gallery_art[wau], g_has_gallery_art[wau], pos_x, pos_y, CURSOR_FILL, CURSOR_BORDER, 0);
+        if (g_has_gallery_art[wau]) {
+            g_gallery_art[wau].tint = COLOR_WHITE;
+            g_gallery_art[wau].setPosition({pos_x, pos_y});
+            g_gallery_art[wau].draw();
+        }
+    }
+}
+
+void gallery_draw(void)
+{
+    switch (g_state) {
+    case ST_GALLERY_KINDS:      draw_cursor_box(44, GALLERY_KIND_Y(g_cursor) - 6, 552, 38); break;
+    case ST_GALLERY_CHARACTERS: draw_cursor_box(CELL_X(g_cursor), CELL_Y(g_cursor), CELL_W, CELL_H); break;
+    case ST_GALLERY_CARDS:      draw_gallery_cards(); break;
     default: break;
     }
 }

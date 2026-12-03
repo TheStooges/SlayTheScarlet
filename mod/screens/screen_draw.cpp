@@ -4,23 +4,16 @@
 #include <string.h>
 #include "animations.h"
 #include "internal.h"
+#include "screen_draw.h"
 #include "spectator.h"
 #include "peers.h"
 
-/* The box under the cursor, and the bar beside a list that scrolls. */
-#define CURSOR_FILL     0x60FFE080u
-#define CURSOR_BORDER   0xFFFFE080u
+/* The box under a warning, and the bar beside a list that scrolls. */
 #define WARNING_FILL    0x60FF6060u
 #define WARNING_BORDER  0xFFFF6060u
 #define SCROLL_TRACK    0x30FFFFFFu
 #define SCROLL_THUMB    0xC0FFE080u
 #define SCROLLBAR_X     616
-
-/* The character grid, on the main menu and the gallery: a cell of 116 by 60 for each character. */
-#define CELL_X(index) (24 + ((index) % COLS) * 120)
-#define CELL_Y(index) (80 + ((index) / COLS) * 70)
-#define CELL_W 116
-#define CELL_H 60
 
 static SokuLib::SWRFont g_font_big, g_font_small;
 static int g_fonts_ready = 0;
@@ -141,8 +134,17 @@ void screen_render_title_hint(void)
         lines[wau].draw();
 }
 
-static void add_label(const char *text, SokuLib::SWRFont &font, int pos_x, int pos_y, int width, int height,
-                      unsigned color)
+SokuLib::SWRFont &big_font(void)
+{
+    return g_font_big;
+}
+
+SokuLib::SWRFont &small_font(void)
+{
+    return g_font_small;
+}
+
+void add_label(const char *text, SokuLib::SWRFont &font, int pos_x, int pos_y, int width, int height, unsigned color)
 {
     Sprite *sprite;
     SokuLib::Vector2i real;
@@ -164,8 +166,8 @@ static void add_label(const char *text, SokuLib::SWRFont &font, int pos_x, int p
 }
 
 /* As add_label, but with the text's right edge at right_x, however long it turns out. */
-static void add_label_right(const char *text, SokuLib::SWRFont &font, int right_x, int pos_y, int width, int height,
-                            unsigned color)
+void add_label_right(const char *text, SokuLib::SWRFont &font, int right_x, int pos_y, int width, int height,
+                     unsigned color)
 {
     int before = g_label_count;
 
@@ -212,7 +214,6 @@ void screen_light_prompts(const SokuLib::KeyInput &input, int escape)
         g_dirty = 1;
 }
 
-static const char *button_name(int SokuLib::KeyBindings::*field, const char *action);
 
 /* The name a lit button has in the prompts, or NULL. */
 static const char *lit_button(int key)
@@ -305,8 +306,7 @@ static void add_key_prompts(const char *directions, const char *buttons, unsigne
     }
 }
 
-/* Directions and one line of buttons, both grey. */
-static void add_prompts(const char *directions, const char *buttons)
+void add_prompts(const char *directions, const char *buttons)
 {
     add_key_prompts(directions, buttons, COLOR_GREY, NULL, COLOR_GREY);
 }
@@ -315,7 +315,7 @@ static void add_prompts(const char *directions, const char *buttons)
  * (player 2 works their own screens): "Melee (Z)". Only the device the profile is set to counts, as the
  * profile's own settings name it: the keyboard, or a pad. Keeps a few buffers, so one line of text can
  * name several buttons. */
-static const char *button_name(int SokuLib::KeyBindings::*field, const char *action)
+const char *button_name(int SokuLib::KeyBindings::*field, const char *action)
 {
     static char buffers[6][64];
     static int next = 0;
@@ -339,11 +339,6 @@ static const char *button_name(int SokuLib::KeyBindings::*field, const char *act
     return out;
 }
 
-#define BUTTON_A button_name(&SokuLib::KeyBindings::a, tr("Melee"))
-#define BUTTON_B button_name(&SokuLib::KeyBindings::b, tr("Weak Shot"))
-#define BUTTON_C button_name(&SokuLib::KeyBindings::c, tr("Strong Shot"))
-#define BUTTON_D button_name(&SokuLib::KeyBindings::d, tr("Dash"))
-#define BUTTON_CARD button_name(&SokuLib::KeyBindings::spellcard, tr("Use Card"))
 
 /* Skill inputs use the game's own deck screen images, one per input, in the skill's
  * cost_or_slot order. Each has "Skill Card" on its top half and the arrows and button name
@@ -829,8 +824,7 @@ static void rebuild_draft(void)
                 line);
 }
 
-/* Name, type and description of one of the character's cards, starting at y. */
-static void add_card_details(int character, uint16_t id, int pos_y)
+void add_card_details(int character, uint16_t id, int pos_y)
 {
     const card_text *entry = find_text(id);
     const sts_card *card = sts_card_db_find(&g_db, character, id);
@@ -1358,178 +1352,6 @@ static void rebuild_settings(void)
         add_setting_help(help_bottom);
 }
 
-/* The gallery's card images, loaded once for each list of cards. A card not found in a run yet shows
- * the game's face-down card, at the size of the others. */
-#define CARD_FACE_DOWN_PATH "data/infoEffect/cardFaceDown.bmp"
-static Sprite g_gallery_art[STS_POOL_MAX_CARDS];
-static int g_has_gallery_art[STS_POOL_MAX_CARDS];
-
-static void load_gallery_art(void)
-{
-    int character = g_gallery_character < 0 ? 0 : g_gallery_character, wau;
-    SokuLib::Vector2u card_size = {0, 0};
-
-    for (wau = 0; wau < STS_POOL_MAX_CARDS; wau++) {
-        g_has_gallery_art[wau] = 0;
-        if (wau >= g_gallery_count)
-            continue;
-        if (gallery_card_shown(wau)) {
-            g_has_gallery_art[wau] = load_card_sprite(&g_gallery_art[wau], character, g_gallery_cards[wau].id, 0, 0, 1);
-            if (g_has_gallery_art[wau] && card_size.x == 0)
-                card_size = g_gallery_art[wau].getSize();
-        } else if (g_gallery_art[wau].texture.loadFromGame(CARD_FACE_DOWN_PATH)) {
-            SokuLib::Vector2u size = g_gallery_art[wau].texture.getSize();
-
-            g_gallery_art[wau].setSize(size);
-            g_gallery_art[wau].rect.left = 0;
-            g_gallery_art[wau].rect.top = 0;
-            g_gallery_art[wau].rect.width = (int)size.x;
-            g_gallery_art[wau].rect.height = (int)size.y;
-            g_has_gallery_art[wau] = 1;
-        } else {
-            slog("could not load %s", CARD_FACE_DOWN_PATH);
-        }
-    }
-    /* Face-down cards take the size of the cards beside them, or a card image's usual size. */
-    if (card_size.x == 0) {
-        Sprite probe;
-
-        if (load_card_sprite(&probe, character, g_gallery_count > 0 ? g_gallery_cards[0].id : 0, 0, 0, 1))
-            card_size = probe.getSize();
-    }
-    for (wau = 0; wau < g_gallery_count && card_size.x > 0; wau++)
-        if (g_has_gallery_art[wau] && !gallery_card_shown(wau))
-            g_gallery_art[wau].setSize(card_size);
-    g_gallery_art_dirty = 0;
-}
-
-/* How many cards of a kind a character has found, or the system cards for -1. */
-static int found_of_kind(int character, int kind)
-{
-    const sts_card_list *list = character < 0 ? &g_db.system : &g_db.characters[character];
-    int count = 0, wau;
-
-    for (wau = 0; wau < list->count; wau++)
-        count += list->cards[wau].type == kind && card_found(character, list->cards[wau].id);
-    return count;
-}
-
-static const char *gallery_kind_name(int kind)
-{
-    switch (kind) {
-    case STS_CARD_SYSTEM: return tr("System cards");
-    case STS_CARD_SKILL:  return tr("Skill cards");
-    default:              return tr("Spell cards");
-    }
-}
-
-/* How many cards of a kind a character has, or the system cards for -1. */
-static int count_of_kind(int character, int kind)
-{
-    const sts_card_list *list = character < 0 ? &g_db.system : &g_db.characters[character];
-    int count = 0, wau;
-
-    for (wau = 0; wau < list->count; wau++)
-        count += list->cards[wau].type == kind;
-    return count;
-}
-
-/* The rows of the gallery's first screen. Unlock the gallery sits apart from the kinds of card. */
-#define GALLERY_KIND_Y(index) (70 + (index) * 44 + ((index) == GALLERY_UNLOCK_ROW ? 16 : 0))
-
-static void rebuild_gallery_kinds(void)
-{
-    char line[128];
-    int kind, character;
-
-    add_label(tr("Slay the Scarlet: gallery"), g_font_big, 20, 16, 600, 30, COLOR_WHITE);
-    for (kind = 0; kind < GALLERY_KINDS; kind++) {
-        int count = kind == STS_CARD_SYSTEM ? count_of_kind(-1, kind) : 0;
-        int found = kind == STS_CARD_SYSTEM ? found_of_kind(-1, kind) : 0;
-
-        for (character = 0; kind != STS_CARD_SYSTEM && character < STS_NUM_CHARACTERS; character++) {
-            count += count_of_kind(character, kind);
-            found += found_of_kind(character, kind);
-        }
-        add_label(gallery_kind_name(kind), g_font_big, 56, GALLERY_KIND_Y(kind), 400, 28, COLOR_WHITE);
-        format_text(line, tr("%d of %d found"), found, count);
-        /* Right-aligned in the row's box (44 to 596), so counts of any length line up. */
-        add_label_right(line, g_font_small, 588, GALLERY_KIND_Y(kind) + 6, 200, 20, COLOR_GREY);
-    }
-    /* Once every card shows, the row says why, greyed out: found in runs, or unlocked. */
-    if (gallery_all_found()) {
-        add_label(tr("All cards obtained. Thank you for playing!"), g_font_big, 56, GALLERY_KIND_Y(GALLERY_UNLOCK_ROW),
-                  560, 28, COLOR_GREY);
-    } else if (gallery_unlocked()) {
-        add_label(tr("Gallery unlocked"), g_font_big, 56, GALLERY_KIND_Y(GALLERY_UNLOCK_ROW), 560, 28, COLOR_GREY);
-    } else {
-        add_label(tr("Unlock the gallery"), g_font_big, 56, GALLERY_KIND_Y(GALLERY_UNLOCK_ROW), 400, 28, COLOR_WHITE);
-        if (g_cursor == GALLERY_UNLOCK_ROW && g_gallery_unlock_armed) {
-            format_text(line, tr("Press %s again to show every card. This cannot be undone."), BUTTON_A);
-            add_label(line, g_font_small, 20, 396, 600, 20, COLOR_RED);
-        } else if (g_cursor == GALLERY_UNLOCK_ROW) {
-            add_label(tr("Shows every card, as if each had been found."), g_font_small, 20, 396, 600, 20,
-                      COLOR_GREY);
-        }
-    }
-    format_text(line, tr("%s: open   %s: back"), BUTTON_A, BUTTON_B);
-    add_prompts(tr("Up/Down: choose"), line);
-}
-
-static void rebuild_gallery_characters(void)
-{
-    char line[128];
-    int character;
-
-    add_label(g_gallery_kind == STS_CARD_SKILL ? tr("Gallery: skill cards") : tr("Gallery: spell cards"),
-              g_font_big, 20, 16, 600, 30, COLOR_WHITE);
-    for (character = 0; character < STS_NUM_CHARACTERS; character++) {
-        int pos_x = CELL_X(character);
-        int pos_y = CELL_Y(character);
-
-        add_label(character_label(character), g_font_big, pos_x + 6, pos_y + 6, 110, 26, COLOR_WHITE);
-        format_text(line, tr("%d of %d found"), found_of_kind(character, g_gallery_kind),
-                count_of_kind(character, g_gallery_kind));
-        add_label(line, g_font_small, pos_x + 6, pos_y + 32, 110, 20, COLOR_GREY);
-    }
-    format_text(line, tr("%s: open   %s: back"), BUTTON_A, BUTTON_B);
-    add_prompts(tr("Arrows: choose"), line);
-}
-
-/* The card under the cursor, as on the deck screen. */
-static void rebuild_gallery_cards(void)
-{
-    char line[192];
-    int character = g_gallery_character < 0 ? 0 : g_gallery_character;
-    int rows = (g_gallery_count + DECK_COLS - 1) / DECK_COLS;
-
-    if (g_gallery_art_dirty)
-        load_gallery_art();
-    if (g_gallery_kind == STS_CARD_SYSTEM)
-        format_text(line, "%s", tr("System cards"));
-    else
-        format_text(line, g_gallery_kind == STS_CARD_SKILL ? tr("%s: skill cards") : tr("%s: spell cards"),
-                character_label(g_gallery_character));
-    add_label(line, g_font_big, 20, 16, 500, 30, COLOR_WHITE);
-    format_text(line, tr("%d of %d found"), found_of_kind(g_gallery_character, g_gallery_kind), g_gallery_count);
-    add_label(line, g_font_small, 500, 22, 130, 20, COLOR_GREY);
-
-    if (rows > 2)
-        rows = 2;
-    if (g_cursor < g_gallery_count && !gallery_card_shown(g_cursor)) {
-        add_label(tr("Not found yet."), g_font_small, 24,
-                  DECK_Y + rows * DECK_PITCH_Y + 8, 592, 20, COLOR_GREY);
-    } else if (g_cursor < g_gallery_count) {
-        add_card_details(character, g_gallery_cards[g_cursor].id, DECK_Y + rows * DECK_PITCH_Y + 8);
-    }
-    /* Nothing to play again on a face-down card, or with card sounds off. */
-    if ((g_cursor < g_gallery_count && !gallery_card_shown(g_cursor)) || !card_sounds_on())
-        format_text(line, tr("%s: back"), BUTTON_B);
-    else
-        format_text(line, tr("%s: play sound   %s: back"), BUTTON_CARD, BUTTON_B);
-    add_prompts(tr("Arrows: inspect"), line);
-}
-
 static void draw_box(int pos_x, int pos_y, int width, int height, unsigned fill, unsigned border);
 
 /* Both players' deck changes, once both have finished with the screen after the match: player 1's (the
@@ -1696,9 +1518,11 @@ static void rebuild(void)
     case ST_SETTINGS_CONFIRM:
         rebuild_settings();
         break;
-    case ST_GALLERY_KINDS:      rebuild_gallery_kinds(); break;
-    case ST_GALLERY_CHARACTERS: rebuild_gallery_characters(); break;
-    case ST_GALLERY_CARDS:      rebuild_gallery_cards(); break;
+    case ST_GALLERY_KINDS:
+    case ST_GALLERY_CHARACTERS:
+    case ST_GALLERY_CARDS:
+        gallery_rebuild();
+        break;
     case ST_OPPONENT:      rebuild_opponent(); break;
     case ST_WATCH:         rebuild_watch(); break;
     case ST_CLOSED:        break;
@@ -1742,14 +1566,17 @@ static void draw_thick_box(int pos_x, int pos_y, int width, int height, unsigned
     draw_box(pos_x + 1, pos_y + 1, width - 2, height - 2, 0, border);
 }
 
-/* Each card's outline is in the colour of its rarity: on offers as offers count it (sts_card_tier,
- * below STS_TIER_COUNT), in the gallery as the card table gives it, starter included. */
-static const unsigned g_rarity_borders[STS_RARITY_STARTER + 1] = {
-    0xFFD0D0D0u,   /* common: light grey */
-    0xFF30D8FFu,   /* uncommon: cyan */
-    0xFFFFC830u,   /* rare: bright gold, deeper than the cursor's pale yellow */
-    0xFF909090u    /* starter: mid grey, plainer than common */
-};
+unsigned rarity_border(int rarity)
+{
+    static const unsigned borders[STS_RARITY_STARTER + 1] = {
+        0xFFD0D0D0u,   /* common: light grey */
+        0xFF30D8FFu,   /* uncommon: cyan */
+        0xFFFFC830u,   /* rare: bright gold, deeper than the cursor's pale yellow */
+        0xFF909090u    /* starter: mid grey, plainer than common */
+    };
+
+    return rarity >= 0 && rarity <= STS_RARITY_STARTER ? borders[rarity] : borders[STS_RARITY_COMMON];
+}
 
 /* Behind every screen: the game's deck editor background (the dark gears of character select), the
  * run character's portrait faded into it, and a shade over both so text stays easy to read. Without
@@ -1797,9 +1624,9 @@ static void draw_background(int opaque)
      * and nor does most of the gallery: only a character's own cards. */
     if (g_state != ST_CHOOSE && g_state != ST_SETTINGS && g_state != ST_SETTINGS_CONFIRM
         && g_state != ST_GALLERY_KINDS && g_state != ST_GALLERY_CHARACTERS
-        && (g_state != ST_GALLERY_CARDS || g_gallery_character >= 0) && g_state != ST_OPPONENT
+        && (g_state != ST_GALLERY_CARDS || gallery_character() >= 0) && g_state != ST_OPPONENT
         && g_state != ST_WATCH) {
-        int character = g_state == ST_GALLERY_CARDS ? g_gallery_character : g_run.character;
+        int character = g_state == ST_GALLERY_CARDS ? gallery_character() : g_run.character;
 
         if (g_portrait_character != character) {
             char path[96];
@@ -1822,10 +1649,7 @@ static void draw_background(int opaque)
 #define CARD_ART_EDGE_BOTTOM 1
 #define CARD_BOX_MARGIN 3
 
-/* A box around a card in the deck grid, with an even margin around the card that can be seen. The
- * image must be at its full size. thick doubles the outline, as draw_thick_box. */
-static void draw_box_around(Sprite *sprite, int has_art, int pos_x, int pos_y, unsigned fill, unsigned border,
-                            int thick)
+void draw_box_around(Sprite *sprite, int has_art, int pos_x, int pos_y, unsigned fill, unsigned border, int thick)
 {
     int width = DECK_PITCH_X - 8 - 2 * CARD_BOX_MARGIN, height = DECK_PITCH_Y - 8 - 2 * CARD_BOX_MARGIN;
 
@@ -1849,33 +1673,6 @@ static void draw_box_around(Sprite *sprite, int has_art, int pos_x, int pos_y, u
 static void draw_card_box(int index, int pos_x, int pos_y, unsigned fill, unsigned border)
 {
     draw_box_around(&g_deck_art[index], g_has_deck_art[index], pos_x, pos_y, fill, border, 0);
-}
-
-/* The gallery's cards, two rows at a time as on the deck screen, scrolling with the cursor. A card
- * shown face up is outlined in its rarity's colour, twice as thick under the cursor; one face down
- * has only the cursor's box, so it does not give its rarity away. */
-static void draw_gallery_cards(void)
-{
-    int top = g_cursor / DECK_COLS > 0 ? g_cursor / DECK_COLS - 1 : 0;
-    int wau;
-
-    for (wau = top * DECK_COLS; wau < g_gallery_count && wau < (top + 2) * DECK_COLS; wau++) {
-        int pos_x = DECK_X + (wau % DECK_COLS) * DECK_PITCH_X;
-        int pos_y = DECK_Y + (wau / DECK_COLS - top) * DECK_PITCH_Y;
-
-        int selected = wau == g_cursor;
-
-        if (gallery_card_shown(wau))
-            draw_box_around(&g_gallery_art[wau], g_has_gallery_art[wau], pos_x, pos_y, selected ? CURSOR_FILL : 0,
-                            g_rarity_borders[g_gallery_cards[wau].rarity], selected);
-        else if (selected)
-            draw_box_around(&g_gallery_art[wau], g_has_gallery_art[wau], pos_x, pos_y, CURSOR_FILL, CURSOR_BORDER, 0);
-        if (g_has_gallery_art[wau]) {
-            g_gallery_art[wau].tint = COLOR_WHITE;
-            g_gallery_art[wau].setPosition({pos_x, pos_y});
-            g_gallery_art[wau].draw();
-        }
-    }
 }
 
 static void draw_draft_deck(void)
@@ -1982,7 +1779,7 @@ static void draw_score_deck(void)
     }
 }
 
-static void draw_cursor_box(int pos_x, int pos_y, int width, int height)
+void draw_cursor_box(int pos_x, int pos_y, int width, int height)
 {
     draw_box(pos_x, pos_y, width, height, CURSOR_FILL, CURSOR_BORDER);
 }
@@ -2043,7 +1840,7 @@ static void draw_offers(void)
         unsigned border = selected ? CURSOR_BORDER : 0x80FFFFFFu;
 
         if (rarity && card)
-            border = g_rarity_borders[sts_card_tier(card)];
+            border = rarity_border(sts_card_tier(card));
         if (selected && rarity && card)
             draw_thick_box(pos_x, OFFER_Y, OFFER_W, 226, CURSOR_FILL, border);
         else
@@ -2190,13 +1987,9 @@ static void draw_screen_parts(void)
             draw_cursor_box(CELL_X(g_cursor), CELL_Y(g_cursor), CELL_W, CELL_H);
         break;
     case ST_GALLERY_KINDS:
-        draw_cursor_box(44, GALLERY_KIND_Y(g_cursor) - 6, 552, 38);
-        break;
     case ST_GALLERY_CHARACTERS:
-        draw_cursor_box(CELL_X(g_cursor), CELL_Y(g_cursor), CELL_W, CELL_H);
-        break;
     case ST_GALLERY_CARDS:
-        draw_gallery_cards();
+        gallery_draw();
         break;
     case ST_SETTINGS:
     case ST_SETTINGS_CONFIRM:
