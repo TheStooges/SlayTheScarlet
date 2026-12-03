@@ -3,7 +3,7 @@
 What changed in each release of Slay the Scarlet. Releases are on the
 [Releases page](https://github.com/TheStooges/SlayTheScarlet/releases).
 
-## Unreleased
+## 0.8.2 - 2026-12-03
 
 ### Changed
 
@@ -12,6 +12,15 @@ What changed in each release of Slay the Scarlet. Releases are on the
   fills in as the other does, and gives way to the match when it starts, with no button to press.
   The small cards under each player's side remain for a change that never arrived, at the start of
   the match.
+- **The gallery shows all 21 system cards at once.** The 21st sits at the right of a third row, under
+  the 20th, so the list no longer scrolls.
+- The mod's screens were reorganised behind the scenes, each in a file of its own. Nothing should
+  look or play differently: please report anything that does.
+
+### Fixed
+
+- The key prompts light up for the arrows they name: "Up/Down" for up and down only, "Left/Right"
+  for left and right only. Before, any arrow lit every direction prompt.
 
 ## 0.8.1 - 2026-12-03
 
