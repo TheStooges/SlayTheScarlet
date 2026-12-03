@@ -18,6 +18,9 @@ What changed in each release of Slay the Scarlet. Releases are on the
   Rare offers' gold is a little brighter.
 - **Rarity effects can be turned off** (Settings, Display; `[display] rarity_effects`): uncommon and
   rare offers then have no effects or sounds, and their outlines still show the rarity.
+- The "rules have changed" screen says where to allow a run to continue under new rules, when the
+  settings do not, and warns when continuing would end the run because "Run ends" is now lower than
+  where the run is.
 
 ## 0.8 - 2026-12-02
 

@@ -24,6 +24,7 @@ static rules_option g_rules_options[RULES_OPTION_COUNT];
 static int g_rules_option_count = 0;
 int g_rules_start_over_armed = 0;
 int g_rules_restore_others = 0;
+int g_rules_continue_ends = 0;
 int g_rule_table_top = 0;
 char g_rules_problem[128];
 
@@ -857,6 +858,8 @@ static void enter_rules_screen(void)
     trial = g_run;
     status = sts_run_adopt_rules(&trial, &g_db, &g_settings);
     can_continue = g_settings.allow_rule_changes && status == STS_RUN_OK;
+    /* A Run ends lowered below where the run is ends it as it continues; the screen warns first. */
+    g_rules_continue_ends = can_continue && trial.phase == STS_PHASE_FINISHED;
     can_restore = sts_run_rules_restorable(&g_run);
     /* Back first, where the cursor starts, so an accidental press changes nothing. */
     g_rules_option_count = 0;

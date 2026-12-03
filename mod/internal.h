@@ -340,6 +340,7 @@ extern int g_saved_rules_changed[STS_NUM_CHARACTERS];
 extern uint32_t g_saved_hash[STS_NUM_CHARACTERS];
 extern int g_rules_start_over_armed;
 extern int g_rules_restore_others;   /* other runs that going back to this run's rules would affect */
+extern int g_rules_continue_ends;    /* continuing would end the run: it is past the new Run ends */
 extern char g_rules_problem[128];
 extern int g_pending_offer;
 extern int g_selected[MAX_DECK_ART];

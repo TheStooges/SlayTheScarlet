@@ -968,17 +968,27 @@ static void rebuild_rules(void)
     format_text(line, tr("%s: the rules have changed"), character_label(g_run.character));
     add_label(line, g_font_big, 20, 16, 600, 30, COLOR_WHITE);
     add_label(tr("This run was made under different rules."),
-              g_font_small, 40, 80, 580, 20, COLOR_WHITE);
-    add_label(g_rules_problem, g_font_small, 40, 106, 580, 20, COLOR_RED);
+              g_font_small, 40, 72, 580, 20, COLOR_WHITE);
+    add_label(g_rules_problem, g_font_small, 40, 96, 580, 20, COLOR_RED);
+    /* Where to allow it, when the setting is what stops the run continuing. */
+    if (!g_settings.allow_rule_changes)
+        add_label(tr("To allow it, turn on \"Continue after rule changes\" in Settings, Runs."),
+                  g_font_small, 40, 118, 580, 20, COLOR_WHITE);
 
     for (wau = 0; wau < rules_option_count(); wau++) {
         int pos_y = RULES_ROW_Y + wau * RULES_ROW_PITCH;
         const char *note = NULL;
+        unsigned note_color = COLOR_GREY;
 
         switch (rules_option_at(wau)) {
         case RULES_CARRY_ON:
             add_label(tr("Continue under the current rules"), g_font_big, 56, pos_y, 500, 28, COLOR_WHITE);
-            note = tr("Your deck and progress stay as they are.");
+            if (g_rules_continue_ends) {
+                note = tr("Ends the run now: it has already reached the new end.");
+                note_color = COLOR_RED;
+            } else {
+                note = tr("Your deck and progress stay as they are.");
+            }
             break;
         case RULES_RESTORE:
             add_label(tr("Go back to this run's rules"), g_font_big, 56, pos_y, 500, 28, COLOR_WHITE);
@@ -996,7 +1006,7 @@ static void rebuild_rules(void)
             break;
         }
         if (note)
-            add_label(note, g_font_small, 72, pos_y + 26, 540, 20, COLOR_GREY);
+            add_label(note, g_font_small, 72, pos_y + 26, 540, 20, note_color);
     }
     if (g_rules_start_over_armed)
         format_text(line, tr("Press %s again to discard this run.   %s: cancel"), BUTTON_A, BUTTON_B);

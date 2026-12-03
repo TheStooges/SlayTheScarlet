@@ -223,6 +223,8 @@ en=Continue under the current rules
 ja=現在のルールで続ける
 en=Your deck and progress stay as they are.
 ja=デッキと進行はそのまま残ります。
+en=Ends the run now: it has already reached the new end.
+ja=すぐにランが終わります。すでに新しい終了条件に達しています。
 en=Back
 ja=戻る
 en=Changes nothing for now.
@@ -237,6 +239,8 @@ en=%s: select   %s: back
 ja=%s: 決定   %s: 戻る
 en=The current settings do not allow a run to continue under new rules.
 ja=現在の設定では、新しいルールでランを続けることはできません。
+en=To allow it, turn on "Continue after rule changes" in Settings, Runs.
+ja=許可するには、設定の「ラン」で「ルール変更後も続ける」をオンにしてください。
 en=It cannot continue under them: %s.
 ja=新しいルールでは続けられません: %s。
 
