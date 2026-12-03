@@ -3,7 +3,7 @@
 What changed in each release of Slay the Scarlet. Releases are on the
 [Releases page](https://github.com/TheStooges/SlayTheScarlet/releases).
 
-## Unreleased
+## 0.8.1 - 2026-12-03
 
 ### Changed
 
@@ -11,8 +11,8 @@ What changed in each release of Slay the Scarlet. Releases are on the
   most one rare card per draft (75%, 24%, and 1% before). An offer brings 1, 2, 3, or 4 copies 6:3:2:1
   (8:4:2:1 before), so more copies come up more often.
 - **Online, both players' offers after a match bring the same number of copies in all**, as they
-  already share their rarity. How the copies are spread can differ: 4, 1, and 1 for one player, 2,
-  2, and 2 for the other.
+  already share their rarity. How the copies are spread can differ: for example, 4/1/1 for one player,
+  2/2/2 for the other.
 - **The gallery shows each card's rarity** by the colour of its outline, as the offers do: grey for
   common, cyan for uncommon, gold for rare, and dark grey for the cards starting decks are made of.
   Rare offers' gold is a little brighter.
