@@ -110,6 +110,9 @@ typedef struct {
     int share_changes;
     /* Does a spectator show each player's deck changes? Not a rule. */
     int spectator_changes;
+    /* Does character select warn when the opponent's rules or set seed differ from ours? A different
+     * version always warns. Not a rule. */
+    int rule_warnings;
 } sts_settings;
 
 /* [sound] card_sounds. Off: cards make no sounds. Use card: a card plays its sounds when Use Card is

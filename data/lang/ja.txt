@@ -5,6 +5,7 @@
 # its translation. Everything after the '=' counts, spaces included. Keep every %d, %s and %.90s
 # of the English, in the same order, or the file is refused and the mod stays in English.
 # Card names and descriptions come from the game, so they are not here.
+# The word for "mod" is always MOD (not モッド or 改造).
 
 # Characters
 en=Reimu
@@ -649,6 +650,14 @@ en=On: the cards each player's deck gained and lost show while you watch.
 ja=オン: 観戦中、各プレイヤーのデッキに入ったカードと抜けたカードを表示します。
 en=Off: deck changes are not shown.
 ja=オフ: デッキの変更は表示されません。
+en=Warn about different rules
+ja=ルールの違いを警告
+en=On: character select warns when your opponent's rules or seed differ.
+ja=オン: 相手とルールやシードが異なる場合、キャラクター選択で警告します。
+en=Off: no warning about rules or seed.
+ja=オフ: ルールやシードの違いは警告しません。
+en=A different version of the mod always warns.
+ja=MODのバージョンが異なる場合は常に警告します。
 
 # Settings: Display
 en=Rarity effects
@@ -686,7 +695,7 @@ ja=設定を書き込めませんでした。
 en=Cards per pick and cards per offer can be at most %d.
 ja=1ピックと報酬の候補数は%d枚までです。
 en=The rules built into the mod do not work together. Please report this.
-ja=モッドに組み込まれたルールの組み合わせが使えません。報告してください。
+ja=MODに組み込まれたルールの組み合わせが使えません。報告してください。
 en=The number of matches, wins, or losses must be from 1 to %d.
 ja=対戦数、勝利数、敗北数は1から%dまでです。
 

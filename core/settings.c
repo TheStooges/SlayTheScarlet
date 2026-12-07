@@ -183,6 +183,7 @@ void sts_settings_defaults(sts_settings *settings) {
     settings->card_sounds = STS_CARD_SOUNDS_USE_CARD;
     settings->share_changes = 0;
     settings->spectator_changes = 1;
+    settings->rule_warnings = 0;
     default_starter(settings);
 }
 
@@ -283,6 +284,7 @@ static const setting_def g_setting_defs[] = {
     BOOL_SETTING("reward", "roulette", USE_PREFERENCE, reward_roulette),
     BOOL_SETTING("netplay", "share_changes", USE_PREFERENCE, share_changes),
     BOOL_SETTING("netplay", "spectator_changes", USE_PREFERENCE, spectator_changes),
+    BOOL_SETTING("netplay", "rule_warnings", USE_PREFERENCE, rule_warnings),
     NAMED_SETTING("run", "ends", USE_RULE, run_ends, g_run_ends),
     INT_SETTING("run", "ends_after", USE_RULE, run_ends_after, 1, STS_RUN_ENDS_AFTER_MAX),
     {"run", "seed", USE_RULE, KIND_SEED, FIELD(seed), NULL, 0, 0, 1, NO_FIELD, NO_FIELD},

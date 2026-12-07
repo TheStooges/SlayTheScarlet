@@ -841,13 +841,16 @@ void screen_render_peer_warnings() {
     static warning_line seed;
     /* Bottom left, just above the game's key prompts (which start at about y 460): the top of the
      * screen holds the scene's title. Kept short to end before OnlinePractice's label (from x 258).
-     * Only what differs shows, one line above another. */
+     * Only what differs shows, one line above another. A different version always shows; rules and
+     * seed only with [netplay] rule_warnings. */
     int bottom = 456;
 
     if (peers_opponent_version_differs()) {
         draw_warning(&version, tr("StS: Opponent's version differs."), bottom);
         bottom -= 26;
     }
+    if (!g_settings.rule_warnings)
+        return;
     if (peers_opponent_rules_differ()) {
         draw_warning(&rules, tr("StS: Opponent's rules differ."), bottom);
         bottom -= 26;
