@@ -430,6 +430,8 @@ above 4; both need patches to the game's checks, and full mode online.
    Look, changed the same day: the gallery outlines each face-up card in its rarity's colour (starter
    cards a darker grey than common), rare's gold is a little brighter (0xFFFFC830), and the effects
    and their sounds can be turned off (Display, `[display] rarity_effects`); the outlines stay.
+   Changed 2026-12-08: only cards found in a run are outlined, so after Unlock the gallery the cards not
+   found yet show face up without an outline.
 
 16. (idea, 2026-11-25; by decision, well after the open beta) Status and curse cards, as in Slay the
    Spire: universal cards, not tied to a character. Status cards bloat the deck so a hand has less to
