@@ -241,32 +241,30 @@ static void rebuild_watch() {
     }
 }
 
+/* One card of a player's changes: kind 0 for the cards that came in, 1 for the ones that left. */
+static void draw_share_card(int player, int kind, int wau) {
+    Sprite *sprite = &g_share_art[player][kind][wau];
+    SokuLib::Vector2u size;
+    int pos_x = (kind ? SHARE_OUT_X : SHARE_IN_X) + wau * SHARE_PITCH_X;
+    int pos_y = SHARE_CARDS_Y(player);
+
+    if (!g_share_art_loaded[player][kind][wau])
+        return;
+    size = sprite->texture.getSize();
+    size.x = size.x * 3 / 2;
+    size.y = size.y * 3 / 2;
+    draw_box(pos_x - 2, pos_y - 2, (int)size.x + 4, (int)size.y + 4, kind ? 0x60FF9090u : 0x6090FF90u,
+             kind ? COLOR_RED : COLOR_GREEN);
+    sprite->tint = COLOR_WHITE;
+    sprite->setPosition({pos_x, pos_y});
+    sprite->draw();
+}
+
 void changes_draw() {
-    int player;
-    int kind;
-    int wau;
-
-    for (player = 0; player < 2; player++) {
-        for (kind = 0; kind < 2; kind++) {
-            for (wau = 0; wau < g_share_art_count[player][kind]; wau++) {
-                Sprite *sprite = &g_share_art[player][kind][wau];
-                SokuLib::Vector2u size;
-                int pos_x = (kind ? SHARE_OUT_X : SHARE_IN_X) + wau * SHARE_PITCH_X;
-                int pos_y = SHARE_CARDS_Y(player);
-
-                if (!g_share_art_loaded[player][kind][wau])
-                    continue;
-                size = sprite->texture.getSize();
-                size.x = size.x * 3 / 2;
-                size.y = size.y * 3 / 2;
-                draw_box(pos_x - 2, pos_y - 2, (int)size.x + 4, (int)size.y + 4, kind ? 0x60FF9090u : 0x6090FF90u,
-                         kind ? COLOR_RED : COLOR_GREEN);
-                sprite->tint = COLOR_WHITE;
-                sprite->setPosition({pos_x, pos_y});
-                sprite->draw();
-            }
-        }
-    }
+    for (int player = 0; player < 2; player++)
+        for (int kind = 0; kind < 2; kind++)
+            for (int wau = 0; wau < g_share_art_count[player][kind]; wau++)
+                draw_share_card(player, kind, wau);
 }
 
 void changes_rebuild() {

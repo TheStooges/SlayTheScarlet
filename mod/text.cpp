@@ -15,6 +15,13 @@ static sts_lang g_lang;
 static int g_lang_loaded = 0;
 static int g_japanese = 0;
 
+static int has_non_ascii(const char *text) {
+    for (const unsigned char *letter = (const unsigned char *)text; *letter; letter++)
+        if (*letter >= 0x80)
+            return 1;
+    return 0;
+}
+
 /* 1 if any card name in the game's shared card table is not plain ASCII. */
 static int game_text_is_japanese() {
     SokuLib::CSVParser parser("data/csv/common/spellcard.csv");
@@ -22,14 +29,9 @@ static int game_text_is_japanese() {
     for (auto &line : parser.data) {
         int column = 0;
 
-        for (auto &cell : line) {
-            if (column++ == 1) {
-                const unsigned char *name = (const unsigned char *)(const char *)cell;
-                for (; *name; name++)
-                    if (*name >= 0x80)
-                        return 1;
-            }
-        }
+        for (auto &cell : line)
+            if (column++ == 1 && has_non_ascii((const char *)cell))
+                return 1;
     }
     return 0;
 }

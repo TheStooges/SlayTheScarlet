@@ -276,21 +276,13 @@ void note_found_offers(const sts_run *run) {
         write_gallery_state();
 }
 
-void note_found_from_saves() {
+/* The cards found in the selected player's saved runs. Returns 1 if any were new. */
+static int note_found_in_runs() {
     static sts_run run;
     char path[MAX_PATH + 96];
-    int character;
     int changed = 0;
-    int player;
-    int selected = g_player;
 
-    load_gallery_state();
-    /* Both players' runs: whichever profile they are on. */
-    for (player = 0; player < RUN_PLAYERS; player++) {
-        if (!player_available(player))
-            continue;
-        select_player(player);
-    for (character = 0; character < STS_NUM_CHARACTERS; character++) {
+    for (int character = 0; character < STS_NUM_CHARACTERS; character++) {
         if (!run_file_exists(character))
             continue;
         run_path(path, sizeof path, character);
@@ -308,6 +300,20 @@ void note_found_from_saves() {
                 changed |= add_deck_found(character, &deck);
         }
     }
+    return changed;
+}
+
+void note_found_from_saves() {
+    int changed = 0;
+    int selected = g_player;
+
+    load_gallery_state();
+    /* Both players' runs: whichever profile they are on. */
+    for (int player = 0; player < RUN_PLAYERS; player++) {
+        if (!player_available(player))
+            continue;
+        select_player(player);
+        changed |= note_found_in_runs();
     }
     select_player(selected);
     if (changed)

@@ -695,12 +695,17 @@ int rule_table_line_count() {
     return count;
 }
 
-/* Whether a setting is among those already looked at, by section and key. */
-static int already_listed(const char *const *sections, const char *const *keys, int count, const settings_row *row) {
-    int wau;
+/* The settings already looked at, by section and key, so a row that shows under both settings is listed
+ * once. */
+typedef struct {
+    const char *section[SETTINGS_MENU_COUNT * MAX_SETTINGS_ROWS];
+    const char *key[SETTINGS_MENU_COUNT * MAX_SETTINGS_ROWS];
+    int count;
+} seen_rows;
 
-    for (wau = 0; wau < count; wau++)
-        if (strcmp(sections[wau], row->section) == 0 && strcmp(keys[wau], row->key) == 0)
+static int already_listed(const seen_rows *seen, const settings_row *row) {
+    for (int wau = 0; wau < seen->count; wau++)
+        if (strcmp(seen->section[wau], row->section) == 0 && strcmp(seen->key[wau], row->key) == 0)
             return 1;
     return 0;
 }
@@ -714,47 +719,47 @@ static void add_rule_change(int menu, const settings_row *row, const char *now, 
     format_text(change->restored, "%s", restored);
 }
 
+/* The rule changes on one menu, with its rows as they show under `shown`: each value as the screen shows
+ * it, under the settings in the file (current) and under the run's (changed). */
+static void add_menu_changes(int menu, const sts_settings *shown, const sts_settings *current,
+                             const sts_settings *changed, seen_rows *seen) {
+    static settings_row rows[MAX_SETTINGS_ROWS];
+    int count;
+
+    g_settings_edit = *shown;
+    count = build_menu_rows(menu, rows);
+    for (int wau = 0; wau < count && g_rule_change_count < RULE_CHANGE_MAX; wau++) {
+        char before[128];
+        char after[128];
+
+        if (!rows[wau].key || already_listed(seen, &rows[wau]))
+            continue;
+        seen->section[seen->count] = rows[wau].section;
+        seen->key[seen->count++] = rows[wau].key;
+        g_settings_edit = *current;
+        settings_value_text(&rows[wau], before, sizeof before);
+        g_settings_edit = *changed;
+        settings_value_text(&rows[wau], after, sizeof after);
+        g_settings_edit = *shown;
+        if (strcmp(before, after) == 0)
+            continue;
+        add_rule_change(menu, &rows[wau], before, after);
+    }
+}
+
 void describe_rule_changes(const sts_settings *rules) {
     static sts_settings current;
     static sts_settings changed;
-    static settings_row rows[MAX_SETTINGS_ROWS];
-    const char *seen_section[SETTINGS_MENU_COUNT * MAX_SETTINGS_ROWS];
-    const char *seen_key[SETTINGS_MENU_COUNT * MAX_SETTINGS_ROWS];
-    int seen_count = 0;
-    int menu;
-    int pass;
-    int wau;
+    seen_rows seen;
 
     g_rule_change_count = 0;
+    seen.count = 0;
     if (!read_settings_file(&current) || !file_with_rules(rules, &changed))
         return;
     /* Some rows only show for some values (the chance of an offer), so the rows under both settings. */
-    for (menu = 0; menu < SETTINGS_MENU_COUNT; menu++) {
-        for (pass = 0; pass < 2; pass++) {
-            int count;
-
-            g_settings_edit = pass == 0 ? current : changed;
-            count = build_menu_rows(menu, rows);
-            for (wau = 0; wau < count && g_rule_change_count < RULE_CHANGE_MAX; wau++) {
-                char before[128];
-                char after[128];
-
-                if (!rows[wau].key || already_listed(seen_section, seen_key, seen_count, &rows[wau]))
-                    continue;
-                seen_section[seen_count] = rows[wau].section;
-                seen_key[seen_count++] = rows[wau].key;
-                /* Each value as the screen shows it, under the settings in the file and under the run's. */
-                g_settings_edit = current;
-                settings_value_text(&rows[wau], before, sizeof before);
-                g_settings_edit = changed;
-                settings_value_text(&rows[wau], after, sizeof after);
-                g_settings_edit = pass == 0 ? current : changed;
-                if (strcmp(before, after) == 0)
-                    continue;
-                add_rule_change(menu, &rows[wau], before, after);
-            }
-        }
-    }
+    for (int menu = 0; menu < SETTINGS_MENU_COUNT; menu++)
+        for (int pass = 0; pass < 2; pass++)
+            add_menu_changes(menu, pass == 0 ? &current : &changed, &current, &changed, &seen);
     g_settings_edit = current;
 }
 
