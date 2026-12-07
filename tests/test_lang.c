@@ -101,8 +101,10 @@ static void test_lang_shipped(void) {
     free(text);
     int *used = calloc((size_t)lang.count + 1, sizeof *used);
     CHECK(used != NULL);
-    if (!used)
+    if (!used) {
+        sts_lang_free(&lang);
         return;
+    }
 
     /* Every character has a name. */
     for (int character = 0; character < STS_NUM_CHARACTERS; character++) {

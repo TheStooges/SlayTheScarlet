@@ -60,7 +60,7 @@ static const char *value_of(const char *line, const char *key) {
 }
 
 /* Copies the text into the table, with room for one pair of lines per line. Returns 0 if memory runs
- * out. */
+ * out, with nothing kept. */
 static int copy_text(sts_lang *lang, const char *text, size_t len) {
     size_t lines = 1;
 
@@ -69,8 +69,10 @@ static int copy_text(sts_lang *lang, const char *text, size_t len) {
     lang->text = malloc(len + 1);
     lang->from = malloc(lines * sizeof *lang->from);
     lang->to = malloc(lines * sizeof *lang->to);
-    if (!lang->text || !lang->from || !lang->to)
+    if (!lang->text || !lang->from || !lang->to) {
+        sts_lang_free(lang);
         return 0;
+    }
     memcpy(lang->text, text, len);
     lang->text[len] = 0;
     return 1;
@@ -118,28 +120,24 @@ static sts_lang_status read_line(sts_lang *lang, const char *line, const char *c
 }
 
 sts_lang_status sts_lang_parse(const char *text, size_t len, const char *code, sts_lang *out, int *err_line) {
-    sts_lang lang;
     size_t pos = 0;
     const char *pending = NULL;
     int line_no = 0;
     sts_lang_status status = STS_LANG_OK;
 
     memset(out, 0, sizeof *out);
-    memset(&lang, 0, sizeof lang);
     if (err_line)
         *err_line = 0;
-    if (!copy_text(&lang, text, len)) {
-        sts_lang_free(&lang);
+    if (!copy_text(out, text, len))
         return STS_LANG_NO_MEMORY;
-    }
 
     /* A UTF-8 byte order mark, as some editors write, is not part of the first line. */
-    if (len >= 3 && memcmp(lang.text, "\xEF\xBB\xBF", 3) == 0)
+    if (len >= 3 && memcmp(out->text, "\xEF\xBB\xBF", 3) == 0)
         pos = 3;
 
     while (pos <= len && status == STS_LANG_OK) {
         line_no++;
-        status = read_line(&lang, cut_line(lang.text, len, &pos), code, &pending);
+        status = read_line(out, cut_line(out->text, len, &pos), code, &pending);
     }
     if (status == STS_LANG_OK && pending) {
         status = STS_LANG_UNPAIRED;
@@ -148,11 +146,9 @@ sts_lang_status sts_lang_parse(const char *text, size_t len, const char *code, s
     if (status != STS_LANG_OK) {
         if (err_line)
             *err_line = line_no;
-        sts_lang_free(&lang);
-        return status;
+        sts_lang_free(out);   /* leaves *out empty, as the header promises */
     }
-    *out = lang;
-    return STS_LANG_OK;
+    return status;
 }
 
 const char *sts_lang_find(const sts_lang *lang, const char *english) {
