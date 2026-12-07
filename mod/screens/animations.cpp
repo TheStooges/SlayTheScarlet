@@ -38,7 +38,7 @@ int roulette_start(const sts_offer *offers, int count, int target)
     return 1;
 }
 
-int roulette_tick(void)
+int roulette_tick()
 {
     if (--g_roulette_wait > 0)
         return 0;
@@ -66,7 +66,7 @@ int roulette_skip(screen_event event)
     return 1;
 }
 
-int roulette_target(void)
+int roulette_target()
 {
     return g_roulette_target;
 }
@@ -109,7 +109,7 @@ static int sweep_gap(int step)
     return gap < 2 ? 2 : gap;
 }
 
-static void begin_sweep_segment(void)
+static void begin_sweep_segment()
 {
     int minimum = g_sweep_next == 0 ? 10 : 4;
     int wau;
@@ -124,41 +124,42 @@ static void begin_sweep_segment(void)
     g_sweep_wait = sweep_gap(0);
 }
 
-int sweep_prepare(const sts_deck *before, const deck_change *removed, int removed_count, uint16_t incoming)
+/* The cards that could leave, as grid positions in order: not copies of the incoming card, and by type,
+ * only cards of the type that left. */
+static void list_sweep_candidates(const sts_deck *before, const deck_change *removed, uint16_t incoming)
 {
-    int used[MAX_DECK_ART] = {0};
-    int change;
-    int copy;
-    int wau;
     int by_type = g_settings.reward.replace == STS_REPLACE_BY_TYPE;
     int leaving_type = -1;
 
-    g_sweep_waiting = 0;
-    if (!g_settings.reward_roulette || removed_count == 0 || before->count > MAX_DECK_ART)
-        return 0;
     if (by_type) {
         const sts_card *card = sts_card_db_find(&g_db, g_run.character, removed[0].id);
         leaving_type = card ? (int)card->type : -1;
     }
     g_sweep_list_count = 0;
-    for (wau = 0; wau < before->count; wau++) {
+    for (int wau = 0; wau < before->count; wau++) {
         const sts_card *card = sts_card_db_find(&g_db, g_run.character, before->ids[wau]);
 
         g_sweep_candidate[wau] = before->ids[wau] != incoming && (!by_type || (card && (int)card->type == leaving_type));
         if (g_sweep_candidate[wau])
             g_sweep_list[g_sweep_list_count++] = wau;
     }
-    /* Each copy that left, at a place of its own, in deck order. */
+}
+
+/* Each copy that left, at a place of its own, in deck order. */
+static void find_sweep_targets(const sts_deck *before, const deck_change *removed, int removed_count)
+{
+    int used[MAX_DECK_ART] = {};
+
     g_sweep_target_count = 0;
-    for (wau = 0; wau < g_sweep_list_count; wau++) {
+    for (int wau = 0; wau < g_sweep_list_count; wau++) {
         uint16_t id = before->ids[g_sweep_list[wau]];
 
-        for (change = 0; change < removed_count; change++) {
+        for (int change = 0; change < removed_count; change++) {
             int taken = 0;
 
             if (removed[change].id != id)
                 continue;
-            for (copy = 0; copy < wau; copy++)
+            for (int copy = 0; copy < wau; copy++)
                 taken += used[copy] && before->ids[g_sweep_list[copy]] == id;
             if (taken < removed[change].copies) {
                 used[wau] = 1;
@@ -166,6 +167,15 @@ int sweep_prepare(const sts_deck *before, const deck_change *removed, int remove
             }
         }
     }
+}
+
+int sweep_prepare(const sts_deck *before, const deck_change *removed, int removed_count, uint16_t incoming)
+{
+    g_sweep_waiting = 0;
+    if (!g_settings.reward_roulette || removed_count == 0 || before->count > MAX_DECK_ART)
+        return 0;
+    list_sweep_candidates(before, removed, incoming);
+    find_sweep_targets(before, removed, removed_count);
     if (g_sweep_list_count < 2 || g_sweep_target_count == 0)
         return 0;
     g_sweep_before = *before;
@@ -174,18 +184,18 @@ int sweep_prepare(const sts_deck *before, const deck_change *removed, int remove
     return 1;
 }
 
-int sweep_waiting(void)
+int sweep_waiting()
 {
     return g_sweep_waiting;
 }
 
-void sweep_forget(void)
+void sweep_forget()
 {
     g_sweep_waiting = 0;
 }
 
 /* The deck screen draws the run's deck, so it shows the old deck while the sweep runs. */
-void sweep_start(void)
+void sweep_start()
 {
     g_sweep_waiting = 0;
     show_deck_cards(&g_sweep_before);
@@ -199,12 +209,12 @@ void sweep_start(void)
 }
 
 /* The new deck goes back in place, with nothing marked. */
-static void end_sweep(void)
+static void end_sweep()
 {
     show_deck_cards(&g_sweep_after);
 }
 
-int sweep_tick(void)
+int sweep_tick()
 {
     if (--g_sweep_wait > 0)
         return 0;

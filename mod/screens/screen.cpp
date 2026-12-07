@@ -81,7 +81,7 @@ void move_card_grid(screen_event event, int count, int last_row_right)
 
 /* Pressing the third button twice gives up on a run, so one slip cannot lose it. Both presses make
  * a sound, as on the rule change screen, so the first one is noticed. */
-int alt_twice(void)
+int alt_twice()
 {
     /* The first press warns with a sound of its own (048), as what follows cannot be undone. */
     if (!g_alt_armed) {
@@ -129,12 +129,12 @@ static void handle_event(screen_event event)
     }
 }
 
-int screen_is_open(void)
+int screen_is_open()
 {
     return g_state != ST_CLOSED;
 }
 
-void screen_open(void)
+void screen_open()
 {
     g_error[0] = 0;
     g_status[0] = 0;
@@ -155,7 +155,7 @@ int repeats_while_held(int held)
  * the box does not also leave the screen. */
 static int g_escape_was_down = 0;
 
-static int escape_pressed(void)
+static int escape_pressed()
 {
     DWORD process = 0;
     int down;

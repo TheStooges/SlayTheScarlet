@@ -9,7 +9,7 @@
 #include "deck.h"
 
 /* Call once, before the network hooks go in. */
-void spectator_install(void);
+void spectator_install();
 
 /* A received GAME_MATCH packet, whole. Only a spectator's (both players' decks) is used. Called from
  * the network thread. */
@@ -28,23 +28,23 @@ void spectator_player_frame(int at_select);
 
 /* Players seeing each other's deck changes after a match: 1 if this player and the opponent both
  * share them (and the opponent is still there). */
-int share_active(void);
+int share_active();
 
 /* Tells the opponent this player is done with the screen after the match, with the whole change. Once
  * a match. */
-void share_send_finished(void);
+void share_send_finished();
 
 /* 1 once the opponent is done with the screen after the match. */
-int share_opponent_finished(void);
+int share_opponent_finished();
 
 /* The opponent left the screen after a match (their game sent 0x6E). Called from the network thread. */
-void share_note_opponent_left(void);
+void share_note_opponent_left();
 
 /* 1 if the opponent left that screen at or after since (GetTickCount), at least grace ms ago. */
 int share_opponent_left_since(DWORD since, DWORD grace);
 
 /* Which side this player is on: 0 the host (player 1, on the left), 1 the client. */
-int share_own_side(void);
+int share_own_side();
 
 /* A side's profile name online, as the game shows it, or empty. */
 void share_profile_name(int side, char *name, size_t size);
@@ -63,6 +63,6 @@ int spectator_next_change(int side, int *character, sts_deck *added, sts_deck *r
 
 /* Every frame of the spectator's battle, after the game has drawn it: the fallback, each player's change
  * worked out from the decks, for a player whose own change did not arrive. */
-void spectator_render_battle(void);
+void spectator_render_battle();
 
 #endif

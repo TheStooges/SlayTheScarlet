@@ -869,60 +869,84 @@ int sts_settings_value_offered(const sts_settings *settings, const char *section
     return 1;
 }
 
+/* A number moves one step, going round past either end. */
+static void step_number(const setting_ref *ref, int direction)
+{
+    int size = ref->step_size > 0 ? ref->step_size : 1;
+    int before = read_number(ref);
+    int number = before;
+
+    /* A value between steps, from the file, moves onto the next step in that direction. */
+    if (number % size != 0)
+        number = number - number % size + (direction > 0 ? size : 0);
+    else
+        number += direction * size;
+    /* Past either end the value goes round to the other, as choices do. A value that was not
+     * yet at the end stops there first. */
+    if (number > ref->step_max)
+        number = before >= ref->step_max ? ref->step_min : ref->step_max;
+    if (number < ref->step_min)
+        number = before <= ref->step_min ? ref->step_max : ref->step_min;
+    write_number(ref, number);
+}
+
+static int name_count(const named_value *names)
+{
+    int count = 0;
+
+    while (names[count].name)
+        count++;
+    return count;
+}
+
+/* A choice moves to the next one, going round. Returns 0 if there are none. */
+static int step_named(const setting_ref *ref, int direction)
+{
+    int number = read_number(ref);
+    int count = name_count(ref->names);
+    int current = 0;
+
+    for (int wau = 0; wau < count; wau++)
+        if (ref->names[wau].value == number)
+            current = wau;
+    if (count == 0)
+        return 0;
+    write_number(ref, ref->names[(current + direction + count) % count].value);
+    return 1;
+}
+
+/* The card types move to the next choice, going round; custom weights go to the next after weighted.
+ * Returns 0 if there are no choices. */
+static int step_card_types(const setting_ref *ref, int direction)
+{
+    sts_offer_settings *offer_settings = ref->field;
+    int current = card_types_of(offer_settings);
+    int count = name_count(ref->names);
+
+    if (current < 0)
+        current = CARD_TYPES_WEIGHTED;
+    if (count == 0)
+        return 0;
+    apply_card_types(offer_settings, (current + direction + count) % count);
+    return 1;
+}
+
 int sts_settings_step(sts_settings *settings, const char *section, const char *key, int direction)
 {
     setting_ref ref;
-    int count;
 
     if (!find_setting(settings, section, key, &ref))
         return 0;
     direction = direction < 0 ? -1 : 1;
     switch (ref.kind) {
-    case KIND_INT: {
-        int size = ref.step_size > 0 ? ref.step_size : 1;
-        int before = read_number(&ref);
-        int number = before;
-
-        /* A value between steps, from the file, moves onto the next step in that direction. */
-        if (number % size != 0)
-            number = number - number % size + (direction > 0 ? size : 0);
-        else
-            number += direction * size;
-        /* Past either end the value goes round to the other, as choices do. A value that was not
-         * yet at the end stops there first. */
-        if (number > ref.step_max)
-            number = before >= ref.step_max ? ref.step_min : ref.step_max;
-        if (number < ref.step_min)
-            number = before <= ref.step_min ? ref.step_max : ref.step_min;
-        write_number(&ref, number);
+    case KIND_INT:
+        step_number(&ref, direction);
         return 1;
-    }
     case KIND_BOOL:
-    case KIND_NAMED: {
-        int number = read_number(&ref);
-        int current = 0;
-
-        for (count = 0; ref.names[count].name; count++)
-            if (ref.names[count].value == number)
-                current = count;
-        if (count == 0)
-            return 0;
-        write_number(&ref, ref.names[(current + direction + count) % count].value);
-        return 1;
-    }
-    case KIND_CARD_TYPES: {
-        sts_offer_settings *offer_settings = ref.field;
-        int current = card_types_of(offer_settings);
-
-        if (current < 0)
-            current = CARD_TYPES_WEIGHTED;
-        for (count = 0; ref.names[count].name; count++)
-            ;
-        if (count == 0)
-            return 0;
-        apply_card_types(offer_settings, (current + direction + count) % count);
-        return 1;
-    }
+    case KIND_NAMED:
+        return step_named(&ref, direction);
+    case KIND_CARD_TYPES:
+        return step_card_types(&ref, direction);
     case KIND_SEED:
         return 0;   /* a word, typed in the file */
     }
@@ -1068,44 +1092,61 @@ static void put_text(output_text *out, const char *text)
     put_bytes(out, text, strlen(text));
 }
 
-/* A setting of this section that the file does not list but that has changed, so it must be added.
- * Writes its new value into new_value. */
-static int missing_and_changed(int index, int section, const int *present, const sts_settings *original,
-                               const sts_settings *settings, char *new_value)
+/* What rewriting a settings file needs: the settings as the file has them and as they are to be, and
+ * what the first pass found in the file. */
+typedef struct {
+    const sts_settings *original;
+    const sts_settings *settings;
+    const char *newline;                 /* the file's own */
+    int present[SETTING_COUNT];          /* the settings the file lists */
+    int section_seen[SECTION_COUNT];
+    size_t section_end[SECTION_COUNT];   /* where each section's last setting ends */
+    output_text out;
+} rewrite_state;
+
+/* 1 if a setting's value is not the file's, with its new value in new_value. */
+static int value_changed(const rewrite_state *state, int index, char *new_value)
 {
     const setting_def *def = &g_setting_defs[index];
     char old_value[VALUE_SIZE];
 
-    if (present[index] || strcmp(def->section, g_sections[section]) != 0 || def->use == USE_CODE_ONLY)
-        return 0;
-    sts_settings_get(original, def->section, def->key, old_value, VALUE_SIZE);
-    sts_settings_get(settings, def->section, def->key, new_value, VALUE_SIZE);
+    sts_settings_get(state->original, def->section, def->key, old_value, VALUE_SIZE);
+    sts_settings_get(state->settings, def->section, def->key, new_value, VALUE_SIZE);
     return strcmp(old_value, new_value) != 0;
 }
 
+/* A setting of this section that the file does not list but that has changed, so it must be added.
+ * Writes its new value into new_value. */
+static int missing_and_changed(const rewrite_state *state, int index, int section, char *new_value)
+{
+    const setting_def *def = &g_setting_defs[index];
+
+    if (state->present[index] || strcmp(def->section, g_sections[section]) != 0 || def->use == USE_CODE_ONLY)
+        return 0;
+    return value_changed(state, index, new_value);
+}
+
 /* Adds the settings of one section that the file does not list and that differ from it. */
-static void put_missing_keys(output_text *out, int section, const int *present, const sts_settings *original,
-                             const sts_settings *settings, const char *newline)
+static void put_missing_keys(rewrite_state *state, int section)
 {
     char new_value[VALUE_SIZE];
 
     for (int wau = 0; wau < SETTING_COUNT; wau++) {
-        if (!missing_and_changed(wau, section, present, original, settings, new_value))
+        if (!missing_and_changed(state, wau, section, new_value))
             continue;
-        put_text(out, g_setting_defs[wau].key);
-        put_text(out, "=");
-        put_text(out, new_value);
-        put_text(out, newline);
+        put_text(&state->out, g_setting_defs[wau].key);
+        put_text(&state->out, "=");
+        put_text(&state->out, new_value);
+        put_text(&state->out, state->newline);
     }
 }
 
-static int section_has_missing(int section, const int *present, const sts_settings *original,
-                               const sts_settings *settings)
+static int section_has_missing(const rewrite_state *state, int section)
 {
     char new_value[VALUE_SIZE];
 
     for (int wau = 0; wau < SETTING_COUNT; wau++)
-        if (missing_and_changed(wau, section, present, original, settings, new_value))
+        if (missing_and_changed(state, wau, section, new_value))
             return 1;
     return 0;
 }
@@ -1128,101 +1169,112 @@ static void put_line_with_value(output_text *out, const char *text, const text_l
     put_bytes(out, text + line->end, line->next - line->end);
 }
 
-char *sts_settings_rewrite(const char *text, size_t len, const sts_settings *settings, size_t *out_len)
+/* First pass: which settings the file lists, and where each section's last setting ends. */
+static void find_present_settings(rewrite_state *state, const char *text, size_t len)
 {
-    static sts_settings original;
-    int present[SETTING_COUNT];
-    size_t section_end[SECTION_COUNT];
-    int section_seen[SECTION_COUNT];
-    output_text out;
     int section = -1;
 
-    if (!text)
-        len = 0;
-    if (sts_settings_parse(text ? text : "", len, &original, NULL) != STS_SETTINGS_OK)
-        return NULL;
-    const char *newline = len > 0 && memchr(text, '\r', len) ? "\r\n" : "\n";
-    memset(present, 0, sizeof present);
-    memset(section_seen, 0, sizeof section_seen);
-    memset(section_end, 0, sizeof section_end);
-
-    /* First pass: which settings the file lists, and where each section's last setting ends. */
     for (size_t pos = 0; pos < len;) {
         text_line line;
         char key[KEY_NAME_SIZE];
 
         line_at(text, len, pos, &line);
         line_kind kind = classify_line(text, &line, &section, key);
-        if (kind == LINE_SECTION && section >= 0 && !section_seen[section]) {
-            section_seen[section] = 1;
-            section_end[section] = line.next;
+        if (kind == LINE_SECTION && section >= 0 && !state->section_seen[section]) {
+            state->section_seen[section] = 1;
+            state->section_end[section] = line.next;
         } else if (kind == LINE_SETTING && section >= 0) {
             int index = key_index_of(g_sections[section], key);
 
             if (index >= 0)
-                present[index] = 1;
-            section_end[section] = line.next;
+                state->present[index] = 1;
+            state->section_end[section] = line.next;
         }
         pos = line.next;
     }
+}
 
-    out.text = malloc(len + (size_t)SETTING_COUNT * (MAX_LINE + 8) + (size_t)SECTION_COUNT * 32 + 16);
-    if (!out.text)
+/* Copies a line of the file, with a new value if its setting has changed. *section follows the
+ * section headings. */
+static void copy_line(rewrite_state *state, const char *text, const text_line *line, int *section)
+{
+    char key[KEY_NAME_SIZE];
+    char new_value[VALUE_SIZE];
+    int index = -1;
+
+    if (classify_line(text, line, section, key) == LINE_SETTING && *section >= 0)
+        index = key_index_of(g_sections[*section], key);
+    if (index >= 0 && value_changed(state, index, new_value))
+        put_line_with_value(&state->out, text, line, new_value);
+    else
+        put_bytes(&state->out, text + line->start, line->next - line->start);
+}
+
+/* After the last setting of a section, the changed settings it does not list. */
+static void put_missing_after(rewrite_state *state, const text_line *line)
+{
+    for (int wau = 0; wau < SECTION_COUNT; wau++) {
+        if (!state->section_seen[wau] || state->section_end[wau] != line->next || !section_has_missing(state, wau))
+            continue;
+        if (line->next == line->end)
+            put_text(&state->out, state->newline);   /* the last line had no newline */
+        put_missing_keys(state, wau);
+    }
+}
+
+/* Sections the file does not have at all go at the end. */
+static void put_missing_sections(rewrite_state *state)
+{
+    output_text *out = &state->out;
+
+    for (int wau = 0; wau < SECTION_COUNT; wau++) {
+        if (state->section_seen[wau] || !section_has_missing(state, wau))
+            continue;
+        if (out->used > 0 && out->text[out->used - 1] != '\n')
+            put_text(out, state->newline);
+        if (out->used > 0)
+            put_text(out, state->newline);
+        put_text(out, "[");
+        put_text(out, g_sections[wau]);
+        put_text(out, "]");
+        put_text(out, state->newline);
+        put_missing_keys(state, wau);
+    }
+}
+
+char *sts_settings_rewrite(const char *text, size_t len, const sts_settings *settings, size_t *out_len)
+{
+    static sts_settings original;
+    rewrite_state state;
+    int section = -1;
+
+    if (!text)
+        len = 0;
+    if (sts_settings_parse(text ? text : "", len, &original, NULL) != STS_SETTINGS_OK)
         return NULL;
-    out.used = 0;
+    memset(&state, 0, sizeof state);
+    state.original = &original;
+    state.settings = settings;
+    state.newline = len > 0 && memchr(text, '\r', len) ? "\r\n" : "\n";
+    find_present_settings(&state, text, len);
+
+    state.out.text = malloc(len + (size_t)SETTING_COUNT * (MAX_LINE + 8) + (size_t)SECTION_COUNT * 32 + 16);
+    if (!state.out.text)
+        return NULL;
 
     /* Second pass: copy the file, changing only values that differ, and add missing settings
      * after the last setting of their section. */
-    section = -1;
     for (size_t pos = 0; pos < len;) {
         text_line line;
-        char key[KEY_NAME_SIZE];
-        int index = -1;
-        int value_changed = 0;
-        char new_value[VALUE_SIZE];
 
         line_at(text, len, pos, &line);
-        if (classify_line(text, &line, &section, key) == LINE_SETTING && section >= 0)
-            index = key_index_of(g_sections[section], key);
-        if (index >= 0) {
-            const setting_def *def = &g_setting_defs[index];
-            char old_value[VALUE_SIZE];
-
-            sts_settings_get(&original, def->section, def->key, old_value, sizeof old_value);
-            sts_settings_get(settings, def->section, def->key, new_value, sizeof new_value);
-            value_changed = strcmp(old_value, new_value) != 0;
-        }
-        if (value_changed)
-            put_line_with_value(&out, text, &line, new_value);
-        else
-            put_bytes(&out, text + line.start, line.next - line.start);
-        for (int wau = 0; wau < SECTION_COUNT; wau++) {
-            if (section_seen[wau] && section_end[wau] == line.next
-                && section_has_missing(wau, present, &original, settings)) {
-                if (line.next == line.end)
-                    put_text(&out, newline);   /* the last line had no newline */
-                put_missing_keys(&out, wau, present, &original, settings, newline);
-            }
-        }
+        copy_line(&state, text, &line, &section);
+        put_missing_after(&state, &line);
         pos = line.next;
     }
-
-    /* Sections the file does not have at all go at the end. */
-    for (int wau = 0; wau < SECTION_COUNT; wau++) {
-        if (section_seen[wau] || !section_has_missing(wau, present, &original, settings))
-            continue;
-        if (out.used > 0 && out.text[out.used - 1] != '\n')
-            put_text(&out, newline);
-        if (out.used > 0)
-            put_text(&out, newline);
-        put_text(&out, "[");
-        put_text(&out, g_sections[wau]);
-        put_text(&out, "]");
-        put_text(&out, newline);
-        put_missing_keys(&out, wau, present, &original, settings, newline);
-    }
-    out.text[out.used] = 0;
+    put_missing_sections(&state);
+    state.out.text[state.out.used] = 0;
     if (out_len)
-        *out_len = out.used;
-    return out.text;
+        *out_len = state.out.used;
+    return state.out.text;
 }

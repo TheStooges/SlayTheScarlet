@@ -6,7 +6,7 @@
 /* The log is also written from the threads that handle packets. */
 static CRITICAL_SECTION g_log_lock;
 
-void log_init(void)
+void log_init()
 {
     InitializeCriticalSection(&g_log_lock);
 }

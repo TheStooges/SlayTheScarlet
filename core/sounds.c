@@ -66,6 +66,49 @@ static int parse_play(const char *text, const char *end, sts_sound_play *out)
     return 1;
 }
 
+/* A '>' starts the row's next outcome, once the one before it has a sound. */
+static sts_sounds_status next_outcome(sts_sound_row *row, const sts_sound_table *table)
+{
+    if (row->count[row->outcomes - 1] == 0)
+        return STS_SOUNDS_BAD_LINE;
+    if (row->outcomes >= STS_SOUNDS_MAX_OUTCOMES)
+        return STS_SOUNDS_OVERFLOW;
+    row->first[row->outcomes] = (uint16_t)table->play_count;
+    row->outcomes++;
+    return STS_SOUNDS_OK;
+}
+
+/* A row's sounds: plays apart by spaces, its outcomes apart by '>'. Each outcome needs a sound. */
+static sts_sounds_status parse_plays(const char *text, sts_sound_row *row, sts_sound_table *table)
+{
+    const char *end = text + strlen(text);
+
+    while (text < end) {
+        while (text < end && *text == ' ')
+            text++;
+        if (text >= end)
+            break;
+        if (*text == '>') {
+            sts_sounds_status status = next_outcome(row, table);
+            if (status != STS_SOUNDS_OK)
+                return status;
+            text++;
+            continue;
+        }
+        const char *play_end = text;
+        while (play_end < end && *play_end != ' ' && *play_end != '>')
+            play_end++;
+        if (table->play_count >= STS_SOUNDS_MAX_PLAYS)
+            return STS_SOUNDS_OVERFLOW;
+        if (!parse_play(text, play_end, &table->plays[table->play_count]))
+            return STS_SOUNDS_BAD_LINE;
+        table->play_count++;
+        row->count[row->outcomes - 1]++;
+        text = play_end;
+    }
+    return row->count[row->outcomes - 1] == 0 ? STS_SOUNDS_BAD_LINE : STS_SOUNDS_OK;
+}
+
 static sts_sounds_status parse_line(char *line, sts_sound_table *table)
 {
     char *first_comma = strchr(line, ',');
@@ -89,37 +132,9 @@ static sts_sounds_status parse_line(char *line, sts_sound_table *table)
     row->outcomes = 1;
     row->first[0] = (uint16_t)table->play_count;
 
-    char *text = second_comma + 1;
-    char *end = text + strlen(text);
-    while (text < end) {
-        while (text < end && *text == ' ')
-            text++;
-        if (text >= end)
-            break;
-        if (*text == '>') {
-            /* The outcome before it must have had a sound. */
-            if (row->count[row->outcomes - 1] == 0)
-                return STS_SOUNDS_BAD_LINE;
-            if (row->outcomes >= STS_SOUNDS_MAX_OUTCOMES)
-                return STS_SOUNDS_OVERFLOW;
-            row->first[row->outcomes] = (uint16_t)table->play_count;
-            row->outcomes++;
-            text++;
-            continue;
-        }
-        char *play_end = text;
-        while (play_end < end && *play_end != ' ' && *play_end != '>')
-            play_end++;
-        if (table->play_count >= STS_SOUNDS_MAX_PLAYS)
-            return STS_SOUNDS_OVERFLOW;
-        if (!parse_play(text, play_end, &table->plays[table->play_count]))
-            return STS_SOUNDS_BAD_LINE;
-        table->play_count++;
-        row->count[row->outcomes - 1]++;
-        text = play_end;
-    }
-    if (row->count[row->outcomes - 1] == 0)
-        return STS_SOUNDS_BAD_LINE;
+    sts_sounds_status status = parse_plays(second_comma + 1, row, table);
+    if (status != STS_SOUNDS_OK)
+        return status;
     table->row_count++;
     return STS_SOUNDS_OK;
 }

@@ -20,7 +20,7 @@ static saved_run g_saved[STS_NUM_CHARACTERS];
 
 typedef enum { TOGGLE_NONE, TOGGLE_USE, TOGGLE_STOP } choose_toggle;
 
-void scan_saves(void)
+void scan_saves()
 {
     int character;
 
@@ -90,7 +90,7 @@ void go_to_chooser_at(int cursor)
     g_dirty = 1;
 }
 
-void go_to_chooser(void)
+void go_to_chooser()
 {
     go_to_chooser_at(g_character);
 }
@@ -141,7 +141,7 @@ static void toggle_from_chooser(int character)
 /* The column the cursor had in the character grid, for coming back up from the last row. */
 static int g_choose_column = 0;
 
-static int on_last_choose_row(void)
+static int on_last_choose_row()
 {
     return g_cursor == CHOOSE_SETTINGS || g_cursor == CHOOSE_RANDOM || g_cursor == CHOOSE_GALLERY;
 }
@@ -151,7 +151,7 @@ static const int g_last_row[] = {CHOOSE_SETTINGS, CHOOSE_RANDOM, CHOOSE_GALLERY}
 static const int g_last_row_column[] = {0, COLS / 2, COLS - 1};
 #define LAST_ROW_COUNT 3
 
-static int last_row_index(void)
+static int last_row_index()
 {
     int wau;
 
@@ -173,7 +173,7 @@ static int g_choose_target = 0;
 static int g_choose_step = 0;
 static int g_choose_wait = 0;
 
-static int choose_roulette_running(void)
+static int choose_roulette_running()
 {
     return g_choose_roulette;
 }
@@ -188,7 +188,7 @@ static void open_character_from_menu(int character)
 }
 
 /* A character for the cursor to jump to on the way: not the one it is on, nor the pick. */
-static int random_other_character(void)
+static int random_other_character()
 {
     /* Before the first jump the cursor is on Random, not on a character, so only the pick is left out. */
     int on_grid = g_cursor >= 0 && g_cursor < STS_NUM_CHARACTERS && g_cursor != g_choose_target;
@@ -204,7 +204,7 @@ static int random_other_character(void)
     return character;
 }
 
-static void choose_random_character(void)
+static void choose_random_character()
 {
     LARGE_INTEGER ticks;
 
@@ -231,7 +231,7 @@ static void choose_random_character(void)
     g_dirty = 1;
 }
 
-void choose_tick(void)
+void choose_tick()
 {
     if (!g_choose_roulette || g_state != ST_CHOOSE) {
         g_choose_roulette = 0;
@@ -272,7 +272,7 @@ static void on_choose_roulette_event(screen_event event)
 
 /* The row the cursor is on: 0 for the player switch, then the character rows, then Settings and the
  * gallery. */
-static int choose_row(void)
+static int choose_row()
 {
     if (g_cursor == CHOOSE_PLAYER)
         return 0;
@@ -300,7 +300,7 @@ static void move_choose_vertically(int direction)
 }
 
 /* The menu shows the other player's runs, if that player has a profile of their own. */
-static void switch_player(void)
+static void switch_player()
 {
     int other = 1 - g_player;
 
@@ -336,6 +336,63 @@ static void delete_run(int character)
     scan_saves();
 }
 
+/* The player switch: left, right and confirm change player; the buttons for runs do nothing. Returns
+ * 1 if the event was for it. */
+static int on_player_switch_event(screen_event event)
+{
+    if (g_cursor != CHOOSE_PLAYER)
+        return 0;
+    if (event == EV_LEFT || event == EV_RIGHT || event == EV_CONFIRM) {
+        switch_player();
+        return 1;
+    }
+    return event == EV_ALT || event == EV_TOGGLE;
+}
+
+/* The last row has Settings, a random character and the gallery: left and right go between them,
+ * wrapping round, and the buttons for runs do nothing there. Going back up then lands on the column
+ * above the entry. Returns 1 if the event was for it. */
+static int on_last_row_event(screen_event event)
+{
+    if (!on_last_choose_row())
+        return 0;
+    if (event == EV_ALT || event == EV_TOGGLE)
+        return 1;
+    if (event != EV_LEFT && event != EV_RIGHT)
+        return 0;
+    int index = (last_row_index() + (event == EV_RIGHT ? 1 : LAST_ROW_COUNT - 1)) % LAST_ROW_COUNT;
+
+    g_cursor = g_last_row[index];
+    g_choose_column = g_last_row_column[index];
+    SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_MOVE);
+    g_error[0] = 0;
+    g_dirty = 1;
+    return 1;
+}
+
+/* Confirm opens what the cursor is on: an entry of the last row, or a character. */
+static void confirm_choice()
+{
+    if (g_cursor == CHOOSE_SETTINGS) {
+        open_settings();
+        return;
+    }
+    if (g_cursor == CHOOSE_GALLERY) {
+        open_gallery();
+        return;
+    }
+    if (g_cursor == CHOOSE_RANDOM) {
+        if (g_data_ok && !blocking_mod())
+            choose_random_character();
+        return;
+    }
+    if (g_data_ok && !blocking_mod()) {
+        SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CONFIRM);
+        open_character(g_cursor);
+    }
+    g_dirty = 1;
+}
+
 void on_choose_event(screen_event event)
 {
     if (g_choose_roulette) {
@@ -350,28 +407,8 @@ void on_choose_event(screen_event event)
         }
         return;
     }
-    /* The player switch: left, right and confirm change player; the buttons for runs do nothing. */
-    if (g_cursor == CHOOSE_PLAYER && (event == EV_LEFT || event == EV_RIGHT || event == EV_CONFIRM)) {
-        switch_player();
+    if (on_player_switch_event(event) || on_last_row_event(event))
         return;
-    }
-    if (g_cursor == CHOOSE_PLAYER && (event == EV_ALT || event == EV_TOGGLE))
-        return;
-    /* The last row has Settings, a random character and the gallery: left and right go between them,
-     * wrapping round, and the buttons for runs do nothing there. Going back up then lands on the
-     * column above the entry. */
-    if (on_last_choose_row() && (event == EV_ALT || event == EV_TOGGLE))
-        return;
-    if (on_last_choose_row() && (event == EV_LEFT || event == EV_RIGHT)) {
-        int index = (last_row_index() + (event == EV_RIGHT ? 1 : LAST_ROW_COUNT - 1)) % LAST_ROW_COUNT;
-
-        g_cursor = g_last_row[index];
-        g_choose_column = g_last_row_column[index];
-        SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_MOVE);
-        g_error[0] = 0;
-        g_dirty = 1;
-        return;
-    }
     switch (event) {
     /* Left and right wrap around within a row, as up and down do within a column. */
     case EV_LEFT:  g_cursor = g_cursor - g_cursor % COLS + (g_cursor % COLS + COLS - 1) % COLS; break;
@@ -379,24 +416,7 @@ void on_choose_event(screen_event event)
     case EV_UP:    move_choose_vertically(-1); break;
     case EV_DOWN:  move_choose_vertically(1); break;
     case EV_CONFIRM:
-        if (g_cursor == CHOOSE_SETTINGS) {
-            open_settings();
-            return;
-        }
-        if (g_cursor == CHOOSE_GALLERY) {
-            open_gallery();
-            return;
-        }
-        if (g_cursor == CHOOSE_RANDOM) {
-            if (g_data_ok && !blocking_mod())
-                choose_random_character();
-            return;
-        }
-        if (g_data_ok && !blocking_mod()) {
-            SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CONFIRM);
-            open_character(g_cursor);
-        }
-        g_dirty = 1;
+        confirm_choice();
         return;
     case EV_CANCEL:
         SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CANCEL);
@@ -448,7 +468,7 @@ static void run_status(int character, char (&out)[128], unsigned *color)
     }
 }
 
-void choose_rebuild(void)
+void choose_rebuild()
 {
     int character;
     char line[128];
@@ -523,7 +543,7 @@ void choose_rebuild(void)
     }
 }
 
-void choose_draw(void)
+void choose_draw()
 {
     if (blocking_mod())
         return;   /* only the warning: no cursor */

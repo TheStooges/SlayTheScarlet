@@ -120,7 +120,7 @@ static int g_seen_serial[2];
 static void on_change(peer *from, const unsigned char *packet, int len);
 static void on_change_ack(peer *from, const unsigned char *packet, int len);
 static int is_game_match(const unsigned char *packet, int len);
-static void stop_changes(void);
+static void stop_changes();
 static void pump_changes(DWORD now);
 static void write_header(unsigned char *packet, int kind);
 
@@ -206,12 +206,12 @@ static void maybe_announce(peer *known)
              known->seed_hash == (uint32_t)g_own_seed_hash ? "the same" : "another");
 }
 
-static void stop_changes(void);
+static void stop_changes();
 
 /* No peer left: the connection is over. A change still being sent belongs to it, and so does the newest
  * serial seen of each side; the next connection starts afresh (seen 2026-11-24: an undelivered change
  * went to the next opponent on arrival). */
-static void end_connection(void)
+static void end_connection()
 {
     int wau;
 
@@ -300,7 +300,7 @@ static void maybe_send_hello(peer *to, DWORD now)
 
 /* A hash of this DLL's file: the same for two copies of one release, and different for any other build.
  * 0 if the file cannot be read, which then matches no one. */
-static uint32_t build_hash(void)
+static uint32_t build_hash()
 {
     char path[MAX_PATH];
     HMODULE module = NULL;
@@ -449,7 +449,7 @@ void peers_set_settings(uint32_t hash, uint32_t rules_hash, uint32_t seed_hash, 
 
 /* The opponent: the client for the host (its child that is not a spectator), the host for the client.
  * Returns the peer, or NULL. Call with the lock held. */
-static peer *opponent_peer(void)
+static peer *opponent_peer()
 {
     peer_relation relation;
     int wau;
@@ -467,7 +467,7 @@ static peer *opponent_peer(void)
     return NULL;
 }
 
-int peers_opponent_version_differs(void)
+int peers_opponent_version_differs()
 {
     peer *opponent;
     int differ;
@@ -495,17 +495,17 @@ static int opponent_settings_differ(int seed)
     return differ;
 }
 
-int peers_opponent_rules_differ(void)
+int peers_opponent_rules_differ()
 {
     return opponent_settings_differ(0);
 }
 
-int peers_opponent_seed_differs(void)
+int peers_opponent_seed_differs()
 {
     return opponent_settings_differ(1);
 }
 
-int peers_opponent_shares(void)
+int peers_opponent_shares()
 {
     peer *opponent;
     int found;
@@ -686,7 +686,7 @@ static int is_game_match(const unsigned char *packet, int len)
 
 /* A change is made after a match ends, so the next GAME_MATCH is the next match starting: its decks
  * carry the change, and delivery stops. */
-static void stop_changes(void)
+static void stop_changes()
 {
     g_flights[0].used = 0;
     g_flights[1].used = 0;

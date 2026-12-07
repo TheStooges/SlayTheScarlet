@@ -22,7 +22,7 @@ static int g_score_cursor = 0;           /* the entry to come back to from the d
 static sts_deck g_final_deck;            /* the run's own deck, while g_run.deck shows an earlier one */
 
 /* The entries: the starting deck (if no match was forgotten), then each match. */
-static int score_entry_count(void)
+static int score_entry_count()
 {
     return g_run.history_count + (g_run.history_forgotten == 0);
 }
@@ -33,7 +33,7 @@ static int score_entry_match(int entry)
     return g_run.history_forgotten == 0 ? entry - 1 : entry;
 }
 
-void open_score(void)
+void open_score()
 {
     g_state = ST_SCORE;
     g_cursor = 0;
@@ -41,14 +41,14 @@ void open_score(void)
     g_score_cursor = 0;
 }
 
-int score_viewed_match(void)
+int score_viewed_match()
 {
     return g_viewed_match;
 }
 
 /* Puts the run's own deck back after the deck screen showed an earlier one. Nothing saves the run
  * while it shows one, but going back to the chooser or the score always comes through here. */
-void stop_viewing_past_deck(void)
+void stop_viewing_past_deck()
 {
     if (g_viewed_match == SCORE_FINAL_DECK)
         return;
@@ -153,7 +153,7 @@ void on_score_event(screen_event event)
 
 /* The run's results, and for events the seed and rules it was played under and how often it was
  * started over, so a screenshot of this screen shows them. */
-static void add_score_summary(void)
+static void add_score_summary()
 {
     char line[192];
 
@@ -173,7 +173,7 @@ static void add_score_summary(void)
 
 /* The draft and each match, in two lines each, from the first one shown: the result, and what the
  * match's reward changed. */
-static void add_score_entries(void)
+static void add_score_entries()
 {
     char result[192];
     char change[640];
@@ -195,7 +195,7 @@ static void add_score_entries(void)
     }
 }
 
-void score_rebuild(void)
+void score_rebuild()
 {
     char line[192];
     int match;
@@ -252,7 +252,7 @@ static Sprite *score_art(uint16_t id)
 }
 
 /* The deck after the chosen match, small, with the cards that match brought in outlined. */
-static void draw_score_deck(void)
+static void draw_score_deck()
 {
     int match = score_entry_match(g_cursor);
     uint16_t brought_in[STS_RUN_CHANGE_MAX];
@@ -307,7 +307,7 @@ static void draw_score_deck(void)
     }
 }
 
-void score_draw(void)
+void score_draw()
 {
     draw_cursor_box(36, SCORE_LIST_Y - 3 + (g_cursor - g_score_top) * SCORE_ENTRY_H, 568, SCORE_ENTRY_H - 2);
     draw_scrollbar(SCORE_LIST_Y, SCORE_VISIBLE * SCORE_ENTRY_H, SCORE_VISIBLE, score_entry_count(), g_score_top);

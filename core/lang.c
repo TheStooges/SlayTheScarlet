@@ -63,11 +63,71 @@ static const char *value_of(const char *line, const char *key)
     return NULL;
 }
 
+/* Copies the text into the table, with room for one pair of lines per line. Returns 0 if memory runs
+ * out. */
+static int copy_text(sts_lang *lang, const char *text, size_t len)
+{
+    size_t lines = 1;
+
+    for (size_t wau = 0; wau < len; wau++)
+        lines += text[wau] == '\n';
+    lang->text = malloc(len + 1);
+    lang->from = malloc(lines * sizeof *lang->from);
+    lang->to = malloc(lines * sizeof *lang->to);
+    if (!lang->text || !lang->from || !lang->to)
+        return 0;
+    memcpy(lang->text, text, len);
+    lang->text[len] = 0;
+    return 1;
+}
+
+/* Cuts the line at *pos out of the copied text, without its line ending, and moves *pos past it. */
+static char *cut_line(char *text, size_t len, size_t *pos)
+{
+    char *line = text + *pos;
+    char *end = strchr(line, '\n');
+
+    if (end)
+        *end = 0;
+    *pos = end ? (size_t)(end - text) + 1 : len + 1;
+    size_t length = strlen(line);
+    if (length > 0 && line[length - 1] == '\r')
+        line[length - 1] = 0;
+    return line;
+}
+
+/* Reads one line. An English line waits in *pending until its translation comes. */
+static sts_lang_status read_line(sts_lang *lang, const char *line, const char *code, const char **pending)
+{
+    if (*line == 0 || *line == '#')
+        return STS_LANG_OK;
+    const char *english = value_of(line, "en");
+    if (english) {
+        if (*pending)
+            return STS_LANG_UNPAIRED;
+        *pending = english;
+        return STS_LANG_OK;
+    }
+    const char *translation = value_of(line, code);
+    if (!translation)
+        return STS_LANG_BAD_LINE;
+    if (!*pending)
+        return STS_LANG_UNPAIRED;
+    if (!sts_lang_formats_match(*pending, translation))
+        return STS_LANG_BAD_FORMAT;
+    if (sts_lang_find(lang, *pending))
+        return STS_LANG_DUPLICATE;
+    lang->from[lang->count] = *pending;
+    lang->to[lang->count] = translation;
+    lang->count++;
+    *pending = NULL;
+    return STS_LANG_OK;
+}
+
 sts_lang_status sts_lang_parse(const char *text, size_t len, const char *code, sts_lang *out, int *err_line)
 {
     sts_lang lang;
     size_t pos = 0;
-    size_t lines = 1;
     const char *pending = NULL;
     int line_no = 0;
     sts_lang_status status = STS_LANG_OK;
@@ -76,57 +136,18 @@ sts_lang_status sts_lang_parse(const char *text, size_t len, const char *code, s
     memset(&lang, 0, sizeof lang);
     if (err_line)
         *err_line = 0;
-    for (size_t wau = 0; wau < len; wau++)
-        lines += text[wau] == '\n';
-
-    lang.text = malloc(len + 1);
-    lang.from = malloc(lines * sizeof *lang.from);
-    lang.to = malloc(lines * sizeof *lang.to);
-    if (!lang.text || !lang.from || !lang.to) {
+    if (!copy_text(&lang, text, len)) {
         sts_lang_free(&lang);
         return STS_LANG_NO_MEMORY;
     }
-    memcpy(lang.text, text, len);
-    lang.text[len] = 0;
 
     /* A UTF-8 byte order mark, as some editors write, is not part of the first line. */
     if (len >= 3 && memcmp(lang.text, "\xEF\xBB\xBF", 3) == 0)
         pos = 3;
 
     while (pos <= len && status == STS_LANG_OK) {
-        char *line = lang.text + pos;
-        char *end = strchr(line, '\n');
-        const char *value;
-
-        if (end)
-            *end = 0;
-        pos = end ? (size_t)(end - lang.text) + 1 : len + 1;
         line_no++;
-        if (*line && line[strlen(line) - 1] == '\r')
-            line[strlen(line) - 1] = 0;
-
-        if (*line == 0 || *line == '#')
-            continue;
-        if ((value = value_of(line, "en")) != NULL) {
-            if (pending)
-                status = STS_LANG_UNPAIRED;
-            pending = value;
-        } else if ((value = value_of(line, code)) != NULL) {
-            if (!pending) {
-                status = STS_LANG_UNPAIRED;
-            } else if (!sts_lang_formats_match(pending, value)) {
-                status = STS_LANG_BAD_FORMAT;
-            } else if (sts_lang_find(&lang, pending)) {
-                status = STS_LANG_DUPLICATE;
-            } else {
-                lang.from[lang.count] = pending;
-                lang.to[lang.count] = value;
-                lang.count++;
-                pending = NULL;
-            }
-        } else {
-            status = STS_LANG_BAD_LINE;
-        }
+        status = read_line(&lang, cut_line(lang.text, len, &pos), code, &pending);
     }
     if (status == STS_LANG_OK && pending) {
         status = STS_LANG_UNPAIRED;

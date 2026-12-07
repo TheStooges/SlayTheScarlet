@@ -156,7 +156,7 @@ static int g_wait_for_release = 0;
  * the loading scene once. */
 static int g_select_stay = SokuLib::SCENE_SELECT;
 static int g_select_previous = -1;
-static int game_has_focus(void)
+static int game_has_focus()
 {
     DWORD pid = 0;
 
@@ -164,7 +164,7 @@ static int game_has_focus(void)
     return pid == GetCurrentProcessId();
 }
 
-static void install_connect_hooks(void);
+static void install_connect_hooks();
 
 static int __fastcall on_title_process(SokuLib::Title *This)
 {
@@ -280,7 +280,7 @@ static int __fastcall on_battle_process(SokuLib::Battle *This)
  * takes its place. */
 /* The mod is done with the screen after a match: it closes, unless the players share their deck
  * changes. Then this player says so to the opponent and waits for theirs, once a match. */
-static void done_with_result(void)
+static void done_with_result()
 {
     if (!g_share_shown && share_active()) {
         g_share_shown = 1;
@@ -392,7 +392,7 @@ static int __fastcall on_connect_render(SokuLib::MenuConnect *This)
 
 /* Hooked on the first title frame, after every mod has loaded, so this hook is the outermost
  * and an open offer stops all of the others' network menu code, not just the game's. */
-static void install_connect_hooks(void)
+static void install_connect_hooks()
 {
     static int installed = 0;
     DWORD old;

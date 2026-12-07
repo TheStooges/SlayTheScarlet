@@ -14,7 +14,7 @@ static DWORD g_opponent_waiting_since = 0;
  * its way. Both go out on the same frame. */
 #define OPPONENT_LEFT_GRACE_MS 1000
 
-void screen_open_opponent(void)
+void screen_open_opponent()
 {
     g_state = ST_OPPONENT;
     g_opponent_shown = 0;
@@ -24,12 +24,12 @@ void screen_open_opponent(void)
     g_dirty = 1;
 }
 
-int opponent_seconds_left(void)
+int opponent_seconds_left()
 {
     return g_state == ST_OPPONENT && g_opponent_frames_left > 0 ? (g_opponent_frames_left + 59) / 60 : -1;
 }
 
-void opponent_tick(void)
+void opponent_tick()
 {
     sts_deck added;
     sts_deck removed;
@@ -80,7 +80,7 @@ typedef struct {
 } watch_side;
 static watch_side g_watch[2];
 
-void screen_watch_render(void)
+void screen_watch_render()
 {
     watch_side now[2];
     int side;
@@ -109,7 +109,7 @@ void screen_watch_render(void)
     screen_render(1);
 }
 
-void screen_watch_close(void)
+void screen_watch_close()
 {
     if (g_state == ST_WATCH)
         g_state = ST_CLOSED;
@@ -207,7 +207,7 @@ static void add_share_section(int player, int character, const sts_deck *added, 
     load_share_cards(player, 1, character, removed);
 }
 
-static void rebuild_opponent(void)
+static void rebuild_opponent()
 {
     sts_deck added;
     sts_deck removed;
@@ -237,7 +237,7 @@ static void rebuild_opponent(void)
 
 /* A spectator's: the same screen, each player's part filling in as their change comes. No prompts, as it
  * takes no input: the battle starting closes it. */
-static void rebuild_watch(void)
+static void rebuild_watch()
 {
     sts_deck added;
     sts_deck removed;
@@ -252,7 +252,7 @@ static void rebuild_watch(void)
     }
 }
 
-void changes_draw(void)
+void changes_draw()
 {
     int player;
     int kind;
@@ -281,7 +281,7 @@ void changes_draw(void)
     }
 }
 
-void changes_rebuild(void)
+void changes_rebuild()
 {
     if (g_state == ST_OPPONENT)
         rebuild_opponent();

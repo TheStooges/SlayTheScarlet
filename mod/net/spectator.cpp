@@ -85,7 +85,7 @@ static int g_match_played = 0;
  * leaving it, also by Esc on the win quote), or 0. */
 static volatile LONG g_opponent_left_at = 0;
 
-void spectator_install(void)
+void spectator_install()
 {
     InitializeCriticalSection(&g_lock);
 }
@@ -214,7 +214,7 @@ void spectator_on_replay_request(int match)
     LeaveCriticalSection(&g_lock);
 }
 
-void changes_on_connection_end(void)
+void changes_on_connection_end()
 {
     EnterCriticalSection(&g_lock);
     /* The deck this player last played was this connection's: measured against it, a run deck changed
@@ -262,17 +262,17 @@ void changes_on_received(const peer_deck_change *change)
     log_ids("out", &change->removed);
 }
 
-static int online_player(void)
+static int online_player()
 {
     return SokuLib::mainMode == SokuLib::BATTLE_MODE_VSCLIENT || SokuLib::mainMode == SokuLib::BATTLE_MODE_VSSERVER;
 }
 
-int share_active(void)
+int share_active()
 {
     return online_player() && g_settings.share_changes && peers_opponent_shares();
 }
 
-int share_opponent_finished(void)
+int share_opponent_finished()
 {
     int finished;
 
@@ -296,7 +296,7 @@ int share_opponent_change(int *character, sts_deck *added, sts_deck *removed)
 }
 
 /* The character a change is sent with: the run deck's, or 0 if none is in use. */
-static int own_character(void)
+static int own_character()
 {
     int character = run_deck_character();
 
@@ -322,7 +322,7 @@ static void own_change(sts_deck *added, sts_deck *removed, int *side, int *match
         sts_deck_changes(&own_deck, &run_deck, added, removed);
 }
 
-void share_note_opponent_left(void)
+void share_note_opponent_left()
 {
     DWORD now = GetTickCount();
 
@@ -336,7 +336,7 @@ int share_opponent_left_since(DWORD since, DWORD grace)
     return left_at && (LONG)(left_at - since) >= 0 && GetTickCount() - left_at >= grace;
 }
 
-int share_own_side(void)
+int share_own_side()
 {
     return SokuLib::mainMode == SokuLib::BATTLE_MODE_VSCLIENT ? 0 : 1;
 }
@@ -366,7 +366,7 @@ int share_own_change(int *character, sts_deck *added, sts_deck *removed)
     return added->count > 0 || removed->count > 0;
 }
 
-void share_send_finished(void)
+void share_send_finished()
 {
     peer_deck_change change;
     int match;
@@ -500,7 +500,7 @@ static void add_cards(int side, int character, const sts_deck *cards, int added)
 
 /* What to show at the start of a match: the changes worked out from the decks, for each player whose own
  * change did not arrive. */
-static void build_notice(void)
+static void build_notice()
 {
     int side;
 
@@ -589,7 +589,7 @@ static void draw_cards(int strength)
     }
 }
 
-void spectator_render_battle(void)
+void spectator_render_battle()
 {
     DWORD now = GetTickCount();
     DWORD elapsed;

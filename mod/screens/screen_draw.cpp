@@ -36,7 +36,7 @@ static void init_font(SokuLib::SWRFont &font, int height, int weight)
     font.setIndirect(desc);
 }
 
-static void ensure_fonts(void)
+static void ensure_fonts()
 {
     if (g_fonts_ready)
         return;
@@ -76,7 +76,7 @@ static int hint_state(unsigned *color)
     return in_use;
 }
 
-void screen_render_title_hint(void)
+void screen_render_title_hint()
 {
     static Sprite lines[3];
     static int shown_for = -2;
@@ -133,12 +133,12 @@ void screen_render_title_hint(void)
         lines[wau].draw();
 }
 
-SokuLib::SWRFont &big_font(void)
+SokuLib::SWRFont &big_font()
 {
     return g_font_big;
 }
 
-SokuLib::SWRFont &small_font(void)
+SokuLib::SWRFont &small_font()
 {
     return g_font_small;
 }
@@ -384,7 +384,7 @@ static int g_inputs_ready = 0;
 static input_draw g_input_draws[STS_OFFER_MAX + 1];
 static int g_input_draw_count = 0;
 
-static void load_skill_input_images(void)
+static void load_skill_input_images()
 {
     int wau;
 
@@ -453,7 +453,7 @@ static size_t take_line(const char *text, int cols, int at_spaces, char *out)
 /* The game stores card descriptions in rows of a fixed number of bytes, padded with spaces where a
  * sentence ends early: 36 in the English translation, 30 (15 full-width characters) in Japanese.
  * Splitting at the same width puts each sentence where the game's deck editor shows it. */
-int description_row_bytes(void)
+int description_row_bytes()
 {
     return game_is_japanese() ? 30 : 36;
 }
@@ -590,7 +590,7 @@ void add_card_details(int character, uint16_t id, int pos_y)
                     COLOR_WHITE);
 }
 
-static void rebuild(void)
+static void rebuild()
 {
     ensure_fonts();
     g_label_count = 0;
@@ -786,7 +786,7 @@ void draw_scrollbar(int pos_y, int height, int shown, int total, int top)
 }
 
 /* What each screen draws under its text: the cursor, card images, and scrollbars. */
-static void draw_screen_parts(void)
+static void draw_screen_parts()
 {
     switch (g_state) {
     case ST_CHOOSE:
@@ -874,7 +874,7 @@ static void draw_warning(warning_line *warning, const char *text, int bottom)
     warning->line.draw();
 }
 
-void screen_render_peer_warnings(void)
+void screen_render_peer_warnings()
 {
     static warning_line version;
     static warning_line rules;

@@ -215,7 +215,7 @@ static int build_menu_rows(int menu, settings_row *rows)
     return g_build_count;
 }
 
-static void build_rows(void)
+static void build_rows()
 {
     g_settings_row_count = g_settings_menu >= 0 ? build_menu_rows(g_settings_menu, g_settings_rows) : 0;
 }
@@ -279,7 +279,7 @@ static void settings_value_text(const settings_row *row, char *out, size_t size)
 }
 
 /* The deck slot the settings being edited name, 1 to 4. */
-static int edited_run_deck(void)
+static int edited_run_deck()
 {
     return g_settings_edit.run_deck;
 }
@@ -296,7 +296,7 @@ static int settings_row_changed(const settings_row *row)
     return strcmp(before, now) != 0;
 }
 
-static int has_unsaved_changes(void)
+static int has_unsaved_changes()
 {
     return !sts_settings_equal(&g_settings_edit, &g_settings_file);
 }
@@ -325,7 +325,7 @@ static int read_settings_file(sts_settings *out)
     return 0;
 }
 
-static void scroll_to_cursor(void)
+static void scroll_to_cursor()
 {
     if (g_cursor < g_settings_top)
         g_settings_top = g_cursor;
@@ -333,7 +333,7 @@ static void scroll_to_cursor(void)
         g_settings_top = g_cursor - SETTINGS_VISIBLE_ROWS + 1;
 }
 
-void open_settings(void)
+void open_settings()
 {
     g_error[0] = 0;
     g_status[0] = 0;
@@ -354,7 +354,7 @@ void open_settings(void)
 }
 
 /* Rebuilds the list, which depends on the settings, keeping the cursor on the same setting. */
-static void rebuild_rows_keeping_cursor(void)
+static void rebuild_rows_keeping_cursor()
 {
     const char *section = g_settings_rows[g_cursor].section;
     const char *key = g_settings_rows[g_cursor].key;
@@ -427,7 +427,7 @@ static void change_setting(int direction)
     g_dirty = 1;
 }
 
-static void reset_setting(void)
+static void reset_setting()
 {
     const settings_row *row = &g_settings_rows[g_cursor];
     sts_settings defaults;
@@ -484,7 +484,7 @@ static void describe_problem(sts_settings_problem problem, const sts_settings_pr
 
 /* After new rules: the run in use stops if they changed its rules, as it does at start-up, and
  * a run stopped that way comes back if they match its rules again. */
-static void apply_rules_to_player_run(void)
+static void apply_rules_to_player_run()
 {
     char path[MAX_PATH + 96];
     static sts_run run;
@@ -511,7 +511,7 @@ static void apply_rules_to_player_run(void)
 
 /* New rules reach the run each player has in use: it stops if it no longer follows them, and a run
  * stopped for its rules comes back if they are changed back. */
-static void apply_rules_to_active_run(void)
+static void apply_rules_to_active_run()
 {
     int selected = g_player;
     int player;
@@ -565,7 +565,7 @@ static int list_affected_runs(uint32_t new_hash)
     return count;
 }
 
-static int write_settings_file(void)
+static int write_settings_file()
 {
     char path[MAX_PATH + 32];
     char temporary[MAX_PATH + 40];
@@ -700,7 +700,7 @@ int runs_following_other_rules(const sts_settings *rules)
     return list_affected_runs(sts_settings_hash(&changed));
 }
 
-const char *settings_affected_runs(void)
+const char *settings_affected_runs()
 {
     return g_settings_affected;
 }
@@ -715,7 +715,7 @@ typedef struct {
 static rule_change g_rule_changes[RULE_CHANGE_MAX];
 static int g_rule_change_count = 0;
 
-int rule_table_line_count(void)
+int rule_table_line_count()
 {
     int wau;
     int count = 0;
@@ -822,7 +822,7 @@ int restore_rules(const sts_settings *rules)
     return 1;
 }
 
-static void leave_settings(void)
+static void leave_settings()
 {
     if (has_unsaved_changes() && !g_settings_leave_armed) {
         g_settings_leave_armed = 1;
@@ -850,7 +850,7 @@ static void open_menu(int menu)
 }
 
 /* Back from a menu to the list of menus, keeping its changes until they are saved. */
-static void close_menu(void)
+static void close_menu()
 {
     g_cursor = g_settings_menu;
     g_settings_menu = -1;
@@ -871,7 +871,7 @@ static unsigned char g_key_was_down[256];
 static int g_backspace_frames = 0;   /* how long Backspace has been held, for deleting while held */
 static int g_backspace_waiting = 0;  /* held when the box opened, so not counted until let go */
 
-const char *text_entry_key(void)
+const char *text_entry_key()
 {
     return g_text_entry_key;
 }
@@ -909,7 +909,7 @@ static int key_pressed(int key)
     return pressed;
 }
 
-static int typing_number(void)
+static int typing_number()
 {
     return g_text_entry_key && strcmp(g_text_entry_key, "ends_after") == 0;
 }
@@ -935,7 +935,7 @@ static void add_typed_letter(char letter)
 
 /* Letters as typed (seeds tell capitals from small letters), digits, - and _; only digits for a
  * number. Enter keeps it, Esc leaves it as it was. A number cannot be left empty. */
-void text_entry_update(void)
+void text_entry_update()
 {
     DWORD process = 0;
     int key;
@@ -986,7 +986,7 @@ void text_entry_update(void)
 }
 
 /* The key of the setting under the cursor if it is typed, or NULL. */
-static const char *settings_typed_row(void)
+static const char *settings_typed_row()
 {
     const char *key;
 
@@ -1112,7 +1112,7 @@ static int is_deck_slot_row(const settings_row *row)
 }
 
 /* The title, and the list of menus or the open menu's settings, with what changed marked in gold. */
-static void add_settings_list(void)
+static void add_settings_list()
 {
     char line[256];
     char value[128];
@@ -1152,7 +1152,7 @@ static void add_settings_list(void)
 }
 
 /* Saving would change the rules of saved runs: which ones, and the choice. */
-static void add_settings_confirm(void)
+static void add_settings_confirm()
 {
     char line[256];
 
@@ -1182,7 +1182,7 @@ static int add_settings_error(int help_bottom)
 }
 
 /* The text box for the seed or a number, in place of the help while it is open. */
-static void add_text_entry(void)
+static void add_text_entry()
 {
     int number = strcmp(text_entry_key(), "ends_after") == 0;
     char line[256];
@@ -1226,7 +1226,7 @@ static void add_setting_help(int help_bottom)
                 line);
 }
 
-void settings_rebuild(void)
+void settings_rebuild()
 {
     char line[256];
     int help_bottom = SETTINGS_HELP_Y + 4 * 17;
@@ -1255,7 +1255,7 @@ void settings_rebuild(void)
 
 /* The icon of the slot the deck setting names, on its row if it is in view. The five icons sit side by
  * side or one above another; the image's shape says which. */
-static void draw_deck_slot_icon(void)
+static void draw_deck_slot_icon()
 {
     static Sprite icons;
     static int loaded = -1;
@@ -1302,7 +1302,7 @@ static void draw_deck_slot_icon(void)
     }
 }
 
-static void draw_settings_cursor(void)
+static void draw_settings_cursor()
 {
     int row = g_cursor - g_settings_top;
 
@@ -1316,7 +1316,7 @@ static void draw_settings_cursor(void)
                    g_settings_row_count, g_settings_top);
 }
 
-void settings_draw(void)
+void settings_draw()
 {
     draw_settings_cursor();
     draw_deck_slot_icon();

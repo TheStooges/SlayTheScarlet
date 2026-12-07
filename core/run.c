@@ -424,6 +424,53 @@ sts_run_status sts_run_reward_pick(sts_run *run, const sts_card_db *db, const st
     return STS_RUN_OK;
 }
 
+/* A random type of those in mask, or -1 if it has none. */
+static int random_type_of(sts_rng *rng, unsigned mask)
+{
+    int types[3];
+    int type_count = 0;
+
+    for (int wau = 0; wau < 3; wau++)
+        if (mask & STS_TYPE_BIT(wau))
+            types[type_count++] = wau;
+    if (type_count == 0)
+        return -1;
+    return types[sts_rng_below(rng, (uint32_t)type_count)];
+}
+
+/* For REPLACE by choice, the offer's copies of cards that leave, into remove_ids: the cards chosen, then
+ * random others that can leave (not the card coming in, and not a copy already chosen). Returns 0 if a
+ * chosen card cannot leave or too few others can. */
+static int removals_on_time_out(const sts_deck *deck, const sts_offer *offer, const uint16_t *chosen_ids,
+                                int chosen_count, sts_rng *rng, uint16_t *remove_ids)
+{
+    int candidates[STS_MAX_DECK];
+    int candidate_count = 0;
+
+    if (chosen_count < 0 || chosen_count > offer->copies)
+        return 0;
+    for (int wau = 0; wau < deck->count; wau++)
+        if (deck->ids[wau] != offer->id)
+            candidates[candidate_count++] = wau;
+    for (int wau = 0; wau < chosen_count; wau++) {
+        int j = 0;
+        while (j < candidate_count && deck->ids[candidates[j]] != chosen_ids[wau])
+            j++;
+        if (j == candidate_count)
+            return 0;
+        remove_ids[wau] = chosen_ids[wau];
+        candidates[j] = candidates[--candidate_count];
+    }
+    for (int wau = chosen_count; wau < offer->copies; wau++) {
+        if (candidate_count == 0)
+            return 0;
+        int j = (int)sts_rng_below(rng, (uint32_t)candidate_count);
+        remove_ids[wau] = deck->ids[candidates[j]];
+        candidates[j] = candidates[--candidate_count];
+    }
+    return 1;
+}
+
 sts_run_status sts_run_reward_time_out(sts_run *run, const sts_card_db *db, const sts_settings *settings,
                                        int index, const uint16_t *chosen_ids, int chosen_count, int type)
 {
@@ -442,47 +489,17 @@ sts_run_status sts_run_reward_time_out(sts_run *run, const sts_card_db *db, cons
     if (settings->reward.replace == STS_REPLACE_BY_TYPE) {
         unsigned mask = sts_replace_types_available(db, run->character, &run->deck, offer->id, offer->copies);
 
-        if (type < 0 || !(mask & STS_TYPE_BIT(type))) {
-            int type_count = 0;
-            int types[3];
-            for (int wau = 0; wau < 3; wau++)
-                if (mask & STS_TYPE_BIT(wau))
-                    types[type_count++] = wau;
-            if (type_count == 0)
-                return STS_RUN_BAD_CHOICE;
-            type = types[sts_rng_below(&run->rng, (uint32_t)type_count)];
-        }
+        if (type < 0 || !(mask & STS_TYPE_BIT(type)))
+            type = random_type_of(&run->rng, mask);
+        if (type < 0)
+            return STS_RUN_BAD_CHOICE;
         choice.type = type;
         return sts_run_reward_pick(run, db, settings, index, &choice);
     }
 
-    /* By choice: the cards chosen, then random others that can leave (not the card coming in, and not a
-     * copy already chosen). */
-    if (chosen_count < 0 || chosen_count > offer->copies)
-        return STS_RUN_BAD_CHOICE;
     uint16_t remove_ids[STS_MAX_DECK];
-    int candidates[STS_MAX_DECK];
-    int candidate_count = 0;
-    for (int wau = 0; wau < run->deck.count; wau++)
-        if (run->deck.ids[wau] != offer->id)
-            candidates[candidate_count++] = wau;
-    for (int wau = 0; wau < chosen_count; wau++) {
-        int j;
-        for (j = 0; j < candidate_count; j++)
-            if (run->deck.ids[candidates[j]] == chosen_ids[wau])
-                break;
-        if (j == candidate_count)
-            return STS_RUN_BAD_CHOICE;
-        remove_ids[wau] = chosen_ids[wau];
-        candidates[j] = candidates[--candidate_count];
-    }
-    for (int wau = chosen_count; wau < offer->copies; wau++) {
-        if (candidate_count == 0)
-            return STS_RUN_BAD_CHOICE;
-        int j = (int)sts_rng_below(&run->rng, (uint32_t)candidate_count);
-        remove_ids[wau] = run->deck.ids[candidates[j]];
-        candidates[j] = candidates[--candidate_count];
-    }
+    if (!removals_on_time_out(&run->deck, offer, chosen_ids, chosen_count, &run->rng, remove_ids))
+        return STS_RUN_BAD_CHOICE;
     choice.remove_ids = remove_ids;
     choice.remove_count = offer->copies;
     return sts_run_reward_pick(run, db, settings, index, &choice);
@@ -714,30 +731,76 @@ static int parse_run_details(reader *stream, sts_run *out)
     return 1;
 }
 
-sts_run_status sts_run_parse(const char *text, size_t len, sts_run *out)
+/* 1 if the save ends in its checksum line and the checksum matches the text before it, whose length
+ * goes into *body. */
+static int checksum_matches(const char *text, size_t len, size_t *body)
 {
     char line[CHECK_LINE_SIZE + 1];
     reader stream;
     uint32_t stored;
+
+    if (len < CHECK_LINE_SIZE)
+        return 0;
+    *body = len - CHECK_LINE_SIZE;
+    memcpy(line, text + *body, CHECK_LINE_SIZE);
+    line[CHECK_LINE_SIZE] = 0;
+    stream.cursor = line;
+    stream.end = line + CHECK_LINE_SIZE;
+    if (line[CHECK_LINE_SIZE - 1] != '\n' || !expect(&stream, "check") || !read_hex32(&stream, &stored))
+        return 0;
+    return stored == sts_fnv1a(STS_FNV_START, text, *body);
+}
+
+/* The deck, the offers on screen and the rewards owed. */
+static int parse_run_cards(reader *stream, sts_run *out)
+{
+    int count;
+    int value;
+
+    if (!expect(stream, "deck") || !read_int(stream, STS_MAX_DECK, &count))
+        return 0;
+    for (int wau = 0; wau < count; wau++) {
+        if (!read_int(stream, 0xFFFF, &value))
+            return 0;
+        out->deck.ids[wau] = (uint16_t)value;
+    }
+    out->deck.count = count;
+
+    if (!expect(stream, "offers") || !read_int(stream, STS_OFFER_MAX, &count))
+        return 0;
+    for (int wau = 0; wau < count; wau++) {
+        int type;
+        if (!read_int(stream, 0xFFFF, &value) || !read_int(stream, STS_CARD_SPELL, &type)
+            || !read_int(stream, STS_MAX_DECK, &out->offers[wau].copies))
+            return 0;
+        out->offers[wau].id = (uint16_t)value;
+        out->offers[wau].type = (uint8_t)type;
+    }
+    out->offer_count = count;
+
+    if (!expect(stream, "owed") || !read_int(stream, STS_RUN_OWED_MAX, &count))
+        return 0;
+    for (int wau = 0; wau < count; wau++) {
+        if (!read_int(stream, 1, &value) || !read_hex32(stream, &out->owed_roll[wau]))
+            return 0;
+        out->owed_won[wau] = (uint8_t)value;
+    }
+    out->owed_count = count;
+    return 1;
+}
+
+sts_run_status sts_run_parse(const char *text, size_t len, sts_run *out)
+{
+    reader stream;
+    size_t body;
     uint32_t state_high;
     uint32_t state_low;
     uint32_t inc_high;
     uint32_t inc_low;
     int version;
-    int count;
-    int value;
 
     /* The checksum goes first: nothing below can then be trusted to be merely damaged. */
-    if (len < CHECK_LINE_SIZE)
-        return STS_RUN_DAMAGED;
-    size_t body = len - CHECK_LINE_SIZE;
-    memcpy(line, text + body, CHECK_LINE_SIZE);
-    line[CHECK_LINE_SIZE] = 0;
-    stream.cursor = line;
-    stream.end = line + CHECK_LINE_SIZE;
-    if (line[CHECK_LINE_SIZE - 1] != '\n' || !expect(&stream, "check") || !read_hex32(&stream, &stored))
-        return STS_RUN_DAMAGED;
-    if (stored != sts_fnv1a(STS_FNV_START, text, body))
+    if (!checksum_matches(text, len, &body))
         return STS_RUN_DAMAGED;
 
     memset(out, 0, sizeof *out);
@@ -761,36 +824,7 @@ sts_run_status sts_run_parse(const char *text, size_t len, sts_run *out)
     out->rng.state = ((uint64_t)state_high << 32) | state_low;
     out->rng.inc = ((uint64_t)inc_high << 32) | inc_low;
 
-    if (!expect(&stream, "deck") || !read_int(&stream, STS_MAX_DECK, &count))
-        return STS_RUN_DAMAGED;
-    for (int wau = 0; wau < count; wau++) {
-        if (!read_int(&stream, 0xFFFF, &value))
-            return STS_RUN_DAMAGED;
-        out->deck.ids[wau] = (uint16_t)value;
-    }
-    out->deck.count = count;
-
-    if (!expect(&stream, "offers") || !read_int(&stream, STS_OFFER_MAX, &count))
-        return STS_RUN_DAMAGED;
-    for (int wau = 0; wau < count; wau++) {
-        int type;
-        if (!read_int(&stream, 0xFFFF, &value) || !read_int(&stream, STS_CARD_SPELL, &type)
-            || !read_int(&stream, STS_MAX_DECK, &out->offers[wau].copies))
-            return STS_RUN_DAMAGED;
-        out->offers[wau].id = (uint16_t)value;
-        out->offers[wau].type = (uint8_t)type;
-    }
-    out->offer_count = count;
-
-    if (!expect(&stream, "owed") || !read_int(&stream, STS_RUN_OWED_MAX, &count))
-        return STS_RUN_DAMAGED;
-    for (int wau = 0; wau < count; wau++) {
-        if (!read_int(&stream, 1, &value) || !read_hex32(&stream, &out->owed_roll[wau]))
-            return STS_RUN_DAMAGED;
-        out->owed_won[wau] = (uint8_t)value;
-    }
-    out->owed_count = count;
-    if (!parse_run_details(&stream, out))
+    if (!parse_run_cards(&stream, out) || !parse_run_details(&stream, out))
         return STS_RUN_DAMAGED;
     return STS_RUN_OK;
 }

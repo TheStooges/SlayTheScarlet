@@ -26,10 +26,10 @@ using SokuLib::DrawUtils::Sprite;
 
 /* The deck slot a run deck replaces, in memory only: [run] deck, a local choice and not a rule. 0 to 3
  * here, for Deck 1 to 4 (green, red, blue, yellow). */
-int run_deck_slot(void);
+int run_deck_slot();
 /* After the settings change: each player's run deck in use moves to the slot they now name, and the
  * real deck goes back in the old one. */
-void move_run_decks_to_setting(void);
+void move_run_decks_to_setting();
 
 /* Saves and state.txt live here, inside the DLL's folder: each profile's in a folder of its own, and
  * the gallery's state.txt at the top. */
@@ -135,38 +135,38 @@ void card_sounds_start(int owner, uint16_t id, int type, int delay, int outcomes
 /* Once a frame: on the draft and reward screens, plays the offer under the cursor once it has rested
  * there (first outcome only), and stops it on leaving them, unless card sounds are off in the
  * settings (which silence the gallery too). No other run screen plays sounds. */
-void card_sounds_follow_offers(void);
+void card_sounds_follow_offers();
 /* One of the game's shared sounds (data/se/NNN.wav), at once, loaded as the card sounds are; nothing
  * with the mod's sounds off. */
 void play_common_sound(int number);
 /* Card sounds play only with the mod's sounds on as well. */
-int card_sounds_on(void);
+int card_sounds_on();
 /* Cards also play once the cursor rests on them, not only on Use Card. */
-int card_sounds_automatic(void);
+int card_sounds_automatic();
 /* Use Card on the draft, a reward, or the deck screen: the card under the cursor plays its sounds at once. */
-void card_sounds_play_under_cursor(void);
+void card_sounds_play_under_cursor();
 /* Called for each press of Use Card on a card: returns 1 if its sounds may play. A Penny Saved pressed
  * more than five times in quick succession plays the guard crush sound instead and returns 0, and
  * then stays quiet a while, or until the cursor leaves it and comes back. */
 int card_sounds_use_card(int owner, uint16_t id);
-void card_sounds_stop(void);
-void card_sounds_tick(void);
-void card_sounds_release(void);
+void card_sounds_stop();
+void card_sounds_tick();
+void card_sounds_release();
 
 /* gallery.cpp: every card, by type and then by character, each playing its sounds. Only cards found in
  * a run are shown; the others are face down and silent. It rebuilds and draws its own screens. */
-void open_gallery(void);
+void open_gallery();
 void on_gallery_event(screen_event event);
-void gallery_rebuild(void);
-void gallery_draw(void);
+void gallery_rebuild();
+void gallery_draw();
 /* The character whose cards are shown, or -1 for the system cards. */
-int gallery_character(void);
+int gallery_character();
 
 /* run_data.cpp */
 void run_path(char *out, size_t size, int character);
 int run_file_exists(int character);
-int load_data(void);
-void save_run(void);
+int load_data();
+void save_run();
 extern char g_dir[MAX_PATH];
 extern int g_data_ok;
 extern sts_card_db g_db;
@@ -179,7 +179,7 @@ extern sts_run g_run;
 const char *tr(const char *english);
 const char *character_label(int character);
 /* 1 if the game runs in Japanese, 0 under the English translation (th123e). */
-int game_is_japanese(void);
+int game_is_japanese();
 
 /* screen_draw.cpp: a card's image, at its own size times scale. The character is whose card it is: the
  * same ID is a different card for each. Returns 0 if it could not be loaded. */
@@ -200,7 +200,7 @@ const card_text *find_text(uint16_t id);
 
 /* run_deck.cpp */
 void ids_text(char *out, size_t size, SokuLib::Dequeue<unsigned short> &deque);
-const char *blocking_mod(void);
+const char *blocking_mod();
 /* Cards that have been offered in a run (at the draft or after a match, taken or not), or were in a
  * starting deck, kept in
  * state.txt, for the gallery. note_found_offers records a run's offers (each save does);
@@ -209,21 +209,21 @@ const char *blocking_mod(void);
 void note_found_offers(const sts_run *run);
 /* A starting deck, when a run begins: its cards are never offered, so they are recorded this way. */
 void note_found_deck(int character, const sts_deck *deck);
-void note_found_from_saves(void);
+void note_found_from_saves();
 int card_found(int character, uint16_t id);
 /* Unlock the gallery shows every card in it, found or not, from then on; the counts of cards found
  * stay as they are. */
-int gallery_unlocked(void);
-void unlock_gallery(void);
+int gallery_unlocked();
+void unlock_gallery();
 /* How many runs of this character were started over under these rules, and counting one more. */
 int restart_count(int character, uint32_t rules_hash);
 void count_restart(int character, uint32_t rules_hash);
-void deactivate_run_deck(void);
-int activate_run_deck(void);
+void deactivate_run_deck();
+int activate_run_deck();
 /* Whether g_run's deck is the one in use. */
-int run_deck_in_use(void);
+int run_deck_in_use();
 /* The character whose run deck is in use, or -1. */
-int run_deck_character(void);
+int run_deck_character();
 /* Copies the run deck in use into out. Returns 0 if none is in use. */
 int run_deck_cards(sts_deck *out);
 /* The players (run_deck.cpp). The run in use and its state belong to the selected player, g_player;
@@ -236,32 +236,32 @@ const char *player_profile_name(int player);
 /* The selected player's runs folder, ending in a backslash. */
 void player_runs_folder(char *out, size_t size);
 /* Each title frame: notices a profile changed at the profile menu, and resumes each player's run. */
-void players_on_title_frame(void);
+void players_on_title_frame();
 /* Notes whether the game has replaced the selected player's run deck in its slot. */
 void note_slot_change(const char *where);
 /* Puts the selected player's run deck back in its slot if the game replaced it (with the player's deck,
  * possibly edited in the deck editor). */
 void keep_run_deck_in_place(const char *where);
-void suspend_run_deck_for_rules(void);
+void suspend_run_deck_for_rules();
 /* The run that was in use when its rules changed (at start-up or by new settings), or -1. Its deck is
  * not used until the player decides what to do about it. forget_rules_changed stops that, if it is
  * this character's run. */
-int rules_changed_character(void);
+int rules_changed_character();
 void forget_rules_changed(int character);
 
 /* match.cpp. A player's reward is due after a new match, or to show an offer that was already waiting
  * when the game started. The rest is about the selected player. */
 int match_reward_due(int player);
-int match_reward_is_new(void);
+int match_reward_is_new();
 /* The last finished match, from the run deck's side. */
-const sts_match_result *match_result(void);
+const sts_match_result *match_result();
 /* Takes the reward that was due. Returns 1 if it is for a new match. */
-int match_take_reward(void);
+int match_take_reward();
 /* The new match's reward is begun early (on the win quote): it stays due for the screen to show. */
-void match_reward_begun(void);
+void match_reward_begun();
 void match_owe_waiting_reward(int player);
 /* The match earned no offer: the result menu closes without appearing. */
-void match_earned_no_offer(void);
+void match_earned_no_offer();
 
 /* screen.cpp: what every screen shares. */
 extern screen_state g_state;
@@ -280,22 +280,22 @@ void move_card_grid(screen_event event, int count, int last_row_right);
 /* The column a card of that grid is drawn in. */
 int card_grid_column(int index, int count, int last_row_right);
 /* Pressing the third button twice gives up on a run: returns 1 on the second press. */
-int alt_twice(void);
+int alt_twice();
 
 /* run_screen.cpp: the run's screens (ST_DRAFT, ST_DECK, the ST_REWARD ones, ST_ROULETTE, ST_SWEEP),
  * and the reward flow after a match. */
 /* Shows g_run as its phase calls for: the draft, the deck or offers, or a finished run's score. */
-void enter_phase(void);
+void enter_phase();
 /* Starts a new run for this character, in place of any it has, and shows it. */
 void start_new_run(int character);
 /* The run just ended: its deck stops being used. */
-void on_run_finished(void);
+void on_run_finished();
 /* A character's run is going away (started over or deleted): one more started over under the rules
  * it was made under; its run deck stops being used, which puts the player's own deck back, and it no
  * longer waits on a rule change. */
 void discard_run(int character);
 /* Leaving the deck or score screen: it closes if it opened after a match, else the characters show. */
-void leave_deck_screen(void);
+void leave_deck_screen();
 /* Moves the cursor through the deck screen's grid. */
 void move_grid_cursor(screen_event event);
 /* Puts this deck in g_run for the deck screen to show, with no card marked; mark_deck_card marks one,
@@ -304,25 +304,25 @@ void show_deck_cards(const sts_deck *deck);
 void mark_deck_card(int index);
 /* What a reward changed, listed on the deck screen: worked out from the deck before it, or cleared. */
 void describe_deck_change(const sts_deck *before);
-void clear_deck_change(void);
+void clear_deck_change();
 /* Runs on the first title or character select frame after a finished match, and when the game
  * starts with an offer still waiting: each player whose run deck played gets their reward. */
-void maybe_start_reward(void);
+void maybe_start_reward();
 /* A match whose screen after it was skipped: its reward starts without a screen and is saved, so its
  * offers come up after the next match, as an owed reward's do. Player 1 only (online). */
-void record_skipped_reward(void);
+void record_skipped_reward();
 /* On the win quote: the reward starts at once, and waits for the screen after the match to show it. */
-void begin_reward_early(void);
-int reward_waits_for_screen(void);
+void begin_reward_early();
+int reward_waits_for_screen();
 /* Seconds left to take the reward on screen, or -1 if there is no limit or no reward. */
-int reward_seconds_left(void);
+int reward_seconds_left();
 /* Seconds before the deck screen after a reward moves on by itself, or -1. */
-int deck_seconds_left(void);
+int deck_seconds_left();
 /* Each frame: the animations, the reward's clock, and the deck screen's. */
-void run_tick(void);
+void run_tick();
 void on_run_event(screen_event event);
-void run_rebuild(void);
-void run_draw(void);
+void run_rebuild();
+void run_draw();
 
 /* settings_screen.cpp */
 const char *offers_off_screen(const sts_settings *settings);
@@ -330,7 +330,7 @@ const char *offers_off_screen(const sts_settings *settings);
  * it, named by settings_affected_runs. */
 int runs_following_other_rules(const sts_settings *rules);
 /* The runs the last runs_following_other_rules (or saving) found, as a list to show. */
-const char *settings_affected_runs(void);
+const char *settings_affected_runs();
 /* Writes these rules into settings.ini (the settings that are not rules stay as they are) and loads
  * it. Returns 0, with g_error set, if that fails. */
 int restore_rules(const sts_settings *rules);
@@ -340,63 +340,63 @@ void describe_rule_changes(const sts_settings *rules);
 /* The table of those changes: a heading for each menu, then its settings, with their values now and
  * under the run's rules. It scrolls when its lines are more than its rows: top is the first line in
  * view. */
-int rule_table_line_count(void);
+int rule_table_line_count();
 void add_rule_change_table(int top, int rows);
 #define RULE_TABLE_Y 107
 #define RULE_TABLE_ROW_H 19
-void open_settings(void);
+void open_settings();
 /* The text box for the seed and for the number a run ends after, typed into with the keyboard.
  * text_entry_key is the setting being typed, or NULL while the box is closed. While it is open, the
  * screen's buttons do nothing: text_entry_update reads the keys instead. */
-const char *text_entry_key(void);
-void text_entry_update(void);
+const char *text_entry_key();
+void text_entry_update();
 void on_settings_event(screen_event event);
 void on_settings_confirm_event(screen_event event);
 /* The settings screen rebuilds and draws itself. */
-void settings_rebuild(void);
-void settings_draw(void);
+void settings_rebuild();
+void settings_draw();
 
 /* choose_screen.cpp: the character menu (ST_CHOOSE). */
 /* Reads what each of the selected player's saved runs is doing, for the character menu. */
-void scan_saves(void);
+void scan_saves();
 /* Whether the character's saved run, as scan_saves last read it, is still played and was made under
  * these rules. */
 int saved_run_follows(int character, uint32_t rules_hash);
 /* Back to the character menu: on this entry, or on the character the screen was last opened for. */
 void go_to_chooser_at(int cursor);
-void go_to_chooser(void);
+void go_to_chooser();
 /* Each frame: moves the cursor of a random character's roulette on. */
-void choose_tick(void);
+void choose_tick();
 void on_choose_event(screen_event event);
-void choose_rebuild(void);
-void choose_draw(void);
+void choose_rebuild();
+void choose_draw();
 
 /* score_screen.cpp: a finished run (ST_SCORE), and its deck at each point on the deck screen. */
-void open_score(void);
+void open_score();
 /* The point of the run the deck screen shows for a finished run: a match's index in the history, -1
  * for the draft, or another value for the run's own deck. */
-int score_viewed_match(void);
+int score_viewed_match();
 /* Puts the run's own deck back, if the deck screen was showing an earlier one. */
-void stop_viewing_past_deck(void);
+void stop_viewing_past_deck();
 void on_finished_deck_event(screen_event event);
 void on_score_event(screen_event event);
-void score_rebuild(void);
-void score_draw(void);
+void score_rebuild();
+void score_draw();
 
 /* rules_screen.cpp: a run made under other rules (ST_RULES, ST_RULES_RESTORE). */
-void open_rules_screen(void);
+void open_rules_screen();
 void on_rules_event(screen_event event);
 void on_rules_restore_event(screen_event event);
-void rules_rebuild(void);
-void rules_draw(void);
+void rules_rebuild();
+void rules_draw();
 
 /* changes_screen.cpp: the Deck changes screens (ST_OPPONENT, ST_WATCH). opponent_tick runs each frame:
  * it waits for the opponent, and closes the screen when its time is up. */
-void opponent_tick(void);
+void opponent_tick();
 /* Seconds before the opponent's deck change closes by itself (only with a time limit), or -1. */
-int opponent_seconds_left(void);
+int opponent_seconds_left();
 void on_opponent_event(screen_event event);
-void changes_rebuild(void);
-void changes_draw(void);
+void changes_rebuild();
+void changes_draw();
 
 #endif

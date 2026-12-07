@@ -54,7 +54,7 @@ static int load_image(Sprite *sprite, const char *path)
     return 1;
 }
 
-static int load_images(void)
+static int load_images()
 {
     char path[96];
     int wau;

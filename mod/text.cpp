@@ -16,7 +16,7 @@ static int g_lang_loaded = 0;
 static int g_japanese = 0;
 
 /* 1 if any card name in the game's shared card table is not plain ASCII. */
-static int game_text_is_japanese(void)
+static int game_text_is_japanese()
 {
     SokuLib::CSVParser parser("data/csv/common/spellcard.csv");
 
@@ -60,7 +60,7 @@ static char *to_game_encoding(const char *text, size_t length, size_t *out_lengt
     return out;
 }
 
-static void load_language(void)
+static void load_language()
 {
     const char *code = "ja";
     size_t length = 0;
@@ -104,7 +104,7 @@ const char *tr(const char *english)
     return found ? found : english;
 }
 
-int game_is_japanese(void)
+int game_is_japanese()
 {
     if (!g_lang_loaded)
         load_language();

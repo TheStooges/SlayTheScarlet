@@ -24,17 +24,17 @@ int match_reward_due(int player)
     return g_match_reward_due[player];
 }
 
-int match_reward_is_new(void)
+int match_reward_is_new()
 {
     return g_match_new[g_player];
 }
 
-const sts_match_result *match_result(void)
+const sts_match_result *match_result()
 {
     return &g_match_result[g_player];
 }
 
-int match_take_reward(void)
+int match_take_reward()
 {
     int new_match = g_match_new[g_player];
 
@@ -43,7 +43,7 @@ int match_take_reward(void)
     return new_match;
 }
 
-void match_reward_begun(void)
+void match_reward_begun()
 {
     g_match_new[g_player] = 0;
 }
@@ -53,14 +53,14 @@ void match_owe_waiting_reward(int player)
     g_match_reward_due[player] = 1;
 }
 
-void match_earned_no_offer(void)
+void match_earned_no_offer()
 {
     g_match_no_offer = 1;
 }
 
 /* The roll that picks the rarity of this match's rewards, the same for both players: online from the
  * match's seed, which the opponent's mod has too, and offline (both players on this machine) local. */
-static uint32_t match_tier_roll(void)
+static uint32_t match_tier_roll()
 {
     LARGE_INTEGER ticks;
     uint32_t seed;
@@ -74,7 +74,7 @@ static uint32_t match_tier_roll(void)
 
 /* Called when a scene after the battle starts: was that a finished match with a run deck? Each side
  * that played its player's run deck gets its own result and reward. */
-static void finish_match(void)
+static void finish_match()
 {
     int left = g_match_score_left;
     int right = g_match_score_right;
@@ -111,7 +111,7 @@ static void finish_match(void)
  * (Esc on the win quote), the match has not been counted yet: it is now, and player 1's reward is
  * started without a screen, so it waits with the run for the next one. After a screen that ran
  * normally this finds nothing to do. */
-void deck_on_skipped_result(void)
+void deck_on_skipped_result()
 {
     int selected = g_player;
 
@@ -134,7 +134,7 @@ void deck_on_skipped_result(void)
 #define KEY_HELD_FRAMES 0x8998D8u
 #define SCAN_ESCAPE 1
 
-int deck_on_win_quote_frame(void)
+int deck_on_win_quote_frame()
 {
     static int in_quote = 0;
     static int moving_on = 0;
@@ -176,14 +176,14 @@ int deck_on_win_quote_frame(void)
     return moving_on;
 }
 
-void deck_on_result_frame(void)
+void deck_on_result_frame()
 {
     finish_match();
     maybe_start_reward();
 }
 
 /* Only changes: the menu returns the same value on every frame of its exit fade. */
-int deck_take_result_skip(void)
+int deck_take_result_skip()
 {
     int skip = g_match_no_offer;
 
@@ -200,7 +200,7 @@ void deck_log_result_close(int result)
     last = result;
 }
 
-void deck_on_title_frame(void)
+void deck_on_title_frame()
 {
     int selected = g_player;
     int player;
@@ -218,7 +218,7 @@ void deck_on_title_frame(void)
 /* Online, only player 1's deck is kept up: player 2 never plays online. Pausing an online scene for a
  * late reward could stall the connection, so a reward that did not reach the screen after the match
  * waits for the title. */
-void deck_on_net_select_frame(void)
+void deck_on_net_select_frame()
 {
     int selected = g_player;
 
@@ -228,7 +228,7 @@ void deck_on_net_select_frame(void)
 }
 
 /* Character select is the point a write is known to reach the next match. */
-void deck_on_select_frame(void)
+void deck_on_select_frame()
 {
     static DWORD last_tick = 0;
     DWORD now = GetTickCount();
@@ -278,7 +278,7 @@ static int log_battle_side(const char *name, int character, int deck_slot, SokuL
     return 0;
 }
 
-void deck_on_battle_frame(void)
+void deck_on_battle_frame()
 {
     static DWORD last_tick = 0;
     DWORD now = GetTickCount();

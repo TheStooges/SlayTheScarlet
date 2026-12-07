@@ -32,7 +32,7 @@ int run_file_exists(int character)
     return GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES;
 }
 
-int load_data(void)
+int load_data()
 {
     char path[MAX_PATH + 96];
     int line = 0;
@@ -92,7 +92,7 @@ int load_data(void)
     return 1;
 }
 
-void save_run(void)
+void save_run()
 {
     char path[MAX_PATH + 96];
     sts_run_status status;

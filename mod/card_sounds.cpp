@@ -38,7 +38,7 @@ static int g_outcome = 0;       /* which of the card's outcomes, for a card whos
 static unsigned g_turns[STS_SOUNDS_MAX_ROWS];
 static sts_sound_play g_fallback;
 
-static int load_table(void)
+static int load_table()
 {
     size_t length = 0;
     const char *text;
@@ -91,12 +91,12 @@ static int sound_handle(int folder, int number)
     return handle;
 }
 
-int card_sounds_on(void)
+int card_sounds_on()
 {
     return g_settings.card_sounds != STS_CARD_SOUNDS_OFF;
 }
 
-int card_sounds_automatic(void)
+int card_sounds_automatic()
 {
     return g_settings.card_sounds == STS_CARD_SOUNDS_AUTOMATIC;
 }
@@ -146,7 +146,7 @@ void card_sounds_start(int owner, uint16_t id, int type, int delay, int outcomes
     g_elapsed = -1;
 }
 
-void card_sounds_stop(void)
+void card_sounds_stop()
 {
     g_plays = NULL;
     g_play_count = 0;
@@ -171,7 +171,7 @@ static unsigned g_coin_last_press = 0;
 static int g_coin_quiet = 0;
 static unsigned g_coin_quiet_until = 0;
 
-static int cursor_place(void)
+static int cursor_place()
 {
     return (int)g_state * 1000 + g_cursor;
 }
@@ -195,7 +195,7 @@ int card_sounds_use_card(int owner, uint16_t id)
     return 0;
 }
 
-void card_sounds_tick(void)
+void card_sounds_tick()
 {
     int wau;
 
@@ -243,7 +243,7 @@ static void start_run_card_sounds(uint16_t id, int delay)
                       card ? card->type : STS_CARD_SKILL, delay, 0);
 }
 
-void card_sounds_follow_offers(void)
+void card_sounds_follow_offers()
 {
     int on_offers = card_sounds_on() && (g_state == ST_DRAFT || g_state == ST_REWARD) && g_cursor >= 0
         && g_cursor < g_run.offer_count;
@@ -281,7 +281,7 @@ static void use_run_card(uint16_t id)
         start_run_card_sounds(id, 0);
 }
 
-void card_sounds_play_under_cursor(void)
+void card_sounds_play_under_cursor()
 {
     if (!card_sounds_on() || g_cursor < 0)
         return;
@@ -300,7 +300,7 @@ void play_common_sound(int number)
         SOUND_MANAGER->playSound(handle);
 }
 
-void card_sounds_release(void)
+void card_sounds_release()
 {
     int wau;
 

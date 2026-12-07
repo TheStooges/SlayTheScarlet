@@ -32,13 +32,13 @@ static int g_gallery_unlock_armed = 0;
 static int g_kind_cursor = 0;
 static int g_character_cursor = 0;
 
-static const sts_card *card_under_cursor(void)
+static const sts_card *card_under_cursor()
 {
     return g_cursor >= 0 && g_cursor < g_gallery_count ? &g_gallery_cards[g_cursor] : NULL;
 }
 
 /* Every card in the game has been offered in a run. */
-static int gallery_all_found(void)
+static int gallery_all_found()
 {
     int character;
     int wau;
@@ -54,7 +54,7 @@ static int gallery_all_found(void)
 }
 
 /* Unlock the gallery can still be chosen. */
-static int gallery_unlock_offered(void)
+static int gallery_unlock_offered()
 {
     return !gallery_unlocked() && !gallery_all_found();
 }
@@ -62,7 +62,7 @@ static int gallery_unlock_offered(void)
 /* The list fits on screen without scrolling when its third row is short enough to sit at the right,
  * beside the card details, which take the left (as the 21 system cards do). */
 #define GALLERY_BESIDE_MAX 3
-static int gallery_third_row_beside(void)
+static int gallery_third_row_beside()
 {
     int third_row = g_gallery_count - 2 * DECK_COLS;
 
@@ -145,7 +145,7 @@ static void open_cards(int character)
         play_card_under_cursor(SOUND_SETTLE_FRAMES);
 }
 
-static void open_kinds(void)
+static void open_kinds()
 {
     card_sounds_release();
     g_state = ST_GALLERY_KINDS;
@@ -154,7 +154,7 @@ static void open_kinds(void)
     g_dirty = 1;
 }
 
-void open_gallery(void)
+void open_gallery()
 {
     /* Only the card table is needed, so a problem in settings.ini does not keep it shut. Without the
      * table, load_data has already put the reason on screen. */
@@ -294,7 +294,7 @@ void on_gallery_event(screen_event event)
     }
 }
 
-int gallery_character(void)
+int gallery_character()
 {
     return g_gallery_character;
 }
@@ -307,7 +307,7 @@ int gallery_character(void)
 static Sprite g_gallery_art[STS_POOL_MAX_CARDS];
 static int g_has_gallery_art[STS_POOL_MAX_CARDS];
 
-static void load_gallery_art(void)
+static void load_gallery_art()
 {
     int character = g_gallery_character < 0 ? 0 : g_gallery_character;
     int wau;
@@ -383,7 +383,7 @@ static int count_of_kind(int character, int kind)
 /* The rows of the gallery's first screen. Unlock the gallery sits apart from the kinds of card. */
 #define GALLERY_KIND_Y(index) (70 + (index) * 44 + ((index) == GALLERY_UNLOCK_ROW ? 16 : 0))
 
-static void rebuild_gallery_kinds(void)
+static void rebuild_gallery_kinds()
 {
     char line[128];
     int kind;
@@ -423,7 +423,7 @@ static void rebuild_gallery_kinds(void)
     add_prompts(tr("Up/Down: choose"), line);
 }
 
-static void rebuild_gallery_characters(void)
+static void rebuild_gallery_characters()
 {
     char line[128];
     int character;
@@ -444,7 +444,7 @@ static void rebuild_gallery_characters(void)
 }
 
 /* The card under the cursor, as on the deck screen. */
-static void rebuild_gallery_cards(void)
+static void rebuild_gallery_cards()
 {
     char line[192];
     int character = g_gallery_character < 0 ? 0 : g_gallery_character;
@@ -477,7 +477,7 @@ static void rebuild_gallery_cards(void)
     add_prompts(tr("Arrows: inspect"), line);
 }
 
-void gallery_rebuild(void)
+void gallery_rebuild()
 {
     switch (g_state) {
     case ST_GALLERY_KINDS:      rebuild_gallery_kinds(); break;
@@ -491,7 +491,7 @@ void gallery_rebuild(void)
  * them when the third row sits beside the details. A card shown face up is outlined in its rarity's
  * colour, twice as thick under the cursor; one face down has only the cursor's box, so it does not give
  * its rarity away. */
-static void draw_gallery_cards(void)
+static void draw_gallery_cards()
 {
     int beside = gallery_third_row_beside();
     int top = !beside && g_cursor / DECK_COLS > 0 ? g_cursor / DECK_COLS - 1 : 0;
@@ -516,7 +516,7 @@ static void draw_gallery_cards(void)
     }
 }
 
-void gallery_draw(void)
+void gallery_draw()
 {
     switch (g_state) {
     case ST_GALLERY_KINDS:      draw_cursor_box(44, GALLERY_KIND_Y(g_cursor) - 6, 552, 38); break;

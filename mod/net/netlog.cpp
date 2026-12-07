@@ -167,16 +167,58 @@ static void log_replay_request(const unsigned char *packet, int len, int replies
     last_frame = frame;
 }
 
-static void analyze(const char *dir, const unsigned char *packet, int len)
+/* The first of each kind of packet: which kinds exist, and which are free for a mod to use. */
+static void log_first_of_kind(const char *dir, int sending, int type, int inner, int len)
 {
     static unsigned seen[128];
     static int seen_count = 0;
+    unsigned key = (unsigned)sending << 16 | (unsigned)type << 8 | (unsigned)(inner & 0xFF);
+    int wau = 0;
+
+    while (wau < seen_count && seen[wau] != key)
+        wau++;
+    if (wau < seen_count || seen_count >= 128)
+        return;
+    seen[seen_count++] = key;
+    if (inner >= 0)
+        slog("%s first packet of type 0x%02X, event 0x%02X, length %d", dir, type, inner, len);
+    else
+        slog("%s first packet of type 0x%02X, length %d", dir, type, len);
+}
+
+/* A GAME_MATCH packet. It is resent until acknowledged, so it is only logged when it changes. The
+ * host's carries the match's seed. */
+static void log_match_packet(const char *dir, int sending, const unsigned char *packet, int len)
+{
     static uint32_t last_match[2] = {0, 0};
+    uint32_t hash = hash_bytes(packet, len);
+
+    if (hash == last_match[sending])
+        return;
+    last_match[sending] = hash;
+    int offset = log_match_player(dir, "host", packet, len, 2);
+    if (offset >= 0)
+        offset = log_match_player(dir, "client", packet, len, offset);
+    if (offset < 0) {
+        slog("   did not fit the expected layout, length %d", len);
+        return;
+    }
+    if (offset + 7 > len)
+        return;
+    slog("   stage %d, music %d, match %d", packet[offset], packet[offset + 1], packet[offset + 6]);
+    /* After the stage and music bytes, the seed, little-endian. */
+    if (packet[0] == SokuLib::HOST_GAME) {
+        g_match_seed = (uint32_t)packet[offset + 2] | (uint32_t)packet[offset + 3] << 8
+                     | (uint32_t)packet[offset + 4] << 16 | (uint32_t)packet[offset + 5] << 24;
+        g_match_seed_known = 1;
+    }
+}
+
+static void analyze(const char *dir, const unsigned char *packet, int len)
+{
     int sending = dir[0] == 'S';
     int type;
     int inner = -1;
-    int wau;
-    unsigned key;
 
     if (len < 1)
         return;
@@ -185,18 +227,7 @@ static void analyze(const char *dir, const unsigned char *packet, int len)
         inner = packet[1];
 
     EnterCriticalSection(&g_lock);
-
-    /* The first of each kind of packet: which kinds exist, and which are free for a mod to use. */
-    key = (unsigned)sending << 16 | (unsigned)type << 8 | (unsigned)(inner & 0xFF);
-    for (wau = 0; wau < seen_count && seen[wau] != key; wau++) {}
-    if (wau == seen_count && seen_count < 128) {
-        seen[seen_count++] = key;
-        if (inner >= 0)
-            slog("%s first packet of type 0x%02X, event 0x%02X, length %d", dir, type, inner, len);
-        else
-            slog("%s first packet of type 0x%02X, length %d", dir, type, len);
-    }
-
+    log_first_of_kind(dir, sending, type, inner, len);
     if (sending && type == SokuLib::CLIENT_GAME && inner == SokuLib::GAME_REPLAY_REQUEST) {
         log_replay_request(packet, len, g_replies_since_request_line);
         if (len >= 7)
@@ -204,30 +235,8 @@ static void analyze(const char *dir, const unsigned char *packet, int len)
     }
     if (!sending && type == SokuLib::HOST_GAME && inner == SokuLib::GAME_REPLAY)
         g_replies_since_request_line++;
-
-    /* GAME_MATCH is resent until acknowledged, so only log it when it changes. */
     if (inner == SokuLib::GAME_MATCH) {
-        uint32_t hash = hash_bytes(packet, len);
-
-        if (hash != last_match[sending]) {
-            int offset = 2;
-
-            last_match[sending] = hash;
-            offset = log_match_player(dir, "host", packet, len, offset);
-            if (offset >= 0)
-                offset = log_match_player(dir, "client", packet, len, offset);
-            if (offset >= 0 && offset + 7 <= len) {
-                slog("   stage %d, music %d, match %d", packet[offset], packet[offset + 1], packet[offset + 6]);
-                /* After the stage and music bytes, the seed, little-endian. */
-                if (type == SokuLib::HOST_GAME) {
-                    g_match_seed = (uint32_t)packet[offset + 2] | (uint32_t)packet[offset + 3] << 8
-                                 | (uint32_t)packet[offset + 4] << 16 | (uint32_t)packet[offset + 5] << 24;
-                    g_match_seed_known = 1;
-                }
-            }
-            else if (offset < 0)
-                slog("   did not fit the expected layout, length %d", len);
-        }
+        log_match_packet(dir, sending, packet, len);
         if (sending)
             spectator_on_sent_match(packet, len);
         else
