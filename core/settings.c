@@ -368,7 +368,7 @@ static void write_number(const setting_ref *ref, int number) {
 }
 
 /* Sets a setting from its text in the file. The text may be changed. Returns 1, or 0 for a bad value. */
-static int set_from_text(const setting_ref *ref, char *value) {
+static int set_from_text(const setting_ref *ref, const char *value) {
     int number;
 
     switch (ref->kind) {
@@ -446,7 +446,7 @@ static void format_value(const setting_ref *ref, char *out, size_t size) {
 }
 
 /* Returns -1 for an unknown key, else success (1) or a bad value (0). */
-static int set_key(sts_settings *settings, const char *section, const char *key, char *value) {
+static int set_key(sts_settings *settings, const char *section, const char *key, const char *value) {
     setting_ref ref;
 
     if (!find_setting(settings, section, key, &ref))

@@ -118,8 +118,8 @@ static change_in_flight g_flights[2];
 static int g_seen[2];
 static int g_seen_serial[2];
 
-static void on_change(peer *from, const unsigned char *packet, int len);
-static void on_change_ack(peer *from, const unsigned char *packet, int len);
+static void on_change(const peer *from, const unsigned char *packet, int len);
+static void on_change_ack(const peer *from, const unsigned char *packet, int len);
 static int is_game_match(const unsigned char *packet, int len);
 static void stop_changes();
 static void pump_changes(DWORD now);
@@ -598,7 +598,7 @@ void peers_send_change(const peer_deck_change *change) {
     LeaveCriticalSection(&g_lock);
 }
 
-static void on_change(peer *from, const unsigned char *packet, int len) {
+static void on_change(const peer *from, const unsigned char *packet, int len) {
     unsigned char ack[CHANGE_ACK_LENGTH];
     peer_deck_change change;
     int offset;
@@ -633,7 +633,7 @@ static void on_change(peer *from, const unsigned char *packet, int len) {
     changes_on_received(&change);
 }
 
-static void on_change_ack(peer *from, const unsigned char *packet, int len) {
+static void on_change_ack(const peer *from, const unsigned char *packet, int len) {
     change_in_flight *flight;
 
     if (len < CHANGE_ACK_LENGTH)
