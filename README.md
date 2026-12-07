@@ -103,6 +103,7 @@ A card turns face up once it has been offered to you, taken or not. Its outline 
 grey for common, cyan for uncommon, gold for rare, and dark grey for the cards starting decks are
 made of.
 The gallery can be unlocked, if you prefer to have all cards available to you from the start.
+Cards you have not been offered yet then show without an outline, so you can still tell them apart.
 
 The Use Card button plays the sounds the card under the cursor makes in a match. This works on the
 offers, on the deck screen, and in the Gallery.
