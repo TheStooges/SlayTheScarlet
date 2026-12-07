@@ -57,6 +57,15 @@ static void test_draft_rare_limit(void) {
     CHECK(finish_draft(&run, &settings) == STS_RUN_OK && rare_cards(&run) > 10);
 }
 
+/* The tier a roll of 0 to 99 gives with the default reward weights: 60 common, 30 uncommon, 10 rare. */
+static int expected_tier(uint32_t roll) {
+    if (roll < 60)
+        return STS_RARITY_COMMON;
+    if (roll < 90)
+        return STS_RARITY_UNCOMMON;
+    return STS_RARITY_RARE;
+}
+
 /* A match's tier roll decides the rarity of the reward, for the players of that match alike, and an
  * owed reward keeps its own. */
 static void test_reward_tier_roll(void) {
@@ -72,7 +81,7 @@ static void test_reward_tier_roll(void) {
     result.won = 1;
     result.rounds_won = 2;
     for (uint32_t roll = 0; roll < 100; roll++) {
-        int expected = roll < 60 ? STS_RARITY_COMMON : roll < 90 ? STS_RARITY_UNCOMMON : STS_RARITY_RARE;
+        int expected = expected_tier(roll);
 
         ready_run(&first, &settings, 0, 11);
         ready_run(&second, &settings, 16, 12);
@@ -1479,6 +1488,15 @@ void test_run_save(void) {
     test_save_files(&run);
 }
 
+/* The first card type in mask (system, then skill), or spell if it has neither. */
+static int first_type_in(unsigned mask) {
+    if (mask & STS_TYPE_BIT(STS_CARD_SYSTEM))
+        return STS_CARD_SYSTEM;
+    if (mask & STS_TYPE_BIT(STS_CARD_SKILL))
+        return STS_CARD_SKILL;
+    return STS_CARD_SPELL;
+}
+
 /* A whole run, saved and reloaded after every step, stays legal in every mode. */
 void test_run_endurance(void) {
     static const char *const inis[] = {
@@ -1534,7 +1552,7 @@ void test_run_endurance(void) {
                     } else if (settings.reward.replace == STS_REPLACE_BY_TYPE) {
                         unsigned mask = sts_replace_types_available(&g_db, character, &run.deck, run.offers[idx].id,
                                                                 run.offers[idx].copies);
-                        choice.type = (mask & 1u) ? 0 : (mask & 2u) ? 1 : 2;
+                        choice.type = first_type_in(mask);
                     }
                     if (sts_run_reward_pick(&run, &g_db, &settings, idx, &choice) != STS_RUN_OK)
                         violations++;

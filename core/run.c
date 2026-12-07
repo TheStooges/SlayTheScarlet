@@ -72,7 +72,9 @@ static int cards_gained(const sts_deck *more, const sts_deck *fewer, uint16_t *o
 }
 
 static int clamp_rounds(int rounds) {
-    return rounds < 0 ? 0 : rounds > 255 ? 255 : rounds;
+    if (rounds < 0)
+        return 0;
+    return rounds > 255 ? 255 : rounds;
 }
 
 /* A match is played: it joins the totals and the history. */

@@ -48,8 +48,12 @@ static const named_value g_card_types[] = {
 
 static void apply_card_types(sts_offer_settings *offer_settings, int card_types) {
     offer_settings->type_mask = STS_TYPE_ALL;
-    offer_settings->style = card_types == CARD_TYPES_RANDOM ? STS_OFFER_BY_CARD
-                          : card_types == CARD_TYPES_ONE_OF_EACH ? STS_OFFER_ONE_OF_EACH : STS_OFFER_WEIGHTED;
+    if (card_types == CARD_TYPES_RANDOM)
+        offer_settings->style = STS_OFFER_BY_CARD;
+    else if (card_types == CARD_TYPES_ONE_OF_EACH)
+        offer_settings->style = STS_OFFER_ONE_OF_EACH;
+    else
+        offer_settings->style = STS_OFFER_WEIGHTED;
     for (int type = 0; type < 3; type++)
         offer_settings->weights[type] = 1;
     if (card_types >= CARD_TYPES_MOSTLY_SYSTEM && card_types <= CARD_TYPES_MOSTLY_SPELL)
