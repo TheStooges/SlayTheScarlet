@@ -88,14 +88,18 @@ const sts_offer *roulette_offers(int *count)
 
 static int g_sweep_waiting = 0;
 static int g_sweep_candidate[MAX_DECK_ART];
-static sts_deck g_sweep_before, g_sweep_after;
+static sts_deck g_sweep_before;
+static sts_deck g_sweep_after;
 static int g_sweep_list[MAX_DECK_ART];      /* the cards that could leave, as grid positions in order */
 static int g_sweep_list_count = 0;
 static int g_sweep_targets[MAX_DECK_ART];   /* places in g_sweep_list of the cards that left, in order */
 static int g_sweep_target_count = 0;
 static int g_sweep_next = 0;                /* the next target */
 static int g_sweep_place = 0;               /* where the cursor is in g_sweep_list */
-static int g_sweep_steps = 0, g_sweep_step = 0, g_sweep_wait = 0, g_sweep_weights = 0;
+static int g_sweep_steps = 0;
+static int g_sweep_step = 0;
+static int g_sweep_wait = 0;
+static int g_sweep_weights = 0;
 
 /* Steps get longer towards the landing: their weights are d*d + 4*i*i, shared out over the frames. */
 static int sweep_gap(int step)
@@ -107,7 +111,8 @@ static int sweep_gap(int step)
 
 static void begin_sweep_segment(void)
 {
-    int minimum = g_sweep_next == 0 ? 10 : 4, wau;
+    int minimum = g_sweep_next == 0 ? 10 : 4;
+    int wau;
 
     g_sweep_steps = (g_sweep_targets[g_sweep_next] - g_sweep_place + g_sweep_list_count) % g_sweep_list_count;
     while (g_sweep_steps < minimum)
@@ -122,7 +127,11 @@ static void begin_sweep_segment(void)
 int sweep_prepare(const sts_deck *before, const deck_change *removed, int removed_count, uint16_t incoming)
 {
     int used[MAX_DECK_ART] = {0};
-    int change, copy, wau, by_type = g_settings.reward.replace == STS_REPLACE_BY_TYPE, leaving_type = -1;
+    int change;
+    int copy;
+    int wau;
+    int by_type = g_settings.reward.replace == STS_REPLACE_BY_TYPE;
+    int leaving_type = -1;
 
     g_sweep_waiting = 0;
     if (!g_settings.reward_roulette || removed_count == 0 || before->count > MAX_DECK_ART)

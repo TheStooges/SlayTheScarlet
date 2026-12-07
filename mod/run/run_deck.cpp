@@ -55,7 +55,8 @@ static SokuLib::Dequeue<unsigned short> &active_slot(void)
 
 int deck_is_active(const unsigned short *ids, int count)
 {
-    static sts_deck given, expected;
+    static sts_deck given;
+    static sts_deck expected;
     int wau;
 
     if (!g_active || count != g_active_deck.count)
@@ -160,7 +161,8 @@ static int g_gallery_state_loaded = 0;
  * one step, so a failed write cannot leave half a file. */
 static void write_state_into(const sts_state *state, const char *folder)
 {
-    char path[MAX_PATH + 96], temporary[MAX_PATH + 104];
+    char path[MAX_PATH + 96];
+    char temporary[MAX_PATH + 104];
     static char text[STS_STATE_TEXT_MAX];
     size_t length = sts_state_serialize(state, text, sizeof text);
     FILE *file;
@@ -252,7 +254,8 @@ static int found_set(int character, uint16_t id)
 
 static int add_offers_found(int character, const sts_offer *offers, int count)
 {
-    int changed = 0, wau;
+    int changed = 0;
+    int wau;
 
     for (wau = 0; wau < count; wau++)
         changed |= sts_state_add_found(&g_gallery_state, found_set(character, offers[wau].id), offers[wau].id);
@@ -272,7 +275,8 @@ static int add_run_offers_found(const sts_run *run)
 /* A starting deck's cards count as found too, as they are never offered. */
 static int add_deck_found(int character, const sts_deck *deck)
 {
-    int changed = 0, wau;
+    int changed = 0;
+    int wau;
 
     if (character < 0 || character >= STS_NUM_CHARACTERS)
         return 0;
@@ -299,7 +303,10 @@ void note_found_from_saves(void)
 {
     static sts_run run;
     char path[MAX_PATH + 96];
-    int character, changed = 0, player, selected = g_player;
+    int character;
+    int changed = 0;
+    int player;
+    int selected = g_player;
 
     load_gallery_state();
     /* Both players' runs: whichever profile they are on. */
@@ -566,8 +573,11 @@ static int g_resumed[RUN_PLAYERS];
 
 static void profile_key(int player, char *out)
 {
-    const char *file = "", *name, *character;
-    size_t length, used = 0;
+    const char *file = "";
+    const char *name;
+    const char *character;
+    size_t length;
+    size_t used = 0;
     int replaced = 0;
 
     __try {
@@ -634,8 +644,15 @@ void player_runs_folder(char *out, size_t size)
 
 /* Each player's values while the other is selected. */
 typedef struct {
-    int active, active_character, active_slot, slot_differs, rules_changed_character, have_real_deck, state_loaded;
-    sts_deck active_deck, real_deck;
+    int active;
+    int active_character;
+    int active_slot;
+    int slot_differs;
+    int rules_changed_character;
+    int have_real_deck;
+    int state_loaded;
+    sts_deck active_deck;
+    sts_deck real_deck;
     sts_state state;
 } player_values;
 static player_values g_stored[RUN_PLAYERS];
@@ -705,7 +722,8 @@ static void forget_player(int player)
 
 void players_on_title_frame(void)
 {
-    int selected = g_player, player;
+    int selected = g_player;
+    int player;
 
     for (player = 0; player < RUN_PLAYERS; player++) {
         char key[PROFILE_KEY_SIZE];
@@ -742,7 +760,8 @@ void players_on_title_frame(void)
 
 void move_run_decks_to_setting(void)
 {
-    int selected = g_player, player;
+    int selected = g_player;
+    int player;
     char why[96] = "";
 
     for (player = 0; player < RUN_PLAYERS; player++) {

@@ -31,7 +31,8 @@ int opponent_seconds_left(void)
 
 void opponent_tick(void)
 {
-    sts_deck added, removed;
+    sts_deck added;
+    sts_deck removed;
     int character;
 
     if (g_state != ST_OPPONENT)
@@ -74,7 +75,8 @@ void opponent_tick(void)
 typedef struct {
     int has;
     int character;
-    sts_deck added, removed;
+    sts_deck added;
+    sts_deck removed;
 } watch_side;
 static watch_side g_watch[2];
 
@@ -176,7 +178,8 @@ static void add_share_section(int player, int character, const sts_deck *added, 
                               const char *no_change)
 {
     int pos_y = SHARE_SECTION_Y(player);
-    char line[160], name[32];
+    char line[160];
+    char name[32];
     const char *shown_name;
 
     share_profile_name(player, name, sizeof name);
@@ -206,9 +209,11 @@ static void add_share_section(int player, int character, const sts_deck *added, 
 
 static void rebuild_opponent(void)
 {
-    sts_deck added, removed;
+    sts_deck added;
+    sts_deck removed;
     char line[160];
-    int character, player;
+    int character;
+    int player;
 
     memset(g_share_art_count, 0, sizeof g_share_art_count);
     if (!g_opponent_shown) {
@@ -234,8 +239,10 @@ static void rebuild_opponent(void)
  * takes no input: the battle starting closes it. */
 static void rebuild_watch(void)
 {
-    sts_deck added, removed;
-    int character, player;
+    sts_deck added;
+    sts_deck removed;
+    int character;
+    int player;
 
     memset(g_share_art_count, 0, sizeof g_share_art_count);
     add_label(tr("Deck changes"), big_font(), 20, 16, 600, 30, COLOR_WHITE);
@@ -247,14 +254,17 @@ static void rebuild_watch(void)
 
 void changes_draw(void)
 {
-    int player, kind, wau;
+    int player;
+    int kind;
+    int wau;
 
     for (player = 0; player < 2; player++) {
         for (kind = 0; kind < 2; kind++) {
             for (wau = 0; wau < g_share_art_count[player][kind]; wau++) {
                 Sprite *sprite = &g_share_art[player][kind][wau];
                 SokuLib::Vector2u size;
-                int pos_x = (kind ? SHARE_OUT_X : SHARE_IN_X) + wau * SHARE_PITCH_X, pos_y = SHARE_CARDS_Y(player);
+                int pos_x = (kind ? SHARE_OUT_X : SHARE_IN_X) + wau * SHARE_PITCH_X;
+                int pos_y = SHARE_CARDS_Y(player);
 
                 if (!g_share_art_loaded[player][kind][wau])
                     continue;

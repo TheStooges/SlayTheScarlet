@@ -227,13 +227,17 @@ typedef enum { USE_CODE_ONLY, USE_PREFERENCE, USE_RULE } setting_use;
  * int through. A step range can narrow to another setting's value: no lower than min_from's, no
  * higher than max_from's. */
 typedef struct {
-    const char *section, *key;
+    const char *section;
+    const char *key;
     setting_use use;
     value_kind kind;
     size_t field;
     const named_value *names;   /* KIND_BOOL, KIND_NAMED, and KIND_CARD_TYPES */
-    int step_min, step_max, step_size;
-    size_t min_from, max_from;
+    int step_min;
+    int step_max;
+    int step_size;
+    size_t min_from;
+    size_t max_from;
 } setting_def;
 
 #define INT_SETTING(section, key, use, member, low, high) \
@@ -327,7 +331,9 @@ typedef struct {
     value_kind kind;
     void *field;                /* int (or an enum, which is int-sized), sts_offer_settings, or a seed */
     const named_value *names;
-    int step_min, step_max, step_size;
+    int step_min;
+    int step_max;
+    int step_size;
 } setting_ref;
 
 /* Enum fields are read and written as int. */
@@ -525,7 +531,8 @@ static sts_settings_status parse_text(const char *text, size_t len, sts_settings
 
     while (pos < len) {
         char line[MAX_LINE];
-        size_t length, start = sts_next_line(text, len, &pos, &length);
+        size_t length;
+        size_t start = sts_next_line(text, len, &pos, &length);
 
         line_no++;
         if (length >= MAX_LINE) {
@@ -873,7 +880,8 @@ int sts_settings_step(sts_settings *settings, const char *section, const char *k
     switch (ref.kind) {
     case KIND_INT: {
         int size = ref.step_size > 0 ? ref.step_size : 1;
-        int before = read_number(&ref), number = before;
+        int before = read_number(&ref);
+        int number = before;
 
         /* A value between steps, from the file, moves onto the next step in that direction. */
         if (number % size != 0)
@@ -891,7 +899,8 @@ int sts_settings_step(sts_settings *settings, const char *section, const char *k
     }
     case KIND_BOOL:
     case KIND_NAMED: {
-        int number = read_number(&ref), current = 0;
+        int number = read_number(&ref);
+        int current = 0;
 
         for (count = 0; ref.names[count].name; count++)
             if (ref.names[count].value == number)
@@ -918,7 +927,8 @@ int sts_settings_step(sts_settings *settings, const char *section, const char *k
 
 int sts_settings_equal(const sts_settings *first, const sts_settings *second)
 {
-    char first_value[VALUE_SIZE], second_value[VALUE_SIZE];
+    char first_value[VALUE_SIZE];
+    char second_value[VALUE_SIZE];
 
     for (int wau = 0; wau < SETTING_COUNT; wau++) {
         const setting_def *def = &g_setting_defs[wau];
@@ -964,7 +974,8 @@ sts_settings_status sts_settings_set_rule(sts_settings *settings, const char *te
 {
     const char *dot = strchr(text, '.');
     const char *equals = dot ? strchr(dot, '=') : NULL;
-    char section[KEY_NAME_SIZE], key[KEY_NAME_SIZE];
+    char section[KEY_NAME_SIZE];
+    char key[KEY_NAME_SIZE];
 
     if (!dot || !equals || (size_t)(dot - text) >= sizeof section || (size_t)(equals - dot - 1) >= sizeof key)
         return STS_SETTINGS_UNKNOWN_KEY;
@@ -981,7 +992,9 @@ sts_settings_status sts_settings_set_rule(sts_settings *settings, const char *te
 /* One line of the text being rewritten: [start, end) without the newline, next is where the
  * following line starts. */
 typedef struct {
-    size_t start, end, next;
+    size_t start;
+    size_t end;
+    size_t next;
 } text_line;
 
 static void line_at(const char *text, size_t len, size_t pos, text_line *line)
@@ -1160,7 +1173,8 @@ char *sts_settings_rewrite(const char *text, size_t len, const sts_settings *set
     for (size_t pos = 0; pos < len;) {
         text_line line;
         char key[KEY_NAME_SIZE];
-        int index = -1, value_changed = 0;
+        int index = -1;
+        int value_changed = 0;
         char new_value[VALUE_SIZE];
 
         line_at(text, len, pos, &line);

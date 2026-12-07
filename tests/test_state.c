@@ -24,7 +24,8 @@ static int parse_text(const char *text, sts_state *out)
 
 void test_state(void)
 {
-    static sts_state state, loaded;
+    static sts_state state;
+    static sts_state loaded;
     static char text[STS_STATE_TEXT_MAX];
     sts_state_init(&state);
     CHECK(state.active == -1 && state.count == 0 && sts_state_restarts(&state, 3, 0x1234) == 0);

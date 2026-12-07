@@ -1,8 +1,10 @@
 /* Helpers shared by the test files, and the tests of core/util.c. */
 #include "test_util.h"
 
-int g_run, g_fail;
-int g_each_failures, g_each_first_line;
+int g_run;
+int g_fail;
+int g_each_failures;
+int g_each_first_line;
 const char *g_each_first_cond;
 sts_card_db g_db;
 
@@ -73,10 +75,16 @@ sts_rules open_rules(void)
 void test_util(void)
 {
     static const char lines[] = "first\r\n\nthird\nlast";
-    static const char digits[] = "123", zero[] = "0", bad[] = "12x", negative[] = "-1", large[] = "1000",
-                      pair[] = "42,7";
+    static const char digits[] = "123";
+    static const char zero[] = "0";
+    static const char bad[] = "12x";
+    static const char negative[] = "-1";
+    static const char large[] = "1000";
+    static const char pair[] = "42,7";
     char buf[8];
-    size_t pos = 0, length, offset = 0;
+    size_t pos = 0;
+    size_t length;
+    size_t offset = 0;
     int value = -1;
 
     CHECK(sts_parse_digits(digits, digits + 3, 999, &value) && value == 123);

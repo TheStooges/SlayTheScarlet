@@ -68,7 +68,8 @@ static int sound_handle(int folder, int number)
 {
     char path[64];
     const char *name = sts_sound_folder_name(folder);
-    int handle = 0, wau;
+    int handle = 0;
+    int wau;
 
     for (wau = 0; wau < g_loaded_count; wau++)
         if (g_loaded[wau].folder == folder && g_loaded[wau].number == number)
@@ -227,7 +228,10 @@ void card_sounds_tick(void)
 }
 
 /* The offer under the cursor on the draft and reward screens, so its sounds start when it changes. */
-static int g_offer_state = -1, g_offer_cursor = -1, g_offer_id = -1, g_offer_round = -1;
+static int g_offer_state = -1;
+static int g_offer_cursor = -1;
+static int g_offer_id = -1;
+static int g_offer_round = -1;
 
 /* One of the run character's cards plays after delay frames. Only the first of a card's outcomes:
  * Reisen's Elixir does not explode on an offer. */

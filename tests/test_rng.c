@@ -8,7 +8,8 @@ void test_rng(void)
     static const uint32_t expected[6] = {
         0xa15c02b7u, 0x7b47f409u, 0xba1d3330u, 0x83d2f293u, 0xbfa4784bu, 0xcbed606eu
     };
-    sts_rng rng_a, rng_b;
+    sts_rng rng_a;
+    sts_rng rng_b;
 
     sts_rng_seed(&rng_a, 42, 54);
     for (int wau = 0; wau < 6; wau++)

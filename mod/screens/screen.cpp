@@ -21,7 +21,9 @@ void set_error(const char *what, const char *detail)
  * the nearest card of a shorter last row when the column is past its end. The column is remembered
  * through that row, as the character menu does, so going down and back up returns to the same card. */
 static int g_grid_column = 0;
-static int g_grid_last_cursor = -1, g_grid_last_count = -1;   /* where the cursor was left */
+/* Where the cursor was left. */
+static int g_grid_last_cursor = -1;
+static int g_grid_last_count = -1;
 
 /* How many cards the grid's row starting at row_start holds. */
 static int grid_row_length(int row_start, int count)
@@ -31,14 +33,19 @@ static int grid_row_length(int row_start, int count)
 
 int card_grid_column(int index, int count, int last_row_right)
 {
-    int row_start = index / DECK_COLS * DECK_COLS, row_length = grid_row_length(row_start, count);
+    int row_start = index / DECK_COLS * DECK_COLS;
+    int row_length = grid_row_length(row_start, count);
 
     return index - row_start + (last_row_right ? DECK_COLS - row_length : 0);
 }
 
 void move_card_grid(screen_event event, int count, int last_row_right)
 {
-    int rows, row, row_start, row_length, place;
+    int rows;
+    int row;
+    int row_start;
+    int row_length;
+    int place;
 
     if (count <= 0)
         return;

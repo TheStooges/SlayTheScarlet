@@ -1,7 +1,9 @@
 /* Tests: Profile (.pf) files, including optional real files; see test_main.c. */
 #include "test_util.h"
 
-static sts_profile g_a, g_b;          /* static: a profile is ~41 KB */
+/* static: a profile is ~41 KB */
+static sts_profile g_a;
+static sts_profile g_b;
 static uint8_t g_buf[64 * 1024];
 
 void test_pf_synthetic_roundtrip(void)
@@ -63,7 +65,8 @@ void test_real_profile(void)
 {
     const char *path = getenv("STS_TEST_PF");
     sts_rules rules = sts_rules_vanilla();
-    size_t len = 0, consumed = 0;
+    size_t len = 0;
+    size_t consumed = 0;
     int bad = 0;
 
     if (!path) { printf("SKIP real profile (set STS_TEST_PF)\n"); return; }

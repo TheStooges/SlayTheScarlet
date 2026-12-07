@@ -11,7 +11,8 @@
 #define SCROLL_THUMB    0xC0FFE080u
 #define SCROLLBAR_X     616
 
-static SokuLib::SWRFont g_font_big, g_font_small;
+static SokuLib::SWRFont g_font_big;
+static SokuLib::SWRFont g_font_small;
 static int g_fonts_ready = 0;
 static Sprite g_labels[MAX_TEXTS];
 static int g_label_count = 0;
@@ -78,10 +79,16 @@ static int hint_state(unsigned *color)
 void screen_render_title_hint(void)
 {
     static Sprite lines[3];
-    static int shown_for = -2, line_count = 2;
+    static int shown_for = -2;
+    static int line_count = 2;
     const char *mod_in_the_way = blocking_mod();
-    int selected = g_player, first, second = -1, now, wau;
-    unsigned first_color, second_color = COLOR_GREY;
+    int selected = g_player;
+    int first;
+    int second = -1;
+    int now;
+    int wau;
+    unsigned first_color;
+    unsigned second_color = COLOR_GREY;
 
     select_player(0);
     first = hint_state(&first_color);
@@ -186,7 +193,8 @@ static int g_prompt_lit[PROMPT_KEYS];
 void screen_light_prompts(const SokuLib::KeyInput &input, int escape)
 {
     int held[PROMPT_KEYS];
-    int wau, changed = 0;
+    int wau;
+    int changed = 0;
 
     held[PROMPT_VERTICAL] = input.verticalAxis != 0;
     held[PROMPT_HORIZONTAL] = input.horizontalAxis != 0;
@@ -232,7 +240,8 @@ static int starts_with(const char *text, const char *start)
 /* Whether a prompt of the directions line is lit: by the arrows it names. */
 static int direction_lit(const char *part)
 {
-    int vertical = g_prompt_lit[PROMPT_VERTICAL] > 0, horizontal = g_prompt_lit[PROMPT_HORIZONTAL] > 0;
+    int vertical = g_prompt_lit[PROMPT_VERTICAL] > 0;
+    int horizontal = g_prompt_lit[PROMPT_HORIZONTAL] > 0;
 
     if (starts_with(part, tr("Up/Down")))
         return vertical;
@@ -244,9 +253,13 @@ static int direction_lit(const char *part)
 /* Draws the lit prompts of one line over it. Prompts are separated by three spaces. */
 static void add_lit_prompts(const char *text, int is_directions, int pos_y)
 {
-    char lit[256], names[PROMPT_KEYS][64];
-    size_t length = strlen(text), start = 0;
-    int wau, name_count = 0, any = 0;
+    char lit[256];
+    char names[PROMPT_KEYS][64];
+    size_t length = strlen(text);
+    size_t start = 0;
+    int wau;
+    int name_count = 0;
+    int any = 0;
 
     if (length >= sizeof lit)
         return;
@@ -291,7 +304,8 @@ void add_key_prompts(const char *directions, const char *buttons, unsigned butto
 {
     const char *texts[3];
     unsigned colors[3];
-    int count = 0, wau;
+    int count = 0;
+    int wau;
 
     if (directions && *directions) {
         texts[count] = directions;
@@ -360,7 +374,8 @@ static const int g_input_width[SKILL_INPUT_IMAGES] = { 31, 31, 31, 31, 18 };
 
 typedef struct {
     int image;
-    int pos_x, pos_y;
+    int pos_x;
+    int pos_y;
 } input_draw;
 
 static Sprite g_input_sprites[SKILL_INPUT_IMAGES];
@@ -413,7 +428,8 @@ static void add_skill_input(int slot, int pos_x, int pos_y)
  * Returns how many bytes of s were used. */
 static size_t take_line(const char *text, int cols, int at_spaces, char *out)
 {
-    size_t length = 0, space = 0;
+    size_t length = 0;
+    size_t space = 0;
     size_t len;
 
     while (text[length] && length < (size_t)cols) {
@@ -515,7 +531,8 @@ int load_card_sprite(Sprite *sprite, int character, uint16_t id, int pos_x, int 
 /* The card's type line. Skills also show their input and button, as the game's deck screen does. */
 void add_card_kind(const sts_card *card, int character, int pos_x, int pos_y, int width)
 {
-    char text[48], skill[STS_SKILL_LABEL_SIZE];
+    char text[48];
+    char skill[STS_SKILL_LABEL_SIZE];
 
     switch (card->type) {
     case STS_CARD_SYSTEM:
@@ -526,7 +543,10 @@ void add_card_kind(const sts_card *card, int character, int pos_x, int pos_y, in
         break;
     case STS_CARD_SKILL:
         if (sts_skill_label(&g_db, character, card->id, skill)) {
-            int start = pos_x, before = g_label_count, number_w = 0, slot = card->cost_or_slot;
+            int start = pos_x;
+            int before = g_label_count;
+            int number_w = 0;
+            int slot = card->cost_or_slot;
 
             /* "Skill, a" and "214" are separate so the arrows can centre over the digits. */
             format_text(text, "Skill, %c", skill[0]);
@@ -732,7 +752,8 @@ static void draw_background(int opaque)
 
 void draw_box_around(Sprite *sprite, int has_art, int pos_x, int pos_y, unsigned fill, unsigned border, int thick)
 {
-    int width = DECK_PITCH_X - 8 - 2 * CARD_BOX_MARGIN, height = DECK_PITCH_Y - 8 - 2 * CARD_BOX_MARGIN;
+    int width = DECK_PITCH_X - 8 - 2 * CARD_BOX_MARGIN;
+    int height = DECK_PITCH_Y - 8 - 2 * CARD_BOX_MARGIN;
 
     if (has_art) {
         SokuLib::Vector2u size = sprite->getSize();
@@ -855,7 +876,9 @@ static void draw_warning(warning_line *warning, const char *text, int bottom)
 
 void screen_render_peer_warnings(void)
 {
-    static warning_line version, rules, seed;
+    static warning_line version;
+    static warning_line rules;
+    static warning_line seed;
     /* Bottom left, just above the game's key prompts (which start at about y 460): the top of the
      * screen holds the scene's title. Kept short to end before OnlinePractice's label (from x 258).
      * Only what differs shows, one line above another. */

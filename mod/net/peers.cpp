@@ -403,7 +403,8 @@ int peers_on_receive(UINT_PTR socket_handle, const unsigned char *packet, int le
 {
     DWORD now = GetTickCount();
     peer *known;
-    int type, own;
+    int type;
+    int own;
 
     if (len < 1 || !g_send)
         return 0;
@@ -528,7 +529,8 @@ static void write_header(unsigned char *packet, int kind)
 
 static int write_cards(unsigned char *packet, int offset, const sts_deck *cards)
 {
-    int count = cards->count < CHANGE_MAX_CARDS ? cards->count : CHANGE_MAX_CARDS, wau;
+    int count = cards->count < CHANGE_MAX_CARDS ? cards->count : CHANGE_MAX_CARDS;
+    int wau;
 
     packet[offset++] = (unsigned char)count;
     for (wau = 0; wau < count; wau++) {
@@ -541,7 +543,8 @@ static int write_cards(unsigned char *packet, int offset, const sts_deck *cards)
 /* Returns the offset after the cards, or -1 if they do not fit. */
 static int read_cards(const unsigned char *packet, int len, int offset, sts_deck *cards)
 {
-    int count, wau;
+    int count;
+    int wau;
 
     if (offset >= len)
         return -1;
@@ -562,7 +565,8 @@ static int may_hear_changes(const peer *known)
 /* Sends each change to each peer that still needs it, once its gap has passed. */
 static void pump_changes(DWORD now)
 {
-    int side, wau;
+    int side;
+    int wau;
 
     for (side = 0; side < 2; side++) {
         change_in_flight *flight = &g_flights[side];
@@ -627,7 +631,8 @@ static void on_change(peer *from, const unsigned char *packet, int len)
 {
     unsigned char ack[CHANGE_ACK_LENGTH];
     peer_deck_change change;
-    int offset, side;
+    int offset;
+    int side;
 
     if (len < 12 || !from->same_protocol)
         return;

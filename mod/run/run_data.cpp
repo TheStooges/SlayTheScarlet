@@ -39,8 +39,10 @@ int load_data(void)
     sts_db_status db = STS_DB_IO;
     sts_settings_status status;
     const char *bad;
-    const char *cards, *rarity;
-    size_t cards_length, rarity_length;
+    const char *cards;
+    const char *rarity;
+    size_t cards_length;
+    size_t rarity_length;
 
     if (g_data_ok)
         return 1;

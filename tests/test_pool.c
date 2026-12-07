@@ -79,7 +79,7 @@ static int count_type(const sts_card_list *list, int type)
 /* Checks data/cards.csv against what was read from the game. */
 void test_card_db_file(void)
 {
-    int err = 0, total = 0;
+    int err = 0;
     sts_db_status status = sts_card_db_load(STS_CARDS_PATH, &g_db, &err);
     sts_deck deck;
     uint16_t bad = 0;
@@ -91,7 +91,7 @@ void test_card_db_file(void)
 
     CHECK(g_db.system.count == 21);
     CHECK(count_type(&g_db.system, STS_CARD_SYSTEM) == 21);
-    total = g_db.system.count;
+    int total = g_db.system.count;
     for (int character = 0; character < STS_NUM_CHARACTERS; character++) {
         const sts_card_list *list = &g_db.characters[character];
         total += list->count;
@@ -133,7 +133,8 @@ void test_card_db_file(void)
          * alternates per default as the game gives (two). */
         for (int character = 0; character < STS_NUM_CHARACTERS; character++) {
             const sts_card_list *list = &g_db.characters[character];
-            int defaults = 0, alternates = 0;
+            int defaults = 0;
+            int alternates = 0;
             for (int wau = 0; wau < list->count; wau++) {
                 if (list->cards[wau].type != STS_CARD_SKILL) continue;
                 CHECK(sts_skill_label(&g_db, character, list->cards[wau].id, label) == 1);

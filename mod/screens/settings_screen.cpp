@@ -11,7 +11,8 @@
  * value (help_value, as the file writes it), shown only while that value is selected. */
 #define SETTINGS_HELP_LINES 8
 typedef struct {
-    const char *section, *key;
+    const char *section;
+    const char *key;
     const char *label;
     const char *help[SETTINGS_HELP_LINES];
     const char *help_value[SETTINGS_HELP_LINES];   /* NULL: always shown */
@@ -224,7 +225,8 @@ static int settings_row_changed(const settings_row *row);
 static int settings_menu_changed(int menu)
 {
     static settings_row rows[MAX_SETTINGS_ROWS];
-    int count = build_menu_rows(menu, rows), wau;
+    int count = build_menu_rows(menu, rows);
+    int wau;
 
     for (wau = 0; wau < count; wau++)
         if (settings_row_changed(&rows[wau]))
@@ -284,7 +286,8 @@ static int edited_run_deck(void)
 
 static int settings_row_changed(const settings_row *row)
 {
-    char before[256], now[256];
+    char before[256];
+    char now[256];
 
     if (!row->key)
         return 0;
@@ -510,7 +513,8 @@ static void apply_rules_to_player_run(void)
  * stopped for its rules comes back if they are changed back. */
 static void apply_rules_to_active_run(void)
 {
-    int selected = g_player, player;
+    int selected = g_player;
+    int player;
 
     for (player = 0; player < RUN_PLAYERS; player++) {
         if (!player_available(player))
@@ -526,7 +530,10 @@ static void apply_rules_to_active_run(void)
 static int list_affected_runs(uint32_t new_hash)
 {
     uint32_t old_hash = sts_settings_hash(&g_settings);
-    int character, count = 0, selected = g_player, player;
+    int character;
+    int count = 0;
+    int selected = g_player;
+    int player;
     size_t used = 0;
 
     g_settings_affected[0] = 0;
@@ -560,9 +567,12 @@ static int list_affected_runs(uint32_t new_hash)
 
 static int write_settings_file(void)
 {
-    char path[MAX_PATH + 32], temporary[MAX_PATH + 40];
-    size_t length = 0, rewritten_length = 0;
-    char *text, *rewritten;
+    char path[MAX_PATH + 32];
+    char temporary[MAX_PATH + 40];
+    size_t length = 0;
+    size_t rewritten_length = 0;
+    char *text;
+    char *rewritten;
     sts_settings on_disk;
     FILE *file;
     int ok;
@@ -707,7 +717,9 @@ static int g_rule_change_count = 0;
 
 int rule_table_line_count(void)
 {
-    int wau, count = 0, menu = -1;
+    int wau;
+    int count = 0;
+    int menu = -1;
 
     /* A line for each change, and one for each menu's name above its changes. */
     for (wau = 0; wau < g_rule_change_count; wau++) {
@@ -740,11 +752,15 @@ static void add_rule_change(int menu, const settings_row *row, const char *now, 
 
 void describe_rule_changes(const sts_settings *rules)
 {
-    static sts_settings current, changed;
+    static sts_settings current;
+    static sts_settings changed;
     static settings_row rows[MAX_SETTINGS_ROWS];
-    const char *seen_section[SETTINGS_MENU_COUNT * MAX_SETTINGS_ROWS], *seen_key[SETTINGS_MENU_COUNT * MAX_SETTINGS_ROWS];
+    const char *seen_section[SETTINGS_MENU_COUNT * MAX_SETTINGS_ROWS];
+    const char *seen_key[SETTINGS_MENU_COUNT * MAX_SETTINGS_ROWS];
     int seen_count = 0;
-    int menu, pass, wau;
+    int menu;
+    int pass;
+    int wau;
 
     g_rule_change_count = 0;
     if (!read_settings_file(&current) || !file_with_rules(rules, &changed))
@@ -757,7 +773,8 @@ void describe_rule_changes(const sts_settings *rules)
             g_settings_edit = pass == 0 ? current : changed;
             count = build_menu_rows(menu, rows);
             for (wau = 0; wau < count && g_rule_change_count < RULE_CHANGE_MAX; wau++) {
-                char before[128], after[128];
+                char before[128];
+                char after[128];
 
                 if (!rows[wau].key || already_listed(seen_section, seen_key, seen_count, &rows[wau]))
                     continue;
@@ -885,7 +902,8 @@ static void open_text_entry(const char *key_name)
 /* 1 on the frame a key goes down. */
 static int key_pressed(int key)
 {
-    int down = key_down(key), pressed = down && !g_key_was_down[key];
+    int down = key_down(key);
+    int pressed = down && !g_key_was_down[key];
 
     g_key_was_down[key] = (unsigned char)down;
     return pressed;
@@ -1041,7 +1059,10 @@ void on_settings_confirm_event(screen_event event)
 
 void add_rule_change_table(int top, int rows)
 {
-    int pos_y = RULE_TABLE_Y - 21, wau, menu = -1, line_number = 0;
+    int pos_y = RULE_TABLE_Y - 21;
+    int wau;
+    int menu = -1;
+    int line_number = 0;
 
     /* A table: the setting, its value now, and its value under this run's rules, under each menu. */
     add_label(tr("Current settings"), small_font(), RULE_TABLE_NOW_X, pos_y, 170, 20, COLOR_GREY);
@@ -1093,8 +1114,10 @@ static int is_deck_slot_row(const settings_row *row)
 /* The title, and the list of menus or the open menu's settings, with what changed marked in gold. */
 static void add_settings_list(void)
 {
-    char line[256], value[128];
-    int wau, unsaved = 0;
+    char line[256];
+    char value[128];
+    int wau;
+    int unsaved = 0;
 
     for (wau = 0; wau < SETTINGS_MENU_COUNT; wau++)
         if (settings_menu_changed(wau))
@@ -1179,7 +1202,8 @@ static void add_setting_help(int help_bottom)
 {
     char line[256];
     const char *typed;
-    int help_y = SETTINGS_HELP_Y, wau;
+    int help_y = SETTINGS_HELP_Y;
+    int wau;
 
     if (g_cursor < g_settings_row_count) {
         const settings_row *current = &g_settings_rows[g_cursor];
@@ -1235,8 +1259,11 @@ static void draw_deck_slot_icon(void)
 {
     static Sprite icons;
     static int loaded = -1;
-    static int across = 1, icon_w = 0, icon_h = 0;
-    int wau, slot;
+    static int across = 1;
+    static int icon_w = 0;
+    static int icon_h = 0;
+    int wau;
+    int slot;
 
     if (g_settings_menu < 0)
         return;

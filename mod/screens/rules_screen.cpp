@@ -29,7 +29,8 @@ void open_rules_screen(void)
     static sts_run trial;
     sts_run_status status;
 
-    int can_continue, can_restore;
+    int can_continue;
+    int can_restore;
 
     g_state = ST_RULES;
     g_cursor = 0;
@@ -218,7 +219,8 @@ void on_rules_restore_event(screen_event event)
 static void rebuild_rules_restore(void)
 {
     char line[256];
-    int pos_y, lines = rule_table_line_count();
+    int pos_y;
+    int lines = rule_table_line_count();
 
     format_text(line, tr("%s: go back to this run's rules"), character_label(g_run.character));
     add_label(line, big_font(), 20, 16, 600, 30, COLOR_WHITE);

@@ -44,8 +44,10 @@ static int compare_ids(const void *first, const void *second)
  * counts as no. */
 static int find_in_profile(int profile, const unsigned short *ids, int count, int *character, int *slot)
 {
-    unsigned short sorted[256], other[256];
-    int deck, wau;
+    unsigned short sorted[256];
+    unsigned short other[256];
+    int deck;
+    int wau;
 
     if (count > 256)
         return 0;
@@ -75,7 +77,8 @@ static int find_in_profile(int profile, const unsigned short *ids, int count, in
 
 static void profile_text(char (&out)[40], int profile, const unsigned short *ids, int count)
 {
-    int character, slot;
+    int character;
+    int slot;
 
     if (count > 0 && find_in_profile(profile, ids, count, &character, &slot))
         format_text(out, "character %d deck %d", character, slot);
@@ -87,9 +90,15 @@ static void profile_text(char (&out)[40], int profile, const unsigned short *ids
 static int log_match_player(const char *dir, const char *who, const unsigned char *packet, int len, int offset)
 {
     unsigned short ids[256];
-    char text[1100], in_profile1[40], in_profile2[40];
+    char text[1100];
+    char in_profile1[40];
+    char in_profile2[40];
     size_t used = 0;
-    int character, skin, slot, count, wau;
+    int character;
+    int skin;
+    int slot;
+    int count;
+    int wau;
 
     if (offset + 4 > len)
         return -1;
@@ -164,7 +173,9 @@ static void analyze(const char *dir, const unsigned char *packet, int len)
     static int seen_count = 0;
     static uint32_t last_match[2] = {0, 0};
     int sending = dir[0] == 'S';
-    int type, inner = -1, wau;
+    int type;
+    int inner = -1;
+    int wau;
     unsigned key;
 
     if (len < 1)

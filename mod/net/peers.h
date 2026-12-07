@@ -19,7 +19,8 @@ typedef struct {
     int serial;            /* counts up with each change the sender makes, 0-255 */
     int opponent_may_see;  /* the sender lets the other player see it */
     int finished;          /* the sender is done with the screen after the match: this is the whole change */
-    sts_deck added, removed;
+    sts_deck added;
+    sts_deck removed;
 } peer_deck_change;
 
 /* The relation of a peer to this machine, as the game's own packets show it. */

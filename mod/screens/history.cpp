@@ -12,7 +12,8 @@ static void card_list(const uint16_t *ids, int count, char *out, size_t size)
     out[0] = 0;
     while (wau < count) {
         const card_text *entry = find_text(ids[wau]);
-        int copies = 1, written;
+        int copies = 1;
+        int written;
 
         while (wau + copies < count && ids[wau + copies] == ids[wau])
             copies++;
@@ -32,7 +33,8 @@ void describe_match(const sts_run *run, int index, char *result, size_t result_s
     const sts_match_record *record = &run->history[index];
     int number = run->history_forgotten + index + 1;
     int final_match = run->phase == STS_PHASE_FINISHED && index == run->history_count - 1;
-    char added[256], removed[256];
+    char added[256];
+    char removed[256];
 
     if (final_match && record->opponent >= 0)
         format_bounded(result, result_size, record->won ? tr("Final match: won %d-%d against %s") : tr("Final match: lost %d-%d against %s"),

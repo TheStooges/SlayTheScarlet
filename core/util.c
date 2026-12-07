@@ -22,7 +22,8 @@ int sts_parse_digits(const char *text, const char *end, int max, int *out)
 
 size_t sts_next_line(const char *text, size_t len, size_t *pos, size_t *length)
 {
-    size_t start = *pos, end = *pos;
+    size_t start = *pos;
+    size_t end = *pos;
 
     while (end < len && text[end] != '\n')
         end++;

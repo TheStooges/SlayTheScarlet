@@ -40,7 +40,8 @@ static const sts_card *card_under_cursor(void)
 /* Every card in the game has been offered in a run. */
 static int gallery_all_found(void)
 {
-    int character, wau;
+    int character;
+    int wau;
 
     for (wau = 0; wau < g_db.system.count; wau++)
         if (!card_found(-1, g_db.system.cards[wau].id))
@@ -103,8 +104,10 @@ static int input_order(int slot)
  * table lists them. Card ID settles the rest. */
 static int compare_gallery_cards(const void *first_card, const void *second_card)
 {
-    const sts_card *first = (const sts_card *)first_card, *second = (const sts_card *)second_card;
-    int first_key = 0, second_key = 0;
+    const sts_card *first = (const sts_card *)first_card;
+    const sts_card *second = (const sts_card *)second_card;
+    int first_key = 0;
+    int second_key = 0;
 
     if (first->type == STS_CARD_SKILL) {
         first_key = input_order(first->cost_or_slot);
@@ -220,7 +223,8 @@ static void on_kinds_event(screen_event event)
 static void on_characters_event(screen_event event)
 {
     int rows = STS_NUM_CHARACTERS / COLS;
-    int column = g_cursor % COLS, row = g_cursor / COLS;
+    int column = g_cursor % COLS;
+    int row = g_cursor / COLS;
 
     switch (event) {
     case EV_LEFT:  column = (column + COLS - 1) % COLS; break;
@@ -305,7 +309,8 @@ static int g_has_gallery_art[STS_POOL_MAX_CARDS];
 
 static void load_gallery_art(void)
 {
-    int character = g_gallery_character < 0 ? 0 : g_gallery_character, wau;
+    int character = g_gallery_character < 0 ? 0 : g_gallery_character;
+    int wau;
     SokuLib::Vector2u card_size = {0, 0};
 
     for (wau = 0; wau < STS_POOL_MAX_CARDS; wau++) {
@@ -346,7 +351,8 @@ static void load_gallery_art(void)
 static int found_of_kind(int character, int kind)
 {
     const sts_card_list *list = character < 0 ? &g_db.system : &g_db.characters[character];
-    int count = 0, wau;
+    int count = 0;
+    int wau;
 
     for (wau = 0; wau < list->count; wau++)
         count += list->cards[wau].type == kind && card_found(character, list->cards[wau].id);
@@ -366,7 +372,8 @@ static const char *gallery_kind_name(int kind)
 static int count_of_kind(int character, int kind)
 {
     const sts_card_list *list = character < 0 ? &g_db.system : &g_db.characters[character];
-    int count = 0, wau;
+    int count = 0;
+    int wau;
 
     for (wau = 0; wau < list->count; wau++)
         count += list->cards[wau].type == kind;
@@ -379,7 +386,8 @@ static int count_of_kind(int character, int kind)
 static void rebuild_gallery_kinds(void)
 {
     char line[128];
-    int kind, character;
+    int kind;
+    int character;
 
     add_label(tr("Slay the Scarlet: gallery"), big_font(), 20, 16, 600, 30, COLOR_WHITE);
     for (kind = 0; kind < GALLERY_KINDS; kind++) {

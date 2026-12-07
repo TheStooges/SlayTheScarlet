@@ -79,7 +79,10 @@ void test_deck_changes(void)
     static const uint16_t shuffled[4] = {205, 3, 101, 3};
     static const uint16_t sorted[4] = {3, 3, 101, 205};
     static const uint16_t more[5] = {3, 3, 3, 101, 205};
-    sts_deck before, after, added, removed;
+    sts_deck before;
+    sts_deck after;
+    sts_deck added;
+    sts_deck removed;
 
     deck_from(&before, first, 20);
     deck_from(&after, second, 20);

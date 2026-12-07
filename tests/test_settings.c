@@ -23,7 +23,8 @@ static void fill_list(sts_starter_list *list, int count)
 
 static void test_settings_defaults(void)
 {
-    sts_settings settings, defaults;
+    sts_settings settings;
+    sts_settings defaults;
     int line = 0;
 
     /* The defaults are legal, and the shipped file states exactly the defaults. */
@@ -93,7 +94,8 @@ static void test_settings_long_lines(void)
 
 static void test_settings_offer_style(void)
 {
-    sts_settings settings, defaults;
+    sts_settings settings;
+    sts_settings defaults;
     int line = 0;
 
     sts_settings_defaults(&defaults);
@@ -139,7 +141,8 @@ static void test_settings_offer_style(void)
 
 static void test_settings_errors(void)
 {
-    sts_settings settings, defaults;
+    sts_settings settings;
+    sts_settings defaults;
     int line = 0;
 
     sts_settings_defaults(&defaults);
@@ -231,7 +234,8 @@ static void test_settings_validation(void)
 
 static void test_settings_fingerprint(void)
 {
-    sts_settings settings, defaults;
+    sts_settings settings;
+    sts_settings defaults;
 
     sts_settings_defaults(&defaults);
     uint32_t base = sts_settings_hash(&defaults);
@@ -266,7 +270,8 @@ static void test_settings_fingerprint(void)
 /* Compatible mode always ends up legal, 20 cards, 4 copies, no items. */
 static void test_settings_compatible(void)
 {
-    sts_settings settings, defaults;
+    sts_settings settings;
+    sts_settings defaults;
     int line = 0;
     static const char *const inis[] = {
         "",
@@ -308,7 +313,8 @@ static void test_settings_compatible(void)
 /* Showing the deck during a draft is on by default, and changing it does not end a run. */
 static void test_settings_show_deck(void)
 {
-    sts_settings settings, defaults;
+    sts_settings settings;
+    sts_settings defaults;
     int line = 0;
 
     sts_settings_defaults(&defaults);
@@ -326,7 +332,8 @@ static void test_settings_show_deck(void)
 /* The starter: off by default, with the lists left out of the fingerprint until it is on. */
 static void test_settings_starter(void)
 {
-    sts_settings settings, defaults;
+    sts_settings settings;
+    sts_settings defaults;
     sts_deck starter;
     int line = 0;
 
@@ -396,7 +403,8 @@ static void test_settings_starter(void)
 /* Reading, setting and stepping one setting, as the settings screen does. */
 static void test_settings_one_value(void)
 {
-    sts_settings settings, before;
+    sts_settings settings;
+    sts_settings before;
     char value[256];
 
     sts_settings_defaults(&settings);
@@ -643,9 +651,11 @@ static void test_settings_rewrite(void)
  * not rules left out, and the fingerprint the same afterwards. */
 static void test_settings_rules_text(void)
 {
-    sts_settings settings, copy;
+    sts_settings settings;
+    sts_settings copy;
     char text[64];
-    int line = 0, count = sts_settings_rule_count();
+    int line = 0;
+    int count = sts_settings_rule_count();
 
     CHECK(count >= 8);
     CHECK(parse_ini("[draft]\nshow_deck=false\ncard_types=one_of_each\n[reward]\nwho_picks=winner\n"
@@ -680,7 +690,8 @@ static void test_settings_rules_text(void)
 static void test_settings_run_ends(void)
 {
     static const char *const ends[] = {"endless", "matches", "wins", "losses"};
-    sts_settings settings, before;
+    sts_settings settings;
+    sts_settings before;
     uint32_t hashes[4];
     char value[16];
     int line = 0;
@@ -727,7 +738,9 @@ static void test_settings_run_ends(void)
  * only changed in the file, and saved with a run's rules. */
 static void test_settings_seed(void)
 {
-    sts_settings settings, before, copy;
+    sts_settings settings;
+    sts_settings before;
+    sts_settings copy;
     char text[64];
     int line = 0;
 
@@ -770,7 +783,8 @@ static void test_settings_seed(void)
  * seconds); code may set other lengths, up to 90. */
 static void test_settings_time_limit(void)
 {
-    sts_settings settings, before;
+    sts_settings settings;
+    sts_settings before;
     int line = 0;
 
     sts_settings_defaults(&settings);
@@ -798,7 +812,8 @@ static void test_settings_time_limit(void)
 /* The roulette is only for show: on by default, and neither in the fingerprint nor in a run's rules. */
 static void test_settings_roulette(void)
 {
-    sts_settings settings, before;
+    sts_settings settings;
+    sts_settings before;
     char text[64];
     int line = 0;
 
@@ -818,7 +833,8 @@ static void test_settings_roulette(void)
  * run's rules. */
 static void test_settings_rarity_effects(void)
 {
-    sts_settings settings, before;
+    sts_settings settings;
+    sts_settings before;
     char text[64];
     int line = 0;
 
@@ -838,7 +854,8 @@ static void test_settings_rarity_effects(void)
 /* Card sounds are only for show too: on by default, and neither in the fingerprint nor in a run's rules. */
 static void test_settings_card_sounds(void)
 {
-    sts_settings settings, before;
+    sts_settings settings;
+    sts_settings before;
     char text[64];
     int line = 0;
 
@@ -874,7 +891,8 @@ static void test_settings_card_sounds(void)
 /* The two netplay switches only say what is shown, so neither is a rule. */
 static void test_settings_share_changes(void)
 {
-    sts_settings settings, before;
+    sts_settings settings;
+    sts_settings before;
     char text[64];
     int line = 0;
 
@@ -909,10 +927,12 @@ static void test_settings_file_matches_screen(void)
         "[reward]\nmode=add\nwho_picks=random\nrandom_chance=10\noffers=2\ncopies_min=2\ncopies_max=3\n"
         "copy_odds=even\ncard_types=mostly_spell\nrarity=false\n"
         "[sound]\ncard_sounds=off\n";
-    sts_settings defaults, settings;
+    sts_settings defaults;
+    sts_settings settings;
     size_t length = 0;
     char *shipped = sts_read_file(STS_SETTINGS_PATH, &length);
-    int line = 0, settings_in_file = 0;
+    int line = 0;
+    int settings_in_file = 0;
 
     sts_settings_defaults(&defaults);
     /* The file refuses them, as it does a typo, and values the screen does not offer. */
@@ -974,7 +994,8 @@ static void test_settings_file_matches_screen(void)
 
 static void test_settings_rarity(void)
 {
-    sts_settings defaults, settings;
+    sts_settings defaults;
+    sts_settings settings;
     sts_settings_problem_info info;
     char text[64];
     int line = 0;

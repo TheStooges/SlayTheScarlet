@@ -66,7 +66,8 @@ static const char *value_of(const char *line, const char *key)
 sts_lang_status sts_lang_parse(const char *text, size_t len, const char *code, sts_lang *out, int *err_line)
 {
     sts_lang lang;
-    size_t pos = 0, lines = 1;
+    size_t pos = 0;
+    size_t lines = 1;
     const char *pending = NULL;
     int line_no = 0;
     sts_lang_status status = STS_LANG_OK;

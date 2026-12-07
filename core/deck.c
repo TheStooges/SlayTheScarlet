@@ -73,8 +73,10 @@ const char *sts_deck_status_str(sts_deck_status status)
 
 void sts_deck_changes(const sts_deck *before, const sts_deck *after, sts_deck *added, sts_deck *removed)
 {
-    sts_deck old_cards = *before, new_cards = *after;
-    int old_index = 0, new_index = 0;
+    sts_deck old_cards = *before;
+    sts_deck new_cards = *after;
+    int old_index = 0;
+    int new_index = 0;
 
     sts_deck_clear(added);
     sts_deck_clear(removed);

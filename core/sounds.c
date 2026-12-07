@@ -53,7 +53,9 @@ static int parse_play(const char *text, const char *end, sts_sound_play *out)
 {
     const char *slash = memchr(text, '/', (size_t)(end - text));
     const char *at = slash ? memchr(slash, '@', (size_t)(end - slash)) : NULL;
-    int folder, number, frame;
+    int folder;
+    int number;
+    int frame;
 
     if (!slash || !at || !folder_of(text, (size_t)(slash - text), &folder)
         || !sts_parse_digits(slash + 1, at, 999, &number) || !sts_parse_digits(at + 1, end, 65535, &frame))
@@ -68,7 +70,8 @@ static sts_sounds_status parse_line(char *line, sts_sound_table *table)
 {
     char *first_comma = strchr(line, ',');
     char *second_comma = first_comma ? strchr(first_comma + 1, ',') : NULL;
-    int owner, id;
+    int owner;
+    int id;
 
     if (!second_comma || strchr(second_comma + 1, ','))
         return STS_SOUNDS_BAD_LINE;
@@ -131,7 +134,8 @@ sts_sounds_status sts_sounds_parse(const char *text, size_t len, sts_sound_table
     if (err_line)
         *err_line = 0;
     while (pos < len) {
-        size_t length, start = sts_next_line(text, len, &pos, &length);
+        size_t length;
+        size_t start = sts_next_line(text, len, &pos, &length);
         sts_sounds_status status;
 
         line_no++;

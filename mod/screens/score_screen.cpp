@@ -60,7 +60,8 @@ void stop_viewing_past_deck(void)
  * changed listed beside it. */
 static void view_deck_at(int match)
 {
-    sts_deck deck, before;
+    sts_deck deck;
+    sts_deck before;
 
     if (!sts_run_deck_after(&g_run, match, &deck))
         return;
@@ -172,8 +173,10 @@ static void add_score_summary(void)
  * match's reward changed. */
 static void add_score_entries(void)
 {
-    char result[192], change[640];
-    int entry, match;
+    char result[192];
+    char change[640];
+    int entry;
+    int match;
 
     for (entry = g_score_top; entry < score_entry_count() && entry < g_score_top + SCORE_VISIBLE; entry++) {
         int pos_y = SCORE_LIST_Y + (entry - g_score_top) * SCORE_ENTRY_H;
@@ -251,7 +254,9 @@ static void draw_score_deck(void)
 {
     int match = score_entry_match(g_cursor);
     uint16_t brought_in[STS_RUN_CHANGE_MAX];
-    int brought_in_count = 0, wau, card;
+    int brought_in_count = 0;
+    int wau;
+    int card;
     sts_deck deck;
 
     if (!sts_run_deck_after(&g_run, match, &deck))

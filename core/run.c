@@ -440,9 +440,10 @@ sts_run_status sts_run_reward_time_out(sts_run *run, const sts_card_db *db, cons
     memset(&choice, 0, sizeof choice);
     if (settings->reward.replace == STS_REPLACE_BY_TYPE) {
         unsigned mask = sts_replace_types_available(db, run->character, &run->deck, offer->id, offer->copies);
-        int types[3], type_count = 0;
 
         if (type < 0 || !(mask & STS_TYPE_BIT(type))) {
+            int type_count = 0;
+            int types[3];
             for (int wau = 0; wau < 3; wau++)
                 if (mask & STS_TYPE_BIT(wau))
                     types[type_count++] = wau;
@@ -659,8 +660,10 @@ static int read_cards(reader *stream, uint16_t *ids, uint8_t *count)
  * damage: the run just cannot put its rules back. */
 static int parse_run_details(reader *stream, sts_run *out)
 {
-    uint32_t seed_high, seed_low;
-    int count, value;
+    uint32_t seed_high;
+    uint32_t seed_low;
+    int count;
+    int value;
 
     if (!expect(stream, "seed") || !read_hex32(stream, &seed_high) || !read_hex32(stream, &seed_low)
         || !expect(stream, "restarts") || !read_int(stream, 1000000000, &out->restarts)
@@ -714,8 +717,14 @@ sts_run_status sts_run_parse(const char *text, size_t len, sts_run *out)
 {
     char line[CHECK_LINE_SIZE + 1];
     reader stream;
-    uint32_t stored, state_high, state_low, inc_high, inc_low;
-    int version, count, value;
+    uint32_t stored;
+    uint32_t state_high;
+    uint32_t state_low;
+    uint32_t inc_high;
+    uint32_t inc_low;
+    int version;
+    int count;
+    int value;
 
     /* The checksum goes first: nothing below can then be trusted to be merely damaged. */
     if (len < CHECK_LINE_SIZE)

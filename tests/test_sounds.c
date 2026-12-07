@@ -70,7 +70,9 @@ void test_sounds_file(void)
 {
     size_t size = 0;
     char *text = sts_read_file(STS_CARD_SOUNDS_PATH, &size);
-    int err = 0, unknown = 0, missing = 0;
+    int err = 0;
+    int unknown = 0;
+    int missing = 0;
 
     CHECK(text != NULL);
     if (!text)

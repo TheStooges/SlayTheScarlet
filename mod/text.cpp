@@ -63,7 +63,8 @@ static char *to_game_encoding(const char *text, size_t length, size_t *out_lengt
 static void load_language(void)
 {
     const char *code = "ja";
-    size_t length = 0, converted_length = 0;
+    size_t length = 0;
+    size_t converted_length = 0;
     const char *text;
     char *converted;
     sts_lang_status status;

@@ -206,7 +206,8 @@ static int copies_weight(const sts_offer_settings *offer_settings, int extra)
 static int roll_copies(const sts_offer_settings *offer_settings, int max_copies, sts_rng *rng)
 {
     int available = max_copies - offer_settings->copies_min + 1;
-    int total = 0, extra;
+    int total = 0;
+    int extra;
 
     for (extra = 0; extra < available; extra++)
         total += copies_weight(offer_settings, extra);
@@ -290,7 +291,8 @@ static int generate(const sts_card_db *db, int character, const sts_deck *deck, 
 {
     tier_candidates tiers[STS_TIER_COUNT];
     int max_copies[STS_OFFER_MAX];
-    int wau, tier;
+    int wau;
+    int tier;
 
     if (character < 0 || character >= STS_NUM_CHARACTERS)
         return -1;

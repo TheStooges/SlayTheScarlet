@@ -368,7 +368,8 @@ void maybe_start_reward(void)
 void describe_deck_change(const sts_deck *before)
 {
     const sts_deck *decks[2];
-    int which, wau;
+    int which;
+    int wau;
 
     clear_deck_change();
     decks[0] = before;
@@ -437,7 +438,9 @@ static void time_out_reward_at(int index)
     static int failed = 0;
     uint16_t ids[MAX_DECK_ART];
     sts_deck before = g_run.deck;
-    int wau, count = 0, copies;
+    int wau;
+    int count = 0;
+    int copies;
     sts_run_status status;
 
     if (index < 0 && (g_state == ST_REWARD_REMOVE || g_state == ST_REWARD_CONFIRM || g_state == ST_REWARD_TYPE))
@@ -534,7 +537,8 @@ static void commit_selected_removals(void)
 {
     uint16_t ids[MAX_DECK_ART];
     sts_replace_choice choice;
-    int wau, count = 0;
+    int wau;
+    int count = 0;
 
     for (wau = 0; wau < g_run.deck.count && wau < MAX_DECK_ART; wau++)
         if (g_selected[wau])
@@ -986,7 +990,8 @@ static const sts_offer *shown_offers(int *count)
 /* The match whose offer is on screen, and how far the run has come towards its end. */
 static void add_run_progress(char *line, size_t size)
 {
-    int match = g_run.matches_played - g_run.owed_count, progress = sts_run_progress(&g_run, &g_settings);
+    int match = g_run.matches_played - g_run.owed_count;
+    int progress = sts_run_progress(&g_run, &g_settings);
 
     switch (g_settings.run_ends) {
     case STS_RUN_ENDS_MATCHES:
@@ -1052,7 +1057,8 @@ static void add_offer_card(int index, const sts_offer *offer, int offer_count)
 static void rebuild_draft(void)
 {
     char line[192];
-    int wau, offer_count;
+    int wau;
+    int offer_count;
     const sts_offer *offers = shown_offers(&offer_count);
 
     if (draft_deck_shown()) {
@@ -1206,7 +1212,8 @@ static void rebuild_deck(void)
 {
     char line[192];
     int rows = (g_run.deck.count + DECK_COLS - 1) / DECK_COLS;
-    int pos_y, viewed = score_viewed_match();
+    int pos_y;
+    int viewed = score_viewed_match();
 
     if (g_deck_art_dirty)
         load_deck_art();
@@ -1304,7 +1311,8 @@ static void draw_offers(void)
     static uint32_t last_signature = 0;
     static DWORD last_drawn = 0;
     const sts_offer *offers;
-    int offer_count, wau;
+    int offer_count;
+    int wau;
     int rarity = g_run.phase == STS_PHASE_DRAFT ? g_settings.draft.rarity : g_settings.reward.rarity;
     uint32_t signature;
     DWORD now = GetTickCount();
@@ -1329,7 +1337,8 @@ static void draw_offers(void)
     last_drawn = now;
     for (wau = 0; wau < offer_count && wau < STS_OFFER_MAX; wau++) {
         const sts_card *card = sts_card_db_find(&g_db, g_run.character, offers[wau].id);
-        int selected = wau == g_cursor, pos_x = offer_x(wau, offer_count);
+        int selected = wau == g_cursor;
+        int pos_x = offer_x(wau, offer_count);
         unsigned border = selected ? CURSOR_BORDER : 0x80FFFFFFu;
 
         if (rarity && card)

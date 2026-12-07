@@ -5,9 +5,11 @@ void test_offer_basics(void)
 {
     sts_rules rules = sts_rules_vanilla();
     sts_offer_settings offer_settings = add_settings();
-    sts_offer offer[8], second_offers[8];
+    sts_offer offer[8];
+    sts_offer second_offers[8];
     sts_deck deck;
-    sts_rng rng, rng2;
+    sts_rng rng;
+    sts_rng rng2;
 
     /* Three distinct offers the character can actually use. */
     sts_deck_clear(&deck);
@@ -300,8 +302,10 @@ void test_offer_no_self_replace(void)
 {
     sts_rules rules = open_rules();
     sts_offer_settings offer_settings = add_settings();
-    sts_offer out[8], offer;
-    sts_deck deck, before;
+    sts_offer out[8];
+    sts_offer offer;
+    sts_deck deck;
+    sts_deck before;
     sts_rng rng;
     uint16_t ids[2];
 
@@ -504,7 +508,8 @@ void test_offer_runs(void)
     sts_offer offer[8];
     sts_deck deck;
     sts_rng rng;
-    int violations = 0, short_draft = 0;
+    int violations = 0;
+    int short_draft = 0;
 
     bounds.deck_min = 15;
     bounds.deck_max = 30;
@@ -557,7 +562,8 @@ void test_offer_apply(void)
     sts_rules rules = open_rules();
     sts_rules fixed = sts_rules_vanilla();
     sts_offer offer;
-    sts_deck deck, before;
+    sts_deck deck;
+    sts_deck before;
     sts_rng rng;
     uint16_t ids[4];
 
@@ -652,7 +658,8 @@ void test_offer_apply(void)
 
     /* REPLACE random can land on any card, and never needs more than the deck has. */
     {
-        int removed_a = 0, removed_b = 0;
+        int removed_a = 0;
+        int removed_b = 0;
         for (int wau = 0; wau < 200; wau++) {
             sts_deck_clear(&deck);
             sts_deck_add(&deck, 100);
@@ -778,7 +785,8 @@ void test_offer_rarity(void)
     {
         const sts_card_list *lists[2];
         uint16_t last_rare = 0;
-        int rare_picks = 0, found = 0;
+        int rare_picks = 0;
+        int found = 0;
 
         lists[0] = &g_db.system;
         lists[1] = &g_db.characters[character];
@@ -917,11 +925,16 @@ static int copies_total(const sts_offer *offer, int count)
 void test_offer_shared_copies(void)
 {
     enum { ROLLS = 20000, OFFERS = ROLLS * 3 };
-    sts_rules rules = open_rules(), capped_rules = open_rules();
+    sts_rules rules = open_rules();
+    sts_rules capped_rules = open_rules();
     sts_offer_settings offer_settings = add_settings();
-    sts_offer first[8], second[8], capped[8];
+    sts_offer first[8];
+    sts_offer second[8];
+    sts_offer capped[8];
     sts_deck deck;
-    sts_rng first_rng, second_rng, capped_rng;
+    sts_rng first_rng;
+    sts_rng second_rng;
+    sts_rng capped_rng;
     int counts[5];
     int spreads_differ = 0;
 

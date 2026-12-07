@@ -74,7 +74,8 @@ static int next_tr_literal(const char **cursor, char *out, size_t size)
     out[end - start] = 0;
     /* The translation file holds the text itself, where the source writes a quote as \". */
     {
-        char *from = out, *to = out;
+        char *from = out;
+        char *to = out;
 
         for (; *from; from++) {
             if (from[0] == '\\' && from[1] == '"')
@@ -93,8 +94,10 @@ static void test_lang_shipped(void)
     size_t length = 0;
     char *text = sts_read_file(STS_LANG_JA_PATH, &length);
     static char sources[8192];   /* every path under mod/, joined by | */
-    char *path, *next_path;
-    int line = 0, found = 0;
+    char *path;
+    char *next_path;
+    int line = 0;
+    int found = 0;
 
     CHECK(text != NULL);
     if (!text)

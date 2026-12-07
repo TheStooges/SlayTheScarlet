@@ -57,7 +57,8 @@ static sts_db_status parse_card_line(char *line, sts_card_db *db, void *context)
 {
     char *fields[NUM_FIELDS];
     sts_card card;
-    int id, cost;
+    int id;
+    int cost;
 
     (void)context;
     if (split_fields(line, fields) != NUM_FIELDS)
@@ -92,7 +93,8 @@ static sts_db_status parse_lines(const char *text, size_t len, sts_card_db *db, 
         *err_line = 0;
     while (pos < len) {
         char line[MAX_LINE];
-        size_t length, start = sts_next_line(text, len, &pos, &length);
+        size_t length;
+        size_t start = sts_next_line(text, len, &pos, &length);
 
         line_no++;
         if (length == 0 || text[start] == '#')

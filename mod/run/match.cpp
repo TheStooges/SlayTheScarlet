@@ -76,7 +76,9 @@ static uint32_t match_tier_roll(void)
  * that played its player's run deck gets its own result and reward. */
 static void finish_match(void)
 {
-    int left = g_match_score_left, right = g_match_score_right, player;
+    int left = g_match_score_left;
+    int right = g_match_score_right;
+    int player;
     int rolled = 0;
     uint32_t tier_roll = 0;
 
@@ -134,8 +136,10 @@ void deck_on_skipped_result(void)
 
 int deck_on_win_quote_frame(void)
 {
-    static int in_quote = 0, moving_on = 0;
-    int state, selected = g_player;
+    static int in_quote = 0;
+    static int moving_on = 0;
+    int state;
+    int selected = g_player;
     int *held_frames = (int *)KEY_HELD_FRAMES;
 
     __try {
@@ -198,7 +202,8 @@ void deck_log_result_close(int result)
 
 void deck_on_title_frame(void)
 {
-    int selected = g_player, player;
+    int selected = g_player;
+    int player;
 
     players_on_title_frame();
     finish_match();
@@ -227,7 +232,8 @@ void deck_on_select_frame(void)
 {
     static DWORD last_tick = 0;
     DWORD now = GetTickCount();
-    int selected = g_player, player;
+    int selected = g_player;
+    int player;
 
     if (now - last_tick > 1000)
         slog("character select entered, run deck %s", run_deck_character() >= 0 ? "active" : "not active");
@@ -288,7 +294,10 @@ void deck_on_battle_frame(void)
             int host = SokuLib::mainMode == SokuLib::BATTLE_MODE_VSCLIENT;
             int client = SokuLib::mainMode == SokuLib::BATTLE_MODE_VSSERVER;
             int replay = SokuLib::subMode == SokuLib::BATTLE_SUBMODE_REPLAY;
-            int selected = g_player, first_left, first_right, second_right = 0;
+            int selected = g_player;
+            int first_left;
+            int first_right;
+            int second_right = 0;
 
             /* Player 1's run deck: on the left offline and as host, on the right as client. */
             select_player(0);

@@ -40,7 +40,8 @@ typedef struct {
     int has;
     int character;
     int match;
-    sts_deck added, removed;
+    sts_deck added;
+    sts_deck removed;
 } side_change;
 
 /* Packets arrive on another thread from the one that draws. */
@@ -93,7 +94,8 @@ void spectator_install(void)
  * buttons. Returns the offset after it, or -1 if it does not fit. */
 static int read_side(const unsigned char *packet, int len, int offset, side_deck *side)
 {
-    int count, wau;
+    int count;
+    int wau;
 
     if (offset + 4 > len)
         return -1;
@@ -135,7 +137,8 @@ static void log_ids(const char *what, const sts_deck *deck)
 void spectator_on_match(const unsigned char *packet, int len)
 {
     side_deck sides[2];
-    int match, side;
+    int match;
+    int side;
 
     match = read_game_match(packet, len, sides);
     /* Between the players, each GAME_MATCH holds only the sender's deck. A spectator's holds both. */
@@ -303,7 +306,8 @@ static int own_character(void)
 /* This player's whole change since the last match: none if it was not played with the run deck. */
 static void own_change(sts_deck *added, sts_deck *removed, int *side, int *match)
 {
-    sts_deck own_deck, run_deck;
+    sts_deck own_deck;
+    sts_deck run_deck;
     int was_run_deck;
 
     EnterCriticalSection(&g_lock);
@@ -354,7 +358,8 @@ void share_profile_name(int side, char *name, size_t size)
 
 int share_own_change(int *character, sts_deck *added, sts_deck *removed)
 {
-    int side, match;
+    int side;
+    int match;
 
     own_change(added, removed, &side, &match);
     *character = own_character();
@@ -388,9 +393,15 @@ void spectator_player_frame(int at_select)
     static sts_deck announced;
     static int announced_match = -1;
     static int last_at_select = 1;
-    sts_deck own_deck, run_deck, added, removed, since;
+    sts_deck own_deck;
+    sts_deck run_deck;
+    sts_deck added;
+    sts_deck removed;
+    sts_deck since;
     peer_deck_change change;
-    int own_match, own_side, was_run_deck;
+    int own_match;
+    int own_side;
+    int was_run_deck;
 
     if (!online_player())
         return;
@@ -454,7 +465,8 @@ typedef struct {
     Sprite image;
     int loaded;
     int added;   /* 1 came in, 0 left */
-    int row, column;
+    int row;
+    int column;
 } notice_card;
 
 static notice_card g_cards[2][NOTICE_CARDS];
@@ -508,7 +520,8 @@ static void build_notice(void)
 int spectator_next_change(int side, int *character, sts_deck *added, sts_deck *removed)
 {
     const side_change *received = &g_received[side];
-    int next, has;
+    int next;
+    int has;
 
     EnterCriticalSection(&g_lock);
     next = g_last_match >= 0 ? (g_last_match + 1) & 0xFF : -1;
@@ -540,13 +553,17 @@ static unsigned faded(unsigned color, int strength)
 
 static void draw_cards(int strength)
 {
-    int side, wau;
+    int side;
+    int wau;
 
     for (side = 0; side < 2; side++) {
         for (wau = 0; wau < g_card_count[side]; wau++) {
             notice_card *card = &g_cards[side][wau];
             SokuLib::Vector2u size;
-            int column = card->column, row = card->row, pos_x, pos_y;
+            int column = card->column;
+            int row = card->row;
+            int pos_x;
+            int pos_y;
             unsigned border = card->added ? COLOR_GREEN : COLOR_RED;
 
             if (!card->loaded)
@@ -574,7 +591,8 @@ static void draw_cards(int strength)
 
 void spectator_render_battle(void)
 {
-    DWORD now = GetTickCount(), elapsed;
+    DWORD now = GetTickCount();
+    DWORD elapsed;
     int strength;
 
     if (!g_settings.spectator_changes)

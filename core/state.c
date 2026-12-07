@@ -137,7 +137,9 @@ static char *parse_found_line(char *cursor, sts_state *out)
 int sts_state_parse(const char *text, size_t len, sts_state *out)
 {
     char *copy = malloc(len + 1);
-    int version = 0, count = 0, consumed = 0;
+    int version = 0;
+    int count = 0;
+    int consumed = 0;
 
     sts_state_init(out);
     if (!copy)

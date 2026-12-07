@@ -31,7 +31,9 @@
 
 static Sprite g_flames[FLAME_IMAGES];
 static Sprite g_lightning[LIGHTNING_IMAGES];
-static Sprite g_glow, g_ring, g_spark;
+static Sprite g_glow;
+static Sprite g_ring;
+static Sprite g_spark;
 static int g_loaded = -1;   /* -1 not tried yet, then 0 or 1 */
 /* Picks each loop of the lightning's way round. Only for show, so local, and new each time offers appear. */
 static uint32_t g_flip_seed = 0;
@@ -55,7 +57,8 @@ static int load_image(Sprite *sprite, const char *path)
 static int load_images(void)
 {
     char path[96];
-    int wau, ok = 1;
+    int wau;
+    int ok = 1;
 
     for (wau = 0; wau < FLAME_IMAGES; wau++) {
         format_text(path, "data/character/remilia/bulletHa%03d.bmp", wau);
@@ -75,7 +78,8 @@ static int load_images(void)
 static void draw_image(Sprite *sprite, int center_x, int center_y, float scale, unsigned alpha)
 {
     SokuLib::Vector2u size = sprite->texture.getSize();
-    unsigned width = (unsigned)(size.x * scale), height = (unsigned)(size.y * scale);
+    unsigned width = (unsigned)(size.x * scale);
+    unsigned height = (unsigned)(size.y * scale);
 
     if (alpha == 0 || width == 0 || height == 0)
         return;
@@ -115,7 +119,8 @@ static void draw_flames(int center_x, int center_y, unsigned shown)
 
 static void draw_burst(int center_x, int center_y, unsigned shown, unsigned offer)
 {
-    unsigned pulse = (shown / 2) % 2, lightning = shown % LIGHTNING_CYCLE;
+    unsigned pulse = (shown / 2) % 2;
+    unsigned lightning = shown % LIGHTNING_CYCLE;
     int wau;
 
     /* The glow pulses between 5 and 6 times its size in the game, the ring between full and three
@@ -163,7 +168,9 @@ void offer_effect_sound(int tier)
 void draw_offer_effect(int tier, int center_x, int center_y, unsigned shown, unsigned offer)
 {
     IDirect3DDevice9 *device = SokuLib::pd3dDev;
-    DWORD blend_on = 0, source = 0, destination = 0;
+    DWORD blend_on = 0;
+    DWORD source = 0;
+    DWORD destination = 0;
 
     if (!g_settings.rarity_effects || (tier != STS_RARITY_UNCOMMON && tier != STS_RARITY_RARE))
         return;
