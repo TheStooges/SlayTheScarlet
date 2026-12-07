@@ -828,8 +828,10 @@ static void test_save_limits(const sts_run *run) {
         record->pending = 1;
         record->added_count = STS_RUN_CHANGE_MAX;
         record->removed_count = STS_RUN_CHANGE_MAX;
-        for (int card = 0; card < STS_RUN_CHANGE_MAX; card++)
-            record->added[card] = record->removed[card] = 0xFFFF;
+        for (int card = 0; card < STS_RUN_CHANGE_MAX; card++) {
+            record->added[card] = 0xFFFF;
+            record->removed[card] = 0xFFFF;
+        }
     }
     size_t count = sts_run_serialize(&other, text, sizeof text);
     CHECK(count > 0 && sts_run_parse(text, count, &loaded) == STS_RUN_OK && runs_equal(&other, &loaded));

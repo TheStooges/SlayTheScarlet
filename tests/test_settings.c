@@ -1016,13 +1016,17 @@ static void test_settings_rarity(void) {
 
     /* With rarity on, some tier needs a weight; with it off the weights do not matter. */
     settings = defaults;
-    settings.reward.rarity_weights[0] = settings.reward.rarity_weights[1] = settings.reward.rarity_weights[2] = 0;
+    settings.reward.rarity_weights[0] = 0;
+    settings.reward.rarity_weights[1] = 0;
+    settings.reward.rarity_weights[2] = 0;
     CHECK(sts_settings_check(&settings, &info) == STS_PROBLEM_REWARD_RARITY);
     CHECK(sts_settings_validate(&settings) != NULL);
     settings.reward.rarity = 0;
     CHECK(sts_settings_check(&settings, &info) == STS_PROBLEM_NONE);
     settings = defaults;
-    settings.draft.rarity_weights[0] = settings.draft.rarity_weights[1] = settings.draft.rarity_weights[2] = 0;
+    settings.draft.rarity_weights[0] = 0;
+    settings.draft.rarity_weights[1] = 0;
+    settings.draft.rarity_weights[2] = 0;
     CHECK(sts_settings_check(&settings, &info) == STS_PROBLEM_DRAFT_RARITY);
 
     /* Each one is a rule: it changes the fingerprint, and runs save it. */

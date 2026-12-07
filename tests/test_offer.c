@@ -736,7 +736,9 @@ void test_offer_rarity(void) {
 
     /* One tier on its own: every offer is of it. */
     for (int tier = 0; tier < STS_TIER_COUNT; tier++) {
-        offer_settings.rarity_weights[0] = offer_settings.rarity_weights[1] = offer_settings.rarity_weights[2] = 0;
+        offer_settings.rarity_weights[0] = 0;
+        offer_settings.rarity_weights[1] = 0;
+        offer_settings.rarity_weights[2] = 0;
         offer_settings.rarity_weights[tier] = 1;
         for (int j = 0; j < 300; j++) {
             int count = generate_offers(character, &deck, &rules, &offer_settings, &rng, offer, 8);
@@ -846,7 +848,9 @@ void test_offer_rarity(void) {
     /* With rarity off, the weights do nothing. */
     sts_deck_clear(&deck);
     offer_settings.rarity = 0;
-    offer_settings.rarity_weights[0] = offer_settings.rarity_weights[1] = offer_settings.rarity_weights[2] = 0;
+    offer_settings.rarity_weights[0] = 0;
+    offer_settings.rarity_weights[1] = 0;
+    offer_settings.rarity_weights[2] = 0;
     CHECK(generate_offers(character, &deck, &rules, &offer_settings, &rng, offer, 8) == 3);
 }
 
@@ -915,7 +919,8 @@ void test_offer_copy_odds(void) {
     /* A fixed count stays fixed, and a range that starts above 1 is weighed from its start. */
     rules.copy_limit = 4;
     offer_settings.copy_odds = STS_COPY_ODDS_TAPERING;
-    offer_settings.copies_min = offer_settings.copies_max = 2;
+    offer_settings.copies_min = 2;
+    offer_settings.copies_max = 2;
     count_copies(&rules, &offer_settings, ROLLS, counts);
     CHECK(counts[2] == OFFERS);
     offer_settings.copies_max = 3;

@@ -36,13 +36,13 @@ void test_rng(void) {
 
     /* Past 32 bits: below the bound, and reaching above 32 bits. */
     {
-        const uint64_t bound = 0x500000003ull;
+        const uint64_t bound = 0x500000003uLL;
         int above_32_bits = 0;
 
         for (int wau = 0; wau < 1000; wau++) {
             uint64_t value = sts_rng_below64(&rng_a, bound);
             CHECK_EACH(value < bound);
-            if (value > 0xFFFFFFFFull) above_32_bits = 1;
+            if (value > 0xFFFFFFFFuLL) above_32_bits = 1;
         }
         CHECK_EACH_DONE();
         CHECK(above_32_bits);
