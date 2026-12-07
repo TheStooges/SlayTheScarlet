@@ -50,13 +50,14 @@ void sts_lang_free(sts_lang *lang) {
     memset(lang, 0, sizeof *lang);
 }
 
-/* Returns the value if line is "<key>=value", else NULL. */
+/* Returns the value if line is "<key>=value", else NULL. The key has no '='. */
 static const char *value_of(const char *line, const char *key) {
+    const char *equals = strchr(line, '=');
     size_t length = strlen(key);
 
-    if (strncmp(line, key, length) == 0 && line[length] == '=')
-        return line + length + 1;
-    return NULL;
+    if (!equals || (size_t)(equals - line) != length || memcmp(line, key, length) != 0)
+        return NULL;
+    return equals + 1;
 }
 
 /* Copies the text into the table, with room for one pair of lines per line. Returns 0 if memory runs

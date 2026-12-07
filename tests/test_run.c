@@ -1425,8 +1425,8 @@ static void test_roulette_picks(void) {
     ready_run(&run, &settings, 8, 180);
     CHECK(run.rolled_count == 0);
     CHECK(begin_reward(&run, &g_db, &settings, 1, &out) == STS_RUN_OK && out == STS_REWARD_OFFERS);
-    CHECK(run.offer_count == 1 && run.rolled_count == 3 && run.rolled_pick >= 0 && run.rolled_pick < 3);
-    CHECK(run.rolled[run.rolled_pick].id == run.offers[0].id
+    CHECK(run.offer_count == 1 && run.rolled_count == 3 && run.rolled_pick >= 0 && run.rolled_pick < 3
+          && run.rolled[run.rolled_pick].id == run.offers[0].id
           && run.rolled[run.rolled_pick].copies == run.offers[0].copies);
     CHECK(save_and_load(&run, &loaded) && loaded.rolled_count == 0);
 
@@ -1434,7 +1434,8 @@ static void test_roulette_picks(void) {
     CHECK(parse_ini("[reward]\noffer_pick=random\nreplacement=random\n", &settings, &line) == STS_SETTINGS_OK);
     ready_run(&run, &settings, 8, 181);
     CHECK(begin_reward(&run, &g_db, &settings, 1, &out) == STS_RUN_OK && out == STS_REWARD_AUTO);
-    CHECK(run.offer_count == 0 && run.rolled_count == 3 && run.history[0].added[0] == run.rolled[run.rolled_pick].id);
+    CHECK(run.offer_count == 0 && run.rolled_count == 3 && run.rolled_pick >= 0 && run.rolled_pick < 3
+          && run.history[0].added[0] == run.rolled[run.rolled_pick].id);
     settings.who_picks = STS_WHO_WINNER;
     CHECK(begin_reward(&run, &g_db, &settings, 0, &out) == STS_RUN_OK && out == STS_REWARD_NONE
           && run.rolled_count == 0);

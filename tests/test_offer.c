@@ -861,9 +861,15 @@ static void count_copies(const sts_rules *rules, const sts_offer_settings *offer
     sts_rng_seed(&rng, 31, 7);
     for (int j = 0; j < rolls; j++) {
         int count = generate_offers(3, &deck, rules, offer_settings, &rng, offer, 8);
-        for (int wau = 0; wau < count; wau++)
-            counts[offer[wau].copies]++;
+        for (int wau = 0; wau < count; wau++) {
+            int copies = offer[wau].copies;
+
+            CHECK_EACH(copies >= 1 && copies <= 4);
+            if (copies >= 1 && copies <= 4)
+                counts[copies]++;
+        }
     }
+    CHECK_EACH_DONE();
 }
 
 /* 1 if count is within 7% of total * share / parts. */
@@ -972,7 +978,8 @@ void test_offer_shared_copies(void) {
             CHECK_EACH(capped[wau].copies >= 1 && capped[wau].copies <= 2);
             if (first[wau].copies != second[wau].copies)
                 spreads_differ = 1;
-            counts[first[wau].copies]++;
+            if (first[wau].copies >= 1 && first[wau].copies <= 4)
+                counts[first[wau].copies]++;
         }
     }
     CHECK_EACH_DONE();
