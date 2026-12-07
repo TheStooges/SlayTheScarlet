@@ -17,9 +17,16 @@ int sts_parse_digits(const char *text, const char *end, int max, int *out);
  * its length without the newline or a carriage return before it. *pos moves past the newline. */
 size_t sts_next_line(const char *text, size_t len, size_t *pos, size_t *length);
 
+/* Lets clang and GCC check a printf-style format against its arguments, as they do printf's. */
+#if defined(__GNUC__) || defined(__clang__)
+#define STS_PRINTF_FORMAT(format_index, first_argument) __attribute__((format(printf, format_index, first_argument)))
+#else
+#define STS_PRINTF_FORMAT(format_index, first_argument)
+#endif
+
 /* Appends formatted text at *offset of a buffer of cap bytes, for the save formats. Returns 0, adding
  * nothing, if it does not fit. */
-int sts_append(char *buf, size_t cap, size_t *offset, const char *format, ...);
+int sts_append(char *buf, size_t cap, size_t *offset, const char *format, ...) STS_PRINTF_FORMAT(4, 5);
 
 /* FNV-1a. Start from STS_FNV_START; chain calls to hash several pieces. */
 #define STS_FNV_START 2166136261u

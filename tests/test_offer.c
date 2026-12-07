@@ -291,7 +291,6 @@ void test_offer_fairness(void) {
           && type_hits[STS_CARD_SKILL] < ROLLS * 12 / 42 * 11 / 10);
     CHECK(type_hits[STS_CARD_SPELL] > ROLLS * 9 / 42 * 9 / 10 && type_hits[STS_CARD_SPELL] < ROLLS * 9 / 42 * 11 / 10);
     offer_settings.style = STS_OFFER_WEIGHTED;
-    offer_settings.weights[STS_CARD_SYSTEM] = 2;
 
     /* A weight of 0 turns a type off, and a type with no cards left hands over to the others. */
     offer_settings.weights[STS_CARD_SYSTEM] = 0;
@@ -498,7 +497,8 @@ static void apply_offer(sts_deck *deck, const sts_offer *offer, sts_reward_mode 
         for (int wau = 0; wau < offer->copies; wau++) {
             int position = 0;
             if (mode == STS_REWARD_REMOVE)
-                for (position = 0; position < deck->count && deck->ids[position] != offer->id; position++) {}
+                while (position < deck->count && deck->ids[position] != offer->id)
+                    position++;
             for (int j = position; j + 1 < deck->count; j++)
                 deck->ids[j] = deck->ids[j + 1];
             deck->count--;

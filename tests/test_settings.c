@@ -956,7 +956,6 @@ static void test_settings_file_matches_screen(void) {
 
         while (*cursor) {
             char *end = strchr(cursor, '\n');
-            char *equals;
 
             if (end)
                 *end = 0;
@@ -966,10 +965,14 @@ static void test_settings_file_matches_screen(void) {
                     memcpy(section, cursor + 1, count - 2);
                     section[count - 2] = 0;
                 }
-            } else if (cursor[0] != '#' && (equals = strchr(cursor, '=')) != NULL) {
-                *equals = 0;
-                CHECK_EACH(sts_settings_in_file(section, cursor));
-                settings_in_file++;
+            } else if (cursor[0] != '#') {
+                char *equals = strchr(cursor, '=');
+
+                if (equals) {
+                    *equals = 0;
+                    CHECK_EACH(sts_settings_in_file(section, cursor));
+                    settings_in_file++;
+                }
             }
             if (!end)
                 break;

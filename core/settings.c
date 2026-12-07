@@ -320,10 +320,12 @@ int sts_settings_in_file(const char *section, const char *key) {
 }
 
 /* A setting found in one sts_settings: where its value is, and the range the screen steps it
- * through there. */
+ * through there. The value is an int (or an enum, which is int-sized), an sts_offer_settings, or a
+ * seed. */
 typedef struct {
     value_kind kind;
-    void *field;                /* int (or an enum, which is int-sized), sts_offer_settings, or a seed */
+    const void *value;          /* to read it */
+    void *field;                /* to change it; NULL when the settings were found only to read */
     const named_value *names;
     int step_min;
     int step_max;
@@ -340,15 +342,16 @@ static int int_at(const sts_settings *settings, size_t field) {
     return number;
 }
 
-/* Finds a setting by its section and key. Returns 0 for an unknown one. */
-static int find_setting(sts_settings *settings, const char *section, const char *key, setting_ref *ref) {
+/* Finds a setting by its section and key, to read. Returns 0 for an unknown one. */
+static int find_setting(const sts_settings *settings, const char *section, const char *key, setting_ref *ref) {
     int index = setting_index(section, key);
 
     if (index < 0)
         return 0;
     const setting_def *def = &g_setting_defs[index];
     ref->kind = def->kind;
-    ref->field = (char *)settings + def->field;
+    ref->value = (const char *)settings + def->field;
+    ref->field = NULL;
     ref->names = def->names;
     ref->step_min = def->step_min;
     ref->step_max = def->step_max;
@@ -360,10 +363,19 @@ static int find_setting(sts_settings *settings, const char *section, const char 
     return 1;
 }
 
+/* As find_setting, and the setting can be changed through ref. */
+static int find_setting_to_change(sts_settings *settings, const char *section, const char *key, setting_ref *ref) {
+    if (!find_setting(settings, section, key, ref))
+        return 0;
+    size_t offset = (size_t)((const char *)ref->value - (const char *)settings);
+    ref->field = (char *)settings + offset;
+    return 1;
+}
+
 static int read_number(const setting_ref *ref) {
     int number;
 
-    memcpy(&number, ref->field, sizeof number);
+    memcpy(&number, ref->value, sizeof number);
     return number;
 }
 
@@ -371,7 +383,7 @@ static void write_number(const setting_ref *ref, int number) {
     memcpy(ref->field, &number, sizeof number);
 }
 
-/* Sets a setting from its text in the file. The text may be changed. Returns 1, or 0 for a bad value. */
+/* Sets a setting from its text in the file. Returns 1, or 0 for a bad value. */
 static int set_from_text(const setting_ref *ref, const char *value) {
     int number;
 
@@ -436,13 +448,13 @@ static void format_value(const setting_ref *ref, char *out, size_t size) {
         break;
     }
     case KIND_CARD_TYPES: {
-        int value = card_types_of(ref->field);
+        int value = card_types_of(ref->value);
 
         snprintf(text, sizeof text, "%s", value >= 0 ? g_card_types[value].name : "custom");
         break;
     }
     case KIND_SEED:
-        snprintf(text, sizeof text, "%s", (const char *)ref->field);
+        snprintf(text, sizeof text, "%s", (const char *)ref->value);
         break;
     }
     if (size > 0)
@@ -453,7 +465,7 @@ static void format_value(const setting_ref *ref, char *out, size_t size) {
 static int set_key(sts_settings *settings, const char *section, const char *key, const char *value) {
     setting_ref ref;
 
-    if (!find_setting(settings, section, key, &ref))
+    if (!find_setting_to_change(settings, section, key, &ref))
         return -1;
     return set_from_text(&ref, value);
 }
@@ -800,7 +812,7 @@ int sts_settings_get(const sts_settings *settings, const char *section, const ch
     if (size > 0)
         out[0] = 0;
     /* Only read through ref. */
-    if (!find_setting((sts_settings *)settings, section, key, &ref))
+    if (!find_setting(settings, section, key, &ref))
         return 0;
     format_value(&ref, out, size);
     return 1;
@@ -816,7 +828,7 @@ sts_settings_status sts_settings_set(sts_settings *settings, const char *section
     memcpy(copy, value, length + 1);
     /* A bad value leaves the settings as they were, even one that failed part way. */
     sts_settings trial = *settings;
-    if (!find_setting(&trial, section, key, &ref))
+    if (!find_setting_to_change(&trial, section, key, &ref))
         return STS_SETTINGS_UNKNOWN_KEY;
     if (!set_from_text(&ref, copy))
         return STS_SETTINGS_BAD_VALUE;
@@ -899,7 +911,7 @@ static int step_card_types(const setting_ref *ref, int direction) {
 int sts_settings_step(sts_settings *settings, const char *section, const char *key, int direction) {
     setting_ref ref;
 
-    if (!find_setting(settings, section, key, &ref))
+    if (!find_setting_to_change(settings, section, key, &ref))
         return 0;
     direction = direction < 0 ? -1 : 1;
     switch (ref.kind) {
@@ -934,9 +946,13 @@ int sts_settings_equal(const sts_settings *first, const sts_settings *second) {
 
 /* The table's index of the index-th rule, or -1. */
 static int rule_key_index(int index) {
-    for (int wau = 0; wau < SETTING_COUNT; wau++)
-        if (g_setting_defs[wau].use == USE_RULE && index-- == 0)
+    for (int wau = 0; wau < SETTING_COUNT; wau++) {
+        if (g_setting_defs[wau].use != USE_RULE)
+            continue;
+        if (index == 0)
             return wau;
+        index--;
+    }
     return -1;
 }
 

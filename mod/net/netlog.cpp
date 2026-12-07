@@ -245,6 +245,7 @@ static int __stdcall hook_sendto(UINT_PTR socket_handle, const char *buf, int le
         }
     }
     __except (EXCEPTION_EXECUTE_HANDLER) {
+        /* A fault in the mod's own reading must not stop the packet: the game sends it as usual. */
     }
     return g_og_sendto(socket_handle, buf, len, flags, to, tolen);
 }
@@ -264,6 +265,7 @@ static int __stdcall hook_recvfrom(UINT_PTR socket_handle, char *buf, int len, i
         }
     }
     __except (EXCEPTION_EXECUTE_HANDLER) {
+        /* A fault in the mod's own reading must not stop the packet: the game receives it as usual. */
     }
     /* The mod's own packets are hidden from the game the way Giuroll hides the packet types it drops: a
      * packet that fills the whole buffer is thrown away. Giuroll would also drop it by its type. */

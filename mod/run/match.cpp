@@ -319,5 +319,6 @@ void deck_on_battle_frame() {
         g_match_score_right = mgr.rightCharacterManager.score;
     }
     __except (EXCEPTION_EXECUTE_HANDLER) {
+        /* The scores keep their last values: a bad read must not end the match. */
     }
 }

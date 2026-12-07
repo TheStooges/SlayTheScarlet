@@ -301,9 +301,8 @@ static int generate(const sts_offer_context *context, const uint32_t *tier_roll,
     for (wau = 0; wau < want; wau++) {
         if (tier >= 0 && tier_card_count(&tiers[tier]) == 0)
             tier = fallback_tier(tiers, tier);
-        if (tier < 0)
-            break;
-        int type = choose_type(settings, tiers[tier].by_type, wau, rng);
+        /* No tier with a card left, or no type: nothing more can be offered. */
+        int type = tier < 0 ? -1 : choose_type(settings, tiers[tier].by_type, wau, rng);
         if (type < 0 || tiers[tier].by_type[type].count <= 0)   /* a chosen type always has a card */
             break;
         /* Taken out of its list, so one set of offers never repeats a card. */

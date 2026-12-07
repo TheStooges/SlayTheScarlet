@@ -810,7 +810,7 @@ static void test_save_limits(const sts_run *run) {
         other.offers[pick].type = STS_CARD_SPELL;
         other.offers[pick].copies = STS_MAX_DECK;
     }
-    other.seed = 0xFFFFFFFFFFFFFFFFull;
+    other.seed = 0xFFFFFFFFFFFFFFFFuLL;
     other.restarts = 1000000000;
     other.offer_frames = 1000000000;
     other.has_rules = 1;
@@ -1375,8 +1375,9 @@ static void test_reward_time_out(void) {
     ready_run(&run, &settings, 2, 131);
     CHECK(begin_reward(&run, &g_db, &settings, 1, &out) == STS_RUN_OK && out == STS_REWARD_OFFERS);
     sts_offer offer = run.offers[1];
-    for (wau = 0; wau < run.deck.count && run.deck.ids[wau] == offer.id; wau++)
-        ;
+    wau = 0;
+    while (wau < run.deck.count && run.deck.ids[wau] == offer.id)
+        wau++;
     chosen[0] = run.deck.ids[wau];
     sts_deck before = run.deck;
     again = run;
