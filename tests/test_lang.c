@@ -73,10 +73,10 @@ static int next_tr_literal(const char **cursor, char *out, size_t size) {
         const char *from = out;
         char *to = out;
 
-        for (; *from; from++) {
+        while (*from) {
             if (from[0] == '\\' && from[1] == '"')
                 from++;
-            *to++ = *from;
+            *to++ = *from++;
         }
         *to = 0;
     }
@@ -89,8 +89,6 @@ static void test_lang_shipped(void) {
     size_t length = 0;
     char *text = sts_read_file(STS_LANG_JA_PATH, &length);
     static char sources[8192];   /* every path under mod/, joined by | */
-    char *path;
-    char *next_path;
     int line = 0;
     int found = 0;
 
@@ -119,10 +117,12 @@ static void test_lang_shipped(void) {
     CHECK(strlen(STS_MOD_SOURCES) > 0 && strlen(STS_MOD_SOURCES) < sizeof sources);
     snprintf(sources, sizeof sources, "%s", STS_MOD_SOURCES);
     /* The paths are separated by '|'. */
-    for (path = sources; path && *path; path = next_path) {
-        next_path = strchr(path, '|');
-        if (next_path)
-            *next_path++ = 0;
+    char *rest = sources;
+    while (rest && *rest) {
+        const char *path = rest;
+        rest = strchr(rest, '|');
+        if (rest)
+            *rest++ = 0;
         char *source = sts_read_file(path, &length);
         const char *cursor = source;
         char literal[256];

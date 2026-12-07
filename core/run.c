@@ -65,7 +65,10 @@ static int cards_gained(const sts_deck *more, const sts_deck *fewer, uint16_t *o
                 break;
         if (earlier < wau)
             continue;   /* counted already */
-        for (int extra = copies_in(more, id) - copies_in(fewer, id); extra > 0 && count < STS_RUN_CHANGE_MAX; extra--)
+        int extra = copies_in(more, id) - copies_in(fewer, id);
+        if (extra > STS_RUN_CHANGE_MAX - count)
+            extra = STS_RUN_CHANGE_MAX - count;   /* the record holds no more */
+        for (int copy = 0; copy < extra; copy++)
             out[count++] = id;
     }
     return count;

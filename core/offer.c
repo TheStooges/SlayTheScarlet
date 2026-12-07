@@ -298,8 +298,8 @@ static int generate(const sts_offer_context *context, const uint32_t *tier_roll,
 
     int want = min_int(settings->offer_count, max_out);
     tier = want > 0 ? roll_tier(settings, tier_roll, rng) : -1;
-    for (wau = 0; wau < want && tier >= 0; wau++) {
-        if (tier_card_count(&tiers[tier]) == 0)
+    for (wau = 0; wau < want; wau++) {
+        if (tier >= 0 && tier_card_count(&tiers[tier]) == 0)
             tier = fallback_tier(tiers, tier);
         if (tier < 0)
             break;
