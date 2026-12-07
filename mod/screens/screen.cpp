@@ -53,6 +53,8 @@ void move_card_grid(screen_event event, int count, int last_row_right)
     row = g_cursor / DECK_COLS;
     row_start = row * DECK_COLS;
     row_length = grid_row_length(row_start, count);
+    if (row_length <= 0)
+        return;   /* not expected: the cursor is on a card */
     place = g_cursor - row_start;
     /* Anything else that moved the cursor (a new screen, a new deck) sets the column afresh. */
     if (g_cursor != g_grid_last_cursor || count != g_grid_last_count)

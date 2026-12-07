@@ -905,6 +905,8 @@ int sts_settings_step(sts_settings *settings, const char *section, const char *k
         for (count = 0; ref.names[count].name; count++)
             if (ref.names[count].value == number)
                 current = count;
+        if (count == 0)
+            return 0;
         write_number(&ref, ref.names[(current + direction + count) % count].value);
         return 1;
     }
@@ -916,6 +918,8 @@ int sts_settings_step(sts_settings *settings, const char *section, const char *k
             current = CARD_TYPES_WEIGHTED;
         for (count = 0; ref.names[count].name; count++)
             ;
+        if (count == 0)
+            return 0;
         apply_card_types(offer_settings, (current + direction + count) % count);
         return 1;
     }

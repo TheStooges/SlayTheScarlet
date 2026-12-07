@@ -779,7 +779,7 @@ void draw_cursor_box(int pos_x, int pos_y, int width, int height)
 
 void draw_scrollbar(int pos_y, int height, int shown, int total, int top)
 {
-    if (total <= shown)
+    if (total <= 0 || total <= shown)
         return;
     draw_box(SCROLLBAR_X, pos_y, 4, height, SCROLL_TRACK, SCROLL_TRACK);
     draw_box(SCROLLBAR_X, pos_y + height * top / total, 4, height * shown / total, SCROLL_THUMB, SCROLL_THUMB);

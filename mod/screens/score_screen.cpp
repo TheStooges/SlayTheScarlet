@@ -117,6 +117,8 @@ void on_score_event(screen_event event)
     case EV_DOWN: {
         int count = score_entry_count();
 
+        if (count <= 0)
+            break;
         /* Wraps round, from the top entry to the bottom one and back. */
         g_cursor = (g_cursor + (event == EV_UP ? count - 1 : 1)) % count;
         if (g_cursor < g_score_top)

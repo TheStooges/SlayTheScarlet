@@ -49,4 +49,9 @@ void test_rng(void)
         CHECK(above_32_bits);
         CHECK(sts_rng_below64(&rng_a, 1) == 0);
     }
+
+    /* A bound of 0 gives 0, without dividing by it or using up a number. */
+    rng_b = rng_a;
+    CHECK(sts_rng_below(&rng_a, 0) == 0 && sts_rng_below64(&rng_a, 0) == 0);
+    CHECK(sts_rng_next(&rng_a) == sts_rng_next(&rng_b));
 }

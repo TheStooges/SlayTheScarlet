@@ -146,6 +146,8 @@ void on_rules_event(screen_event event)
         int count = g_rules_option_count;
         int step = (event == EV_DOWN || event == EV_RIGHT) ? 1 : count - 1;
 
+        if (count <= 0)
+            break;
         g_cursor = (g_cursor + step) % count;
         g_rules_start_over_armed = 0;
         SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_MOVE);
