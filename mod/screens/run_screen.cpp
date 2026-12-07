@@ -27,13 +27,11 @@ static int g_deck_art_dirty = 1;   /* the deck screen's card images must be load
 static int g_deck_frames_left = 0;
 
 /* With a time limit, the deck screen after a reward moves on by itself. */
-static void start_deck_timer()
-{
+static void start_deck_timer() {
     g_deck_frames_left = g_settings.time_limit > 0 ? DECK_SCREEN_FRAMES : 0;
 }
 
-static void set_deck_status()
-{
+static void set_deck_status() {
     if (run_deck_in_use())
         format_text(g_status, tr("In use as %s's Deck %d. Your own deck is safe in your profile."),
                     character_label(g_run.character), run_deck_slot() + 1);
@@ -42,8 +40,7 @@ static void set_deck_status()
                     character_label(g_run.character), run_deck_slot() + 1);
 }
 
-void enter_phase()
-{
+void enter_phase() {
     g_cursor = 0;
     g_alt_armed = 0;
     g_dirty = 1;
@@ -62,14 +59,12 @@ void enter_phase()
 }
 
 /* The deck screen, whatever the phase. With offers waiting it leads on to them. */
-static void show_deck()
-{
+static void show_deck() {
     enter_phase();
     g_state = ST_DECK;
 }
 
-static int on_reward_screen()
-{
+static int on_reward_screen() {
     return g_state == ST_REWARD || g_state == ST_REWARD_TYPE || g_state == ST_REWARD_REMOVE
         || g_state == ST_REWARD_CONFIRM;
 }
@@ -85,8 +80,7 @@ static sweep_then g_sweep_then = SWEEP_THEN_ENTER_PHASE;
 
 static void time_out_reward_at(int index);
 
-static int start_roulette(const sts_offer *offers, int count, int target, roulette_then then)
-{
+static int start_roulette(const sts_offer *offers, int count, int target, roulette_then then) {
     if (!roulette_start(offers, count, target))
         return 0;
     g_roulette_then = then;
@@ -94,8 +88,7 @@ static int start_roulette(const sts_offer *offers, int count, int target, roulet
 }
 
 /* Sets up the sweep of the cards the last reward took out at random, from the deck before it. */
-static int prepare_sweep(const sts_deck *before, sweep_then then)
-{
+static int prepare_sweep(const sts_deck *before, sweep_then then) {
     uint16_t incoming = g_changes_added_count > 0 ? g_changes_added[0].id : 0xFFFF;
 
     if (!sweep_prepare(before, g_changes_removed, g_changes_removed_count, incoming))
@@ -106,8 +99,7 @@ static int prepare_sweep(const sts_deck *before, sweep_then then)
 
 /* After a pick, or the roulette showing one: the sweep if cards left at random, else the run's phase,
  * with the deck screen's timer if that is where it goes. */
-static void show_after_pick()
-{
+static void show_after_pick() {
     if (sweep_waiting()) {
         sweep_start();
         return;
@@ -117,8 +109,7 @@ static void show_after_pick()
         start_deck_timer();
 }
 
-static void finish_roulette()
-{
+static void finish_roulette() {
     g_dirty = 1;
     if (g_roulette_then == ROULETTE_THEN_TIME_OUT) {
         g_state = ST_REWARD;
@@ -128,8 +119,7 @@ static void finish_roulette()
     show_after_pick();
 }
 
-static void finish_sweep()
-{
+static void finish_sweep() {
     if (g_sweep_then == SWEEP_THEN_SHOW_DECK)
         show_deck();
     else
@@ -138,20 +128,17 @@ static void finish_sweep()
         start_deck_timer();
 }
 
-static void on_roulette_event(screen_event event)
-{
+static void on_roulette_event(screen_event event) {
     if (roulette_skip(event))
         finish_roulette();
 }
 
-static void on_sweep_event(screen_event event)
-{
+static void on_sweep_event(screen_event event) {
     if (sweep_skip(event))
         finish_sweep();
 }
 
-static void tick_animations()
-{
+static void tick_animations() {
     if (g_state == ST_ROULETTE && roulette_tick())
         finish_roulette();
     if (g_state == ST_SWEEP && sweep_tick())
@@ -159,8 +146,7 @@ static void tick_animations()
 }
 
 /* Offers just picked at random by the run (offer_pick random) are shown by the roulette, once. */
-static int roulette_for_rolled_pick()
-{
+static int roulette_for_rolled_pick() {
     int shown = g_run.rolled_count > 1
         && start_roulette(g_run.rolled, g_run.rolled_count, g_run.rolled_pick, ROULETTE_THEN_SHOW);
 
@@ -169,8 +155,7 @@ static int roulette_for_rolled_pick()
 }
 
 /* The run just ended: Deck 1 goes back to the player's own deck. */
-void on_run_finished()
-{
+void on_run_finished() {
     slog("the run for character %d is finished after %d matches", g_run.character, g_run.matches_played);
     if (run_deck_in_use())
         deactivate_run_deck();
@@ -179,8 +164,7 @@ void on_run_finished()
 /* The mod's screen was already open when a match ended. If it is an offer from an earlier match (a
  * disconnect left it under the game's network menu and the player reconnected from there), this
  * match's reward waits behind it, and comes up once it is taken. Anything else on screen loses it. */
-static void owe_reward_behind_open_screen(int new_match)
-{
+static void owe_reward_behind_open_screen(int new_match) {
     sts_reward_outcome outcome = STS_REWARD_NONE;
     sts_run_status status;
 
@@ -203,13 +187,11 @@ static int load_active_run();
 /* The reward was started on the win quote and waits for the screen after the match to show it. */
 static int g_reward_begun = 0;
 
-int reward_waits_for_screen()
-{
+int reward_waits_for_screen() {
     return g_reward_begun;
 }
 
-void record_skipped_reward()
-{
+void record_skipped_reward() {
     sts_reward_outcome outcome = STS_REWARD_NONE;
     sts_run_status status;
     int new_match = match_take_reward();
@@ -243,8 +225,7 @@ void record_skipped_reward()
 
 /* Loads the run in use into g_run, which may hold another character if the screen was used since
  * this deck became active. Returns 0 if it cannot be loaded. */
-static int load_active_run()
-{
+static int load_active_run() {
     char path[MAX_PATH + 96];
     sts_run_status status;
 
@@ -262,8 +243,7 @@ static int load_active_run()
 
 /* Begins the reward for the match just played, and saves it. An offer still waiting from before is
  * shown again, and this match's reward is owed. Returns 1 if there is something to show. */
-static int begin_match_reward()
-{
+static int begin_match_reward() {
     sts_reward_outcome outcome = STS_REWARD_NONE;
     sts_deck before = g_run.deck;
     sts_run_status status = sts_run_begin_reward(&g_run, &g_db, &g_settings, match_result(), &outcome);
@@ -288,8 +268,7 @@ static int begin_match_reward()
     return 1;
 }
 
-void begin_reward_early()
-{
+void begin_reward_early() {
     if (!match_reward_due(g_player) || !match_reward_is_new() || run_deck_character() < 0 || g_state != ST_CLOSED)
         return;
     if (!load_active_run())
@@ -304,8 +283,7 @@ void begin_reward_early()
 }
 
 /* Opens the screen on the reward: a random pick or removal shown first, else the run's phase. */
-static void show_reward(int new_match)
-{
+static void show_reward(int new_match) {
     g_error[0] = 0;
     g_status[0] = 0;
     g_close_after_deck = 1;
@@ -316,8 +294,7 @@ static void show_reward(int new_match)
 }
 
 /* The selected player's reward: see maybe_start_reward. */
-static void start_player_reward()
-{
+static void start_player_reward() {
     int new_match = match_take_reward();
 
     if (g_reward_begun) {
@@ -348,8 +325,7 @@ static void start_player_reward()
 /* Runs on the first title or character select frame after a finished match, and when the game
  * starts with an offer still waiting. Each player whose run deck played gets their reward, player 1
  * first: while one player's reward is on screen, the other's waits its turn. */
-void maybe_start_reward()
-{
+void maybe_start_reward() {
     int player;
 
     for (player = 0; player < RUN_PLAYERS; player++) {
@@ -365,8 +341,7 @@ void maybe_start_reward()
 }
 
 /* Records what a reward changed, comparing the deck with its old contents. */
-void describe_deck_change(const sts_deck *before)
-{
+void describe_deck_change(const sts_deck *before) {
     const sts_deck *decks[2];
     int which;
     int wau;
@@ -395,8 +370,7 @@ void describe_deck_change(const sts_deck *before)
     }
 }
 
-void clear_deck_change()
-{
+void clear_deck_change() {
     g_changes_removed_count = 0;
     g_changes_added_count = 0;
 }
@@ -404,8 +378,7 @@ void clear_deck_change()
 /* Applies the chosen offer and shows the new deck. */
 static void after_reward_taken(const sts_deck *before, int random_removal);
 
-static void commit_reward(const sts_replace_choice *choice)
-{
+static void commit_reward(const sts_replace_choice *choice) {
     sts_deck before = g_run.deck;
     sts_run_status status = sts_run_reward_pick(&g_run, &g_db, &g_settings, g_pending_offer, choice);
 
@@ -415,13 +388,13 @@ static void commit_reward(const sts_replace_choice *choice)
         return;
     }
     slog("reward taken: card %u", (unsigned)g_run.offers[g_pending_offer].id);
-    after_reward_taken(&before, g_settings.reward.mode == STS_REWARD_REPLACE && g_settings.reward.replace != STS_REPLACE_CHOOSE);
+    after_reward_taken(&before, g_settings.reward.mode == STS_REWARD_REPLACE
+                                    && g_settings.reward.replace != STS_REPLACE_CHOOSE);
 }
 
 /* The time limit ran out: the choices made so far are kept and the rest made at random. With no offer
  * chosen yet, the roulette shows which one is taken first. */
-static void time_out_reward()
-{
+static void time_out_reward() {
     if (g_state == ST_REWARD && g_run.offer_count > 1 && g_settings.reward_roulette) {
         int index = sts_run_random_offer(&g_run);
 
@@ -433,8 +406,7 @@ static void time_out_reward()
 }
 
 /* index: the offer, or -1 for the one being looked at (or one at random, if none is yet). */
-static void time_out_reward_at(int index)
-{
+static void time_out_reward_at(int index) {
     static int failed = 0;
     uint16_t ids[MAX_DECK_ART];
     sts_deck before = g_run.deck;
@@ -466,8 +438,7 @@ static void time_out_reward_at(int index)
 }
 
 /* The same after any reward: the deck screen shows what changed, then the score or more offers. */
-static void after_reward_taken(const sts_deck *before, int random_removal)
-{
+static void after_reward_taken(const sts_deck *before, int random_removal) {
     sweep_then then = g_run.phase == STS_PHASE_READY ? SWEEP_THEN_ENTER_PHASE : SWEEP_THEN_SHOW_DECK;
 
     SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CONFIRM);
@@ -491,8 +462,7 @@ static void after_reward_taken(const sts_deck *before, int random_removal)
     start_deck_timer();
 }
 
-int reward_seconds_left()
-{
+int reward_seconds_left() {
     int left;
 
     if (g_settings.time_limit <= 0 || g_run.phase != STS_PHASE_REWARD || !on_reward_screen())
@@ -501,8 +471,7 @@ int reward_seconds_left()
     return left > 0 ? (left + 59) / 60 : 0;
 }
 
-int deck_seconds_left()
-{
+int deck_seconds_left() {
     return g_state == ST_DECK && g_deck_frames_left > 0 ? (g_deck_frames_left + 59) / 60 : -1;
 }
 
@@ -510,8 +479,7 @@ static void on_deck_event(screen_event event);
 
 /* Once a frame while the mod's screen is open: the animations, the reward's clock, kept in the run so a restart
  * goes on from where it was, and the deck screen's. */
-void run_tick()
-{
+void run_tick() {
     tick_animations();
     if (reward_seconds_left() >= 0) {
         g_run.offer_frames++;
@@ -533,8 +501,7 @@ void run_tick()
     }
 }
 
-static void commit_selected_removals()
-{
+static void commit_selected_removals() {
     uint16_t ids[MAX_DECK_ART];
     sts_replace_choice choice;
     int wau;
@@ -550,8 +517,7 @@ static void commit_selected_removals()
 }
 
 /* Fills the change list with what the chosen swap would do, for the confirm screen. */
-static void preview_selected_swap()
-{
+static void preview_selected_swap() {
     const sts_offer *offer = &g_run.offers[g_pending_offer];
     int wau;
 
@@ -579,13 +545,11 @@ static void preview_selected_swap()
 }
 
 /* The card grid shared by the deck and removal screens. */
-void move_grid_cursor(screen_event event)
-{
+void move_grid_cursor(screen_event event) {
     move_card_grid(event, g_run.deck.count < MAX_DECK_ART ? g_run.deck.count : MAX_DECK_ART, 0);
 }
 
-static void next_available_type(int direction)
-{
+static void next_available_type(int direction) {
     const sts_offer *offer = &g_run.offers[g_pending_offer];
     unsigned mask = sts_replace_types_available(&g_db, g_run.character, &g_run.deck, offer->id, offer->copies);
     int wau;
@@ -597,8 +561,7 @@ static void next_available_type(int direction)
     }
 }
 
-void discard_run(int character)
-{
+void discard_run(int character) {
     char path[MAX_PATH + 96];
     static sts_run old;
 
@@ -611,8 +574,7 @@ void discard_run(int character)
     forget_rules_changed(character);
 }
 
-void start_new_run(int character)
-{
+void start_new_run(int character) {
     LARGE_INTEGER ticks;
     sts_run_status status;
     static sts_run fresh;
@@ -635,8 +597,7 @@ void start_new_run(int character)
 }
 
 /* Leaving the deck or score screen: it closes if it opened after a match, else the characters show. */
-void leave_deck_screen()
-{
+void leave_deck_screen() {
     SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CANCEL);
     if (g_close_after_deck) {
         g_close_after_deck = 0;
@@ -647,8 +608,7 @@ void leave_deck_screen()
 }
 
 /* The draft and the reward screen both move along a row of offers. */
-static void move_offer_cursor(screen_event event)
-{
+static void move_offer_cursor(screen_event event) {
     if (g_run.offer_count > 0) {
         int step = event == EV_RIGHT ? 1 : g_run.offer_count - 1;
         g_cursor = (g_cursor + step) % g_run.offer_count;
@@ -657,8 +617,7 @@ static void move_offer_cursor(screen_event event)
     }
 }
 
-static void take_draft_offer()
-{
+static void take_draft_offer() {
     sts_run_status status = sts_run_draft_pick(&g_run, &g_db, &g_settings, g_cursor);
 
     if (status != STS_RUN_OK) {
@@ -673,8 +632,7 @@ static void take_draft_offer()
     enter_phase();
 }
 
-static void on_draft_event(screen_event event)
-{
+static void on_draft_event(screen_event event) {
     switch (event) {
     case EV_LEFT:
     case EV_RIGHT:
@@ -692,8 +650,7 @@ static void on_draft_event(screen_event event)
     }
 }
 
-static void on_deck_event(screen_event event)
-{
+static void on_deck_event(screen_event event) {
     if (g_run.phase == STS_PHASE_FINISHED) {
         on_finished_deck_event(event);
         return;
@@ -743,8 +700,7 @@ static void on_deck_event(screen_event event)
 }
 
 /* Takes the offer under the cursor, first asking what leaves the deck if the rules want that. */
-static void take_reward_offer()
-{
+static void take_reward_offer() {
     if (g_cursor >= g_run.offer_count)
         return;
     g_pending_offer = g_cursor;
@@ -769,8 +725,7 @@ static void take_reward_offer()
 
 /* There is no way out of a reward except taking one: it is saved, so a restart comes
  * back to the same offers. */
-static void on_reward_event(screen_event event)
-{
+static void on_reward_event(screen_event event) {
     switch (event) {
     case EV_LEFT:
     case EV_RIGHT:
@@ -784,8 +739,7 @@ static void on_reward_event(screen_event event)
     }
 }
 
-static void on_reward_type_event(screen_event event)
-{
+static void on_reward_type_event(screen_event event) {
     switch (event) {
     case EV_UP:
     case EV_LEFT:
@@ -819,8 +773,7 @@ static void on_reward_type_event(screen_event event)
 }
 
 /* Marks or unmarks the card under the cursor, and asks for confirmation once enough are marked. */
-static void toggle_removal()
-{
+static void toggle_removal() {
     if (g_cursor >= MAX_DECK_ART)
         return;
     /* The card coming in cannot also be what leaves. */
@@ -839,8 +792,7 @@ static void toggle_removal()
     }
 }
 
-static void on_reward_remove_event(screen_event event)
-{
+static void on_reward_remove_event(screen_event event) {
     switch (event) {
     case EV_LEFT:
     case EV_RIGHT:
@@ -863,8 +815,7 @@ static void on_reward_remove_event(screen_event event)
     }
 }
 
-static void on_reward_confirm_event(screen_event event)
-{
+static void on_reward_confirm_event(screen_event event) {
     switch (event) {
     case EV_CONFIRM:
         commit_selected_removals();
@@ -883,22 +834,19 @@ static void on_reward_confirm_event(screen_event event)
     }
 }
 
-void show_deck_cards(const sts_deck *deck)
-{
+void show_deck_cards(const sts_deck *deck) {
     g_run.deck = *deck;
     g_deck_art_dirty = 1;
     memset(g_selected, 0, sizeof g_selected);
     g_selected_count = 0;
 }
 
-void mark_deck_card(int index)
-{
+void mark_deck_card(int index) {
     if (index >= 0 && index < MAX_DECK_ART)
         g_selected[index] = 1;
 }
 
-void on_run_event(screen_event event)
-{
+void on_run_event(screen_event event) {
     /* Use Card plays the card under the cursor, the same on the offers and the deck screen. */
     if (event == EV_CARD && (g_state == ST_DRAFT || g_state == ST_REWARD || g_state == ST_DECK)) {
         card_sounds_play_under_cursor();
@@ -930,8 +878,7 @@ static int g_has_deck_art[MAX_DECK_ART];
 /* A line about the reward in progress, its last row at last_y. Long card names can take it onto a
  * second row, which goes above the first so the key prompts stay clear. */
 #define REWARD_NOTICE_Y 416
-static void add_reward_notice(const char *text, int last_y, unsigned color)
-{
+static void add_reward_notice(const char *text, int last_y, unsigned color) {
     int at_spaces = !game_is_japanese();
     int lines = count_wrapped_lines(text, HELP_COLUMNS, at_spaces);
 
@@ -940,21 +887,20 @@ static void add_reward_notice(const char *text, int last_y, unsigned color)
     add_wrapped(text, small_font(), 20, last_y - (lines - 1) * 17, 600, 17, HELP_COLUMNS, at_spaces, lines, color);
 }
 
-static void load_art(int index, uint16_t id, int pos_x, int pos_y)
-{
+static void load_art(int index, uint16_t id, int pos_x, int pos_y) {
     g_has_art[index] = load_card_sprite(&g_art[index], g_run.character, id, pos_x, pos_y, 2);
 }
 
 /* Reading card files takes a moment, so the deck images load once per deck rather than
  * on every cursor move. */
-static void load_deck_art()
-{
+static void load_deck_art() {
     int wau;
 
     for (wau = 0; wau < MAX_DECK_ART; wau++)
         g_has_deck_art[wau] = wau < g_run.deck.count
             && load_card_sprite(&g_deck_art[wau], g_run.character, g_run.deck.ids[wau],
-                                DECK_X + (wau % DECK_COLS) * DECK_PITCH_X, DECK_Y + (wau / DECK_COLS) * DECK_PITCH_Y, 1);
+                                DECK_X + (wau % DECK_COLS) * DECK_PITCH_X,
+                                DECK_Y + (wau / DECK_COLS) * DECK_PITCH_Y, 1);
     g_deck_art_dirty = 0;
 }
 
@@ -962,8 +908,7 @@ static void load_deck_art()
 #define OFFER_GAP 16
 #define OFFER_Y 70
 
-static int offer_x(int wau, int count)
-{
+static int offer_x(int wau, int count) {
     int total = count * OFFER_W + (count - 1) * OFFER_GAP;
     return (SCREEN_W - total) / 2 + wau * (OFFER_W + OFFER_GAP);
 }
@@ -973,14 +918,12 @@ static int offer_x(int wau, int count)
 #define DRAFT_DECK_X 296
 #define DRAFT_DECK_Y 332
 
-static int draft_deck_shown()
-{
+static int draft_deck_shown() {
     return g_state == ST_DRAFT && g_settings.draft_show_deck;
 }
 
 /* The offers on screen: the run's, or the ones the roulette runs through. */
-static const sts_offer *shown_offers(int *count)
-{
+static const sts_offer *shown_offers(int *count) {
     if (g_state == ST_ROULETTE)
         return roulette_offers(count);
     *count = g_run.offer_count;
@@ -988,8 +931,7 @@ static const sts_offer *shown_offers(int *count)
 }
 
 /* The match whose offer is on screen, and how far the run has come towards its end. */
-static void add_run_progress(char *line, size_t size)
-{
+static void add_run_progress(char *line, size_t size) {
     int match = g_run.matches_played - g_run.owed_count;
     int progress = sts_run_progress(&g_run, &g_settings);
 
@@ -1011,8 +953,7 @@ static void add_run_progress(char *line, size_t size)
 
 /* What the offers are for, and where the run is: the match on the reward screen, the pick and the deck
  * on the draft. */
-static void add_offers_heading()
-{
+static void add_offers_heading() {
     char line[192];
 
     if (g_state == ST_REWARD || g_state == ST_ROULETTE) {
@@ -1036,8 +977,7 @@ static void add_offers_heading()
 }
 
 /* One offer in its box: the card's image, name, type, and copies when there is more than one. */
-static void add_offer_card(int index, const sts_offer *offer, int offer_count)
-{
+static void add_offer_card(int index, const sts_offer *offer, int offer_count) {
     char copies[16];
     const card_text *entry = find_text(offer->id);
     const sts_card *card = sts_card_db_find(&g_db, g_run.character, offer->id);
@@ -1054,8 +994,7 @@ static void add_offer_card(int index, const sts_offer *offer, int offer_count)
     }
 }
 
-static void rebuild_draft()
-{
+static void rebuild_draft() {
     char line[192];
     int wau;
     int offer_count;
@@ -1080,17 +1019,18 @@ static void rebuild_draft()
     else if (g_state == ST_REWARD)
         format_text(line, card_sounds_on() ? tr("%s: take   %s: play sound") : tr("%s: take"), BUTTON_A, BUTTON_CARD);
     else if (card_sounds_on())
-        format_text(line, tr("%s: take   %s: play sound   %s: back (progress is saved)"), BUTTON_A, BUTTON_CARD, BUTTON_B);
+        format_text(line, tr("%s: take   %s: play sound   %s: back (progress is saved)"),
+                    BUTTON_A, BUTTON_CARD, BUTTON_B);
     else
         format_text(line, tr("%s: take   %s: back (progress is saved)"), BUTTON_A, BUTTON_B);
     /* One offer has nothing to choose between, and the roulette takes no directions. */
-    add_prompts(g_state == ST_ROULETTE || (g_state == ST_REWARD && g_run.offer_count == 1) ? NULL : tr("Left/Right: choose"),
+    add_prompts(g_state == ST_ROULETTE || (g_state == ST_REWARD && g_run.offer_count == 1)
+                    ? NULL : tr("Left/Right: choose"),
                 line);
 }
 
 /* One heading and its cards. Returns the y position after them. */
-static int add_change_section(const char *heading, const deck_change *list, int count, int pos_y, unsigned color)
-{
+static int add_change_section(const char *heading, const deck_change *list, int count, int pos_y, unsigned color) {
     const int pos_x = 288;
     int wau;
 
@@ -1115,15 +1055,13 @@ static int add_change_section(const char *heading, const deck_change *list, int 
 
 /* What a reward changed, or is about to, in the space beside the card details. y is the top of
  * those details; the list starts below their first line, which a long card name fills. */
-static void add_change_list(int pos_y, const char *removed_heading, const char *added_heading)
-{
+static void add_change_list(int pos_y, const char *removed_heading, const char *added_heading) {
     pos_y += 30;
     pos_y = add_change_section(removed_heading, g_changes_removed, g_changes_removed_count, pos_y, COLOR_RED);
     add_change_section(added_heading, g_changes_added, g_changes_added_count, pos_y, COLOR_GREEN);
 }
 
-static void rebuild_reward_remove()
-{
+static void rebuild_reward_remove() {
     char line[192];
     const sts_offer *offer = &g_run.offers[g_pending_offer];
     const card_text *entry = find_text(offer->id);
@@ -1157,8 +1095,7 @@ static void rebuild_reward_remove()
 }
 
 /* Cards leaving at random: the deck as it was, the cursor on it. */
-static void rebuild_sweep()
-{
+static void rebuild_sweep() {
     char line[192];
     const card_text *entry = g_changes_added_count > 0 ? find_text(g_changes_added[0].id) : NULL;
 
@@ -1180,8 +1117,7 @@ static void rebuild_sweep()
 #define REWARD_TYPE_Y (DECK_Y + 2 * DECK_PITCH_Y + 14)
 #define REWARD_TYPE_PITCH 42
 
-static void rebuild_reward_type()
-{
+static void rebuild_reward_type() {
     char line[192];
     const sts_offer *offer = &g_run.offers[g_pending_offer];
     const card_text *entry = find_text(offer->id);
@@ -1208,8 +1144,7 @@ static void rebuild_reward_type()
     add_prompts(tr("Up/Down: choose"), line);
 }
 
-static void rebuild_deck()
-{
+static void rebuild_deck() {
     char line[192];
     int rows = (g_run.deck.count + DECK_COLS - 1) / DECK_COLS;
     int pos_y;
@@ -1253,8 +1188,10 @@ static void rebuild_deck()
         char toggle[192];
 
         if (card_sounds_on())
-            format_text(toggle, run_deck_in_use() ? tr("%s: stop using this deck   %s: play sound") : tr("%s: use this deck   %s: play sound"),
-                    BUTTON_D, BUTTON_CARD);
+            format_text(toggle,
+                        run_deck_in_use() ? tr("%s: stop using this deck   %s: play sound")
+                                          : tr("%s: use this deck   %s: play sound"),
+                        BUTTON_D, BUTTON_CARD);
         else
             format_text(toggle, run_deck_in_use() ? tr("%s: stop using this deck") : tr("%s: use this deck"), BUTTON_D);
         if (g_run.phase == STS_PHASE_REWARD)
@@ -1267,13 +1204,11 @@ static void rebuild_deck()
     }
 }
 
-static void draw_card_box(int index, int pos_x, int pos_y, unsigned fill, unsigned border)
-{
+static void draw_card_box(int index, int pos_x, int pos_y, unsigned fill, unsigned border) {
     draw_box_around(&g_deck_art[index], g_has_deck_art[index], pos_x, pos_y, fill, border, 0);
 }
 
-static void draw_draft_deck()
-{
+static void draw_draft_deck() {
     int first = g_run.deck.count > SMALL_CARD_SLOTS ? g_run.deck.count - SMALL_CARD_SLOTS : 0;
     int slots = g_settings.rules.deck_min < SMALL_CARD_SLOTS ? g_settings.rules.deck_min : SMALL_CARD_SLOTS;
     int wau;
@@ -1295,9 +1230,9 @@ static void draw_draft_deck()
 }
 
 /* The offers on screen, to tell when new ones appear. */
-static uint32_t offers_signature(const sts_offer *offers, int count)
-{
-    uint32_t hash = 2166136261u ^ (uint32_t)count ^ ((uint32_t)g_run.picks_done << 8) ^ ((uint32_t)g_run.matches_played << 16);
+static uint32_t offers_signature(const sts_offer *offers, int count) {
+    uint32_t hash = 2166136261u ^ (uint32_t)count ^ ((uint32_t)g_run.picks_done << 8)
+                    ^ ((uint32_t)g_run.matches_played << 16);
     int wau;
 
     for (wau = 0; wau < count; wau++)
@@ -1306,8 +1241,7 @@ static uint32_t offers_signature(const sts_offer *offers, int count)
 }
 
 /* 1 when a new set of offers is on screen, or the offers come back after a while away. */
-static int offers_are_new(const sts_offer *offers, int count)
-{
+static int offers_are_new(const sts_offer *offers, int count) {
     static uint32_t last_signature = 0;
     static DWORD last_drawn = 0;
     uint32_t signature = offers_signature(offers, count);
@@ -1320,8 +1254,7 @@ static int offers_are_new(const sts_offer *offers, int count)
 }
 
 /* The highest rarity tier among the offers, or -1 if none has a card. */
-static int highest_tier(const sts_offer *offers, int count)
-{
+static int highest_tier(const sts_offer *offers, int count) {
     int highest = -1;
 
     for (int wau = 0; wau < count; wau++) {
@@ -1335,8 +1268,7 @@ static int highest_tier(const sts_offer *offers, int count)
 
 /* One offer: its box, with a rarity's border and effect when rarity is on, and its art. shown counts
  * the frames since the effects started. */
-static void draw_offer(const sts_offer *offer, int position, int offer_count, int rarity, unsigned shown)
-{
+static void draw_offer(const sts_offer *offer, int position, int offer_count, int rarity, unsigned shown) {
     const sts_card *card = sts_card_db_find(&g_db, g_run.character, offer->id);
     int selected = position == g_cursor;
     int pos_x = offer_x(position, offer_count);
@@ -1362,8 +1294,7 @@ static void draw_offer(const sts_offer *offer, int position, int offer_count, in
     g_art[position].draw();
 }
 
-static void draw_offers()
-{
+static void draw_offers() {
     static unsigned shown = 0;
     int offer_count;
     int rarity = g_run.phase == STS_PHASE_DRAFT ? g_settings.draft.rarity : g_settings.reward.rarity;
@@ -1384,8 +1315,7 @@ static void draw_offers()
 
 /* On the type screen, a soft outline on the cards of the type under the cursor that can leave, so it
  * does not compete with the cursor box. */
-static void draw_type_outline(int index, int pos_x, int pos_y, int incoming)
-{
+static void draw_type_outline(int index, int pos_x, int pos_y, int incoming) {
     if (g_run.deck.ids[index] == incoming)
         return;
     const sts_card *card = sts_card_db_find(&g_db, g_run.character, g_run.deck.ids[index]);
@@ -1396,8 +1326,7 @@ static void draw_type_outline(int index, int pos_x, int pos_y, int incoming)
 
 /* Cards that cannot leave are greyed out: copies of the incoming card, or on the sweep, the cards that
  * were never in the running. */
-static int deck_card_blocked(int index, int removing, int incoming)
-{
+static int deck_card_blocked(int index, int removing, int incoming) {
     if (g_state == ST_SWEEP)
         return !sweep_card_could_leave(index);
     return (removing || g_state == ST_REWARD_TYPE) && g_run.deck.ids[index] == incoming;
@@ -1405,8 +1334,7 @@ static int deck_card_blocked(int index, int removing, int incoming)
 
 /* The run deck as a grid, two rows at a time (the details of the card under the cursor go below), on
  * the deck screen and the screens that take cards out of it. */
-static void draw_deck_grid()
-{
+static void draw_deck_grid() {
     /* The type screen's cursor is on the types, not the cards, so its grid does not scroll. */
     int on_cards = g_state != ST_REWARD_TYPE;
     int removing = g_state == ST_REWARD_REMOVE || g_state == ST_REWARD_CONFIRM || g_state == ST_SWEEP;
@@ -1435,8 +1363,7 @@ static void draw_deck_grid()
     }
 }
 
-void run_rebuild()
-{
+void run_rebuild() {
     int wau;
 
     for (wau = 0; wau < STS_OFFER_MAX; wau++)
@@ -1458,8 +1385,7 @@ void run_rebuild()
     }
 }
 
-void run_draw()
-{
+void run_draw() {
     switch (g_state) {
     case ST_DRAFT:
     case ST_REWARD:

@@ -85,15 +85,13 @@ static int g_match_played = 0;
  * leaving it, also by Esc on the win quote), or 0. */
 static volatile LONG g_opponent_left_at = 0;
 
-void spectator_install()
-{
+void spectator_install() {
     InitializeCriticalSection(&g_lock);
 }
 
 /* One side of GAME_MATCH: u8 character, u8 skin, u8 deck slot, u8 card count, u16 cards[count], u8
  * buttons. Returns the offset after it, or -1 if it does not fit. */
-static int read_side(const unsigned char *packet, int len, int offset, side_deck *side)
-{
+static int read_side(const unsigned char *packet, int len, int offset, side_deck *side) {
     int count;
     int wau;
 
@@ -111,8 +109,7 @@ static int read_side(const unsigned char *packet, int len, int offset, side_deck
 }
 
 /* Both sides and the match number of a GAME_MATCH. Returns the match number, or -1. */
-static int read_game_match(const unsigned char *packet, int len, side_deck sides[2])
-{
+static int read_game_match(const unsigned char *packet, int len, side_deck sides[2]) {
     int offset = read_side(packet, len, 2, &sides[0]);
 
     if (offset >= 0)
@@ -122,8 +119,7 @@ static int read_game_match(const unsigned char *packet, int len, side_deck sides
     return packet[offset + 6];
 }
 
-static void log_ids(const char *what, const sts_deck *deck)
-{
+static void log_ids(const char *what, const sts_deck *deck) {
     char text[STS_MAX_DECK * 6 + 1];
     size_t used = 0;
     int wau;
@@ -134,8 +130,7 @@ static void log_ids(const char *what, const sts_deck *deck)
     slog("   %s:%s", what, deck->count ? text : " none");
 }
 
-void spectator_on_match(const unsigned char *packet, int len)
-{
+void spectator_on_match(const unsigned char *packet, int len) {
     side_deck sides[2];
     int match;
     int side;
@@ -181,8 +176,7 @@ void spectator_on_match(const unsigned char *packet, int len)
     LeaveCriticalSection(&g_lock);
 }
 
-void spectator_on_sent_match(const unsigned char *packet, int len)
-{
+void spectator_on_sent_match(const unsigned char *packet, int len) {
     side_deck sides[2];
     DWORD now = GetTickCount();
     int side;
@@ -207,15 +201,13 @@ void spectator_on_sent_match(const unsigned char *packet, int len)
     LeaveCriticalSection(&g_lock);
 }
 
-void spectator_on_replay_request(int match)
-{
+void spectator_on_replay_request(int match) {
     EnterCriticalSection(&g_lock);
     g_watching_match = match;
     LeaveCriticalSection(&g_lock);
 }
 
-void changes_on_connection_end()
-{
+void changes_on_connection_end() {
     EnterCriticalSection(&g_lock);
     /* The deck this player last played was this connection's: measured against it, a run deck changed
      * in between (a new draft) would be sent as a change. The next GAME_MATCH sets it again. */
@@ -234,8 +226,7 @@ void changes_on_connection_end()
     slog("changes: the connection is over, so its deck changes are forgotten");
 }
 
-void changes_on_received(const peer_deck_change *change)
-{
+void changes_on_received(const peer_deck_change *change) {
     side_change *received = &g_received[change->side];
 
     EnterCriticalSection(&g_lock);
@@ -262,18 +253,15 @@ void changes_on_received(const peer_deck_change *change)
     log_ids("out", &change->removed);
 }
 
-static int online_player()
-{
+static int online_player() {
     return SokuLib::mainMode == SokuLib::BATTLE_MODE_VSCLIENT || SokuLib::mainMode == SokuLib::BATTLE_MODE_VSSERVER;
 }
 
-int share_active()
-{
+int share_active() {
     return online_player() && g_settings.share_changes && peers_opponent_shares();
 }
 
-int share_opponent_finished()
-{
+int share_opponent_finished() {
     int finished;
 
     EnterCriticalSection(&g_lock);
@@ -282,8 +270,7 @@ int share_opponent_finished()
     return finished;
 }
 
-int share_opponent_change(int *character, sts_deck *added, sts_deck *removed)
-{
+int share_opponent_change(int *character, sts_deck *added, sts_deck *removed) {
     int has;
 
     EnterCriticalSection(&g_lock);
@@ -296,16 +283,14 @@ int share_opponent_change(int *character, sts_deck *added, sts_deck *removed)
 }
 
 /* The character a change is sent with: the run deck's, or 0 if none is in use. */
-static int own_character()
-{
+static int own_character() {
     int character = run_deck_character();
 
     return character < 0 ? 0 : character;
 }
 
 /* This player's whole change since the last match: none if it was not played with the run deck. */
-static void own_change(sts_deck *added, sts_deck *removed, int *side, int *match)
-{
+static void own_change(sts_deck *added, sts_deck *removed, int *side, int *match) {
     sts_deck own_deck;
     sts_deck run_deck;
     int was_run_deck;
@@ -322,27 +307,23 @@ static void own_change(sts_deck *added, sts_deck *removed, int *side, int *match
         sts_deck_changes(&own_deck, &run_deck, added, removed);
 }
 
-void share_note_opponent_left()
-{
+void share_note_opponent_left() {
     DWORD now = GetTickCount();
 
     InterlockedExchange(&g_opponent_left_at, (LONG)(now ? now : 1));
 }
 
-int share_opponent_left_since(DWORD since, DWORD grace)
-{
+int share_opponent_left_since(DWORD since, DWORD grace) {
     DWORD left_at = (DWORD)g_opponent_left_at;
 
     return left_at && (LONG)(left_at - since) >= 0 && GetTickCount() - left_at >= grace;
 }
 
-int share_own_side()
-{
+int share_own_side() {
     return SokuLib::mainMode == SokuLib::BATTLE_MODE_VSCLIENT ? 0 : 1;
 }
 
-void share_profile_name(int side, char *name, size_t size)
-{
+void share_profile_name(int side, char *name, size_t size) {
     name[0] = 0;
     if (size == 0)
         return;
@@ -356,8 +337,7 @@ void share_profile_name(int side, char *name, size_t size)
     }
 }
 
-int share_own_change(int *character, sts_deck *added, sts_deck *removed)
-{
+int share_own_change(int *character, sts_deck *added, sts_deck *removed) {
     int side;
     int match;
 
@@ -366,8 +346,7 @@ int share_own_change(int *character, sts_deck *added, sts_deck *removed)
     return added->count > 0 || removed->count > 0;
 }
 
-void share_send_finished()
-{
+void share_send_finished() {
     peer_deck_change change;
     int match;
 
@@ -381,15 +360,14 @@ void share_send_finished()
     change.serial = g_serial;
     change.opponent_may_see = 1;
     change.finished = 1;
-    slog("changes: finished with the screen after match %d (counted since the game started), sending change %d (%d in, %d out)", match, change.serial,
-         change.added.count, change.removed.count);
+    slog("changes: finished with the screen after match %d (counted since the game started), "
+         "sending change %d (%d in, %d out)", match, change.serial, change.added.count, change.removed.count);
     peers_send_change(&change);
 }
 
 /* Every frame online: once a reward has changed the run deck, the change since the last match goes to
  * the other machines with the mod. Taking an owed reward as well sends a newer change covering both. */
-void spectator_player_frame(int at_select)
-{
+void spectator_player_frame(int at_select) {
     static sts_deck announced;
     static int announced_match = -1;
     static int last_at_select = 1;
@@ -453,8 +431,8 @@ void spectator_player_frame(int at_select)
     change.opponent_may_see = g_settings.share_changes;
     change.added = added;
     change.removed = removed;
-    slog("changes: sending change %d of this player's deck, made after match %d (counted since the game started)", change.serial,
-         own_match);
+    slog("changes: sending change %d of this player's deck, made after match %d (counted since the game started)",
+         change.serial, own_match);
     log_ids("in", &added);
     log_ids("out", &removed);
     peers_send_change(&change);
@@ -478,8 +456,7 @@ static int g_built_match = -1;
 static DWORD g_shown_since = 0;
 
 /* Adds the cards after the ones already there, at half size. */
-static void add_cards(int side, int character, const sts_deck *cards, int added)
-{
+static void add_cards(int side, int character, const sts_deck *cards, int added) {
     int wau;
 
     for (wau = 0; wau < cards->count && g_card_count[side] < NOTICE_CARDS; wau++) {
@@ -500,8 +477,7 @@ static void add_cards(int side, int character, const sts_deck *cards, int added)
 
 /* What to show at the start of a match: the changes worked out from the decks, for each player whose own
  * change did not arrive. */
-static void build_notice()
-{
+static void build_notice() {
     int side;
 
     g_built_match = g_last_match;
@@ -517,8 +493,7 @@ static void build_notice()
     }
 }
 
-int spectator_next_change(int side, int *character, sts_deck *added, sts_deck *removed)
-{
+int spectator_next_change(int side, int *character, sts_deck *added, sts_deck *removed) {
     const side_change *received = &g_received[side];
     int next;
     int has;
@@ -544,15 +519,13 @@ int spectator_next_change(int side, int *character, sts_deck *added, sts_deck *r
 
 
 /* A colour with its alpha scaled by strength, out of 255. */
-static unsigned faded(unsigned color, int strength)
-{
+static unsigned faded(unsigned color, int strength) {
     unsigned alpha = (color >> 24) * (unsigned)strength / 255u;
 
     return (alpha << 24) | (color & 0x00FFFFFFu);
 }
 
-static void draw_cards(int strength)
-{
+static void draw_cards(int strength) {
     int side;
     int wau;
 
@@ -589,8 +562,7 @@ static void draw_cards(int strength)
     }
 }
 
-void spectator_render_battle()
-{
+void spectator_render_battle() {
     DWORD now = GetTickCount();
     DWORD elapsed;
     int strength;

@@ -6,8 +6,7 @@ static sts_profile g_a;
 static sts_profile g_b;
 static uint8_t g_buf[64 * 1024];
 
-void test_pf_synthetic_roundtrip(void)
-{
+void test_pf_synthetic_roundtrip(void) {
     size_t consumed = 0;
 
     memset(&g_a, 0, sizeof g_a);
@@ -49,8 +48,7 @@ void test_pf_synthetic_roundtrip(void)
     CHECK(strcmp(sts_character_name(20), "?") == 0);
 }
 
-static uint8_t *read_all(const char *path, size_t *len)
-{
+static uint8_t *read_all(const char *path, size_t *len) {
     FILE *file = fopen(path, "rb");
     if (!file) return NULL;
     fseek(file, 0, SEEK_END); long count = ftell(file); fseek(file, 0, SEEK_SET);
@@ -61,8 +59,7 @@ static uint8_t *read_all(const char *path, size_t *len)
     return buffer;
 }
 
-void test_real_profile(void)
-{
+void test_real_profile(void) {
     const char *path = getenv("STS_TEST_PF");
     sts_rules rules = sts_rules_vanilla();
     size_t len = 0;
@@ -87,8 +84,7 @@ void test_real_profile(void)
 }
 
 /* Every deck in a real profile must use only cards its character owns. */
-void test_real_profile_cards(void)
-{
+void test_real_profile_cards(void) {
     const char *path = getenv("STS_TEST_PF");
     int bad = 0;
 
@@ -100,8 +96,7 @@ void test_real_profile_cards(void)
     CHECK(bad == 0);
 }
 
-void test_randomizer_output(void)
-{
+void test_randomizer_output(void) {
     const char *path = getenv("STS_TEST_RANDOM_PF");
     sts_rules rules = sts_rules_vanilla();
     size_t consumed = 0;

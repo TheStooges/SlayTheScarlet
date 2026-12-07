@@ -7,13 +7,11 @@
 #define MAX_LINE 128
 #define NUM_FIELDS 4
 
-static int parse_uint(const char *text, int max, int *out)
-{
+static int parse_uint(const char *text, int max, int *out) {
     return sts_parse_digits(text, text + strlen(text), max, out);
 }
 
-static sts_card_list *list_for_owner(sts_card_db *db, const char *owner)
-{
+static sts_card_list *list_for_owner(sts_card_db *db, const char *owner) {
     if (strcmp(owner, "system") == 0)
         return &db->system;
     for (int wau = 0; wau < STS_NUM_CHARACTERS; wau++)
@@ -22,8 +20,7 @@ static sts_card_list *list_for_owner(sts_card_db *db, const char *owner)
     return NULL;
 }
 
-static int parse_type(const char *text, uint8_t *out)
-{
+static int parse_type(const char *text, uint8_t *out) {
     if (strcmp(text, "system") == 0)
         *out = STS_CARD_SYSTEM;
     else if (strcmp(text, "skill") == 0)
@@ -36,8 +33,7 @@ static int parse_type(const char *text, uint8_t *out)
 }
 
 /* Splits line in place on commas. Returns the number of fields found. */
-static int split_fields(char *line, char *fields[NUM_FIELDS])
-{
+static int split_fields(char *line, char *fields[NUM_FIELDS]) {
     int count = 0;
     char *cursor = line;
 
@@ -53,8 +49,7 @@ static int split_fields(char *line, char *fields[NUM_FIELDS])
     }
 }
 
-static sts_db_status parse_card_line(char *line, sts_card_db *db, void *context)
-{
+static sts_db_status parse_card_line(char *line, sts_card_db *db, void *context) {
     char *fields[NUM_FIELDS];
     sts_card card;
     int id;
@@ -84,8 +79,7 @@ typedef sts_db_status (*line_parser)(char *line, sts_card_db *db, void *context)
 
 /* Hands each line that is not blank or a comment to parse, stopping at the first error. */
 static sts_db_status parse_lines(const char *text, size_t len, sts_card_db *db, line_parser parse, void *context,
-                                 int *err_line)
-{
+                                 int *err_line) {
     size_t pos = 0;
     int line_no = 0;
 
@@ -116,8 +110,7 @@ static sts_db_status parse_lines(const char *text, size_t len, sts_card_db *db, 
     return STS_DB_OK;
 }
 
-sts_db_status sts_card_db_parse(const char *text, size_t len, sts_card_db *out, int *err_line)
-{
+sts_db_status sts_card_db_parse(const char *text, size_t len, sts_card_db *out, int *err_line) {
     memset(out, 0, sizeof *out);
     sts_db_status status = parse_lines(text, len, out, parse_card_line, NULL, err_line);
     if (status != STS_DB_OK)
@@ -130,8 +123,7 @@ sts_db_status sts_card_db_parse(const char *text, size_t len, sts_card_db *out, 
     return STS_DB_OK;
 }
 
-sts_db_status sts_card_db_load(const char *path, sts_card_db *out, int *err_line)
-{
+sts_db_status sts_card_db_load(const char *path, sts_card_db *out, int *err_line) {
     size_t size = 0;
     char *buf = sts_read_file(path, &size);
 
@@ -144,8 +136,7 @@ sts_db_status sts_card_db_load(const char *path, sts_card_db *out, int *err_line
     return status;
 }
 
-const char *sts_db_status_str(sts_db_status status)
-{
+const char *sts_db_status_str(sts_db_status status) {
     switch (status) {
     case STS_DB_OK:         return "ok";
     case STS_DB_IO:         return "file could not be read";
@@ -165,8 +156,7 @@ typedef struct {
     unsigned char seen[STS_NUM_CHARACTERS + 1][STS_POOL_MAX_CARDS];
 } rarity_progress;
 
-static int parse_rarity_name(const char *text, uint8_t *out)
-{
+static int parse_rarity_name(const char *text, uint8_t *out) {
     if (strcmp(text, "common") == 0)
         *out = STS_RARITY_COMMON;
     else if (strcmp(text, "uncommon") == 0)
@@ -181,8 +171,7 @@ static int parse_rarity_name(const char *text, uint8_t *out)
 }
 
 /* owner,id,rarity, then the card's name, which may hold commas and is not read. */
-static sts_db_status parse_rarity_line(char *line, sts_card_db *db, void *context)
-{
+static sts_db_status parse_rarity_line(char *line, sts_card_db *db, void *context) {
     rarity_progress *progress = context;
     char *fields[3];
     char *cursor = line;
@@ -218,8 +207,7 @@ static sts_db_status parse_rarity_line(char *line, sts_card_db *db, void *contex
     return STS_DB_UNKNOWN_CARD;
 }
 
-sts_db_status sts_rarity_parse(const char *text, size_t len, sts_card_db *db, int *err_line)
-{
+sts_db_status sts_rarity_parse(const char *text, size_t len, sts_card_db *db, int *err_line) {
     rarity_progress progress;
 
     memset(&progress, 0, sizeof progress);
@@ -236,8 +224,7 @@ sts_db_status sts_rarity_parse(const char *text, size_t len, sts_card_db *db, in
     return STS_DB_OK;
 }
 
-sts_db_status sts_rarity_load(const char *path, sts_card_db *db, int *err_line)
-{
+sts_db_status sts_rarity_load(const char *path, sts_card_db *db, int *err_line) {
     size_t size = 0;
     char *buf = sts_read_file(path, &size);
 
@@ -250,31 +237,27 @@ sts_db_status sts_rarity_load(const char *path, sts_card_db *db, int *err_line)
     return status;
 }
 
-int sts_card_tier(const sts_card *card)
-{
+int sts_card_tier(const sts_card *card) {
     if (card->rarity == STS_RARITY_STARTER)
         return card->type == STS_CARD_SYSTEM ? STS_RARITY_RARE : STS_RARITY_COMMON;
     return card->rarity < STS_TIER_COUNT ? card->rarity : STS_RARITY_COMMON;
 }
 
-static const sts_card *find_in_list(const sts_card_list *list, uint16_t id)
-{
+static const sts_card *find_in_list(const sts_card_list *list, uint16_t id) {
     for (int wau = 0; wau < list->count; wau++)
         if (list->cards[wau].id == id)
             return &list->cards[wau];
     return NULL;
 }
 
-const sts_card *sts_card_db_find(const sts_card_db *db, int character, uint16_t id)
-{
+const sts_card *sts_card_db_find(const sts_card_db *db, int character, uint16_t id) {
     if (character < 0 || character >= STS_NUM_CHARACTERS)
         return NULL;
     const sts_card *card = find_in_list(&db->system, id);
     return card ? card : find_in_list(&db->characters[character], id);
 }
 
-int sts_skill_label(const sts_card_db *db, int character, uint16_t id, char *out)
-{
+int sts_skill_label(const sts_card_db *db, int character, uint16_t id, char *out) {
     /* Indexed by a skill's cost_or_slot value, which is the same for all its upgrades. */
     static const char *const inputs[] = { "236", "214", "623", "421", "22" };
     const sts_card *card = sts_card_db_find(db, character, id);
@@ -297,8 +280,7 @@ int sts_skill_label(const sts_card_db *db, int character, uint16_t id, char *out
     return 1;
 }
 
-int sts_deck_cards_legal(const sts_card_db *db, int character, const sts_deck *deck, uint16_t *bad_id)
-{
+int sts_deck_cards_legal(const sts_card_db *db, int character, const sts_deck *deck, uint16_t *bad_id) {
     for (int wau = 0; wau < deck->count; wau++) {
         if (!sts_card_db_find(db, character, deck->ids[wau])) {
             if (bad_id)

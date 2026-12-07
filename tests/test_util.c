@@ -8,26 +8,22 @@ int g_each_first_line;
 const char *g_each_first_cond;
 sts_card_db g_db;
 
-void fill_legal_deck(sts_deck *deck, int base)
-{
+void fill_legal_deck(sts_deck *deck, int base) {
     sts_deck_clear(deck);
     for (int wau = 0; wau < 20; wau++)        /* 20 distinct cards, 1 copy each */
         sts_deck_add(deck, (uint16_t)(base + wau));
 }
 
-void add_copies(sts_deck *deck, uint16_t id, int count)
-{
+void add_copies(sts_deck *deck, uint16_t id, int count) {
     for (int wau = 0; wau < count; wau++)
         sts_deck_add(deck, id);
 }
 
-int decks_equal(const sts_deck *first, const sts_deck *second)
-{
+int decks_equal(const sts_deck *first, const sts_deck *second) {
     return first->count == second->count && memcmp(first->ids, second->ids, (size_t)first->count * 2) == 0;
 }
 
-int count_type_in_deck(const sts_deck *deck, int character, int type)
-{
+int count_type_in_deck(const sts_deck *deck, int character, int type) {
     int count = 0;
     for (int wau = 0; wau < deck->count; wau++) {
         const sts_card *card = sts_card_db_find(&g_db, character, deck->ids[wau]);
@@ -36,13 +32,11 @@ int count_type_in_deck(const sts_deck *deck, int character, int type)
     return count;
 }
 
-sts_settings_status parse_ini(const char *text, sts_settings *settings, int *line)
-{
+sts_settings_status parse_ini(const char *text, sts_settings *settings, int *line) {
     return sts_settings_parse_all(text, strlen(text), settings, line);
 }
 
-sts_offer_settings add_settings(void)
-{
+sts_offer_settings add_settings(void) {
     sts_offer_settings offer_settings;
     offer_settings.mode = STS_REWARD_ADD;
     offer_settings.offer_count = 3;
@@ -62,8 +56,7 @@ sts_offer_settings add_settings(void)
     return offer_settings;
 }
 
-sts_rules open_rules(void)
-{
+sts_rules open_rules(void) {
     sts_rules rules;
     rules.deck_min = 0;
     rules.deck_max = 40;
@@ -72,8 +65,7 @@ sts_rules open_rules(void)
 }
 
 /* core/util.c: digits, lines, and appending text. */
-void test_util(void)
-{
+void test_util(void) {
     static const char lines[] = "first\r\n\nthird\nlast";
     static const char digits[] = "123";
     static const char zero[] = "0";
@@ -111,5 +103,6 @@ void test_util(void)
     CHECK(sts_append(buf, sizeof buf, &offset, "%s", "abcd") && offset == 6 && strcmp(buf, "12abcd") == 0);
     CHECK(!sts_append(buf, sizeof buf, &offset, "%s", "xy") && offset == 6 && strcmp(buf, "12abcd") == 0);
     CHECK(sts_append(buf, sizeof buf, &offset, "%s", "x") && offset == 7 && strcmp(buf, "12abcdx") == 0);
-    CHECK(sts_append(buf, sizeof buf, &offset, "%s", "") && !sts_append(buf, sizeof buf, &offset, "%s", "y") && offset == 7);
+    CHECK(sts_append(buf, sizeof buf, &offset, "%s", "") && !sts_append(buf, sizeof buf, &offset, "%s", "y")
+          && offset == 7);
 }

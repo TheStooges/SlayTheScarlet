@@ -10,8 +10,8 @@
 #include <string.h>
 
 /* Into a buffer of a known size. Returns the length of the text written. */
-static inline int format_bounded(_Out_writes_z_(size) char *out, size_t size, _Printf_format_string_ const char *format, ...)
-{
+static inline int format_bounded(_Out_writes_z_(size) char *out, size_t size,
+                                 _Printf_format_string_ const char *format, ...) {
     va_list args;
 
     if (!out || size == 0)
@@ -27,8 +27,7 @@ static inline int format_bounded(_Out_writes_z_(size) char *out, size_t size, _P
  * right. Use format_bounded, with the size, for a pointer. The annotations tell MSVC's analyser
  * (/analyze) that the text always ends in a 0, and to check the format against its arguments. */
 template <size_t SIZE>
-static inline int format_text(_Out_writes_z_(SIZE) char (&out)[SIZE], _Printf_format_string_ const char *format, ...)
-{
+static inline int format_text(_Out_writes_z_(SIZE) char (&out)[SIZE], _Printf_format_string_ const char *format, ...) {
     va_list args;
 
     va_start(args, format);

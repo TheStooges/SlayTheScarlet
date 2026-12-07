@@ -9,8 +9,7 @@ typedef struct {
 } sts_rules;
 
 /* Vanilla rules: exactly 20 cards, at most 4 copies. */
-static inline sts_rules sts_rules_vanilla(void)
-{
+static inline sts_rules sts_rules_vanilla(void) {
     sts_rules rules;
     rules.deck_min = 20;
     rules.deck_max = 20;

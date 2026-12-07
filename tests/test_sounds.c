@@ -8,13 +8,11 @@
 
 static sts_sound_table g_sounds;
 
-static sts_sounds_status parse_text(const char *text, int *err_line)
-{
+static sts_sounds_status parse_text(const char *text, int *err_line) {
     return sts_sounds_parse(text, strlen(text), &g_sounds, err_line);
 }
 
-void test_sounds_parse(void)
-{
+void test_sounds_parse(void) {
     int err = 0;
 
     /* Comments, blank lines, CRLF endings, extra spaces and a missing final newline are all fine. */
@@ -26,8 +24,10 @@ void test_sounds_parse(void)
           && g_sounds.plays[row->first[0]].number == 54 && g_sounds.plays[row->first[0]].frame == 0);
     /* A sound played twice is kept twice, in the file's order. */
     row = sts_sounds_find(&g_sounds, 0, 200);
-    CHECK(row && row->count[0] == 3 && g_sounds.plays[row->first[0]].folder == 0 && g_sounds.plays[row->first[0]].frame == 13
-          && g_sounds.plays[row->first[0] + 1].folder == STS_SOUND_COMMON && g_sounds.plays[row->first[0] + 2].number == 6);
+    CHECK(row && row->count[0] == 3 && g_sounds.plays[row->first[0]].folder == 0
+          && g_sounds.plays[row->first[0]].frame == 13
+          && g_sounds.plays[row->first[0] + 1].folder == STS_SOUND_COMMON
+          && g_sounds.plays[row->first[0] + 2].number == 6);
     /* Reisen's folder is the game's, udonge. */
     row = sts_sounds_find(&g_sounds, 10, 110);
     CHECK(row && g_sounds.plays[row->first[0]].folder == 10 && g_sounds.plays[row->first[0]].number == 18);
@@ -58,7 +58,8 @@ void test_sounds_parse(void)
     CHECK(parse_text("Reisen,209,> udonge/54@86\n", &err) == STS_SOUNDS_BAD_LINE);
     CHECK(parse_text("Reisen,209,udonge/54@86 >> udonge/56@132\n", &err) == STS_SOUNDS_BAD_LINE);
     CHECK(parse_text("Reisen,209,udonge/54@86 | udonge/56@132\n", &err) == STS_SOUNDS_BAD_LINE);
-    CHECK(parse_text("Sanae,101,sanae/1@1>sanae/2@1>sanae/3@1>sanae/4@1>sanae/5@1>sanae/6@1>sanae/7@1>sanae/8@1>sanae/9@1\n",
+    CHECK(parse_text("Sanae,101,sanae/1@1>sanae/2@1>sanae/3@1>sanae/4@1>sanae/5@1"
+                     ">sanae/6@1>sanae/7@1>sanae/8@1>sanae/9@1\n",
                      &err) == STS_SOUNDS_OVERFLOW);
 
     CHECK(strcmp(sts_sound_folder_name(STS_SOUND_COMMON), "common") == 0);
@@ -66,8 +67,7 @@ void test_sounds_parse(void)
 }
 
 /* The real table: every row is a card in the card table, and every card has a row. */
-void test_sounds_file(void)
-{
+void test_sounds_file(void) {
     size_t size = 0;
     char *text = sts_read_file(STS_CARD_SOUNDS_PATH, &size);
     int err = 0;

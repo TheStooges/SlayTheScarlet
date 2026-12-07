@@ -123,12 +123,12 @@ const char *embedded_data(const char *name, size_t *length);
  * must have loaded the run's character. The change is empty for the last match of a finished run. */
 void describe_match(const sts_run *run, int index, char *result, size_t result_size, char *change, size_t change_size);
 
-/* card_sounds.cpp: a card's sounds in a match, played on the mod's screens. Owner is
- * STS_SOUND_SYSTEM for a system card. card_sounds_start begins after delay frames, so moving quickly
- * over cards plays nothing, and the card's first sound plays then, wherever it falls in the move; card_sounds_tick, once a frame, plays what is due. A card with no row
- * plays its type's card-use sound, and a card whose sounds vary plays its outcomes in turn. That
- * suits the gallery, where a card is played over and over; the offer screens should play only the
- * first. card_sounds_release frees the files loaded. */
+/* card_sounds.cpp: a card's sounds in a match, played on the mod's screens. Owner is STS_SOUND_SYSTEM
+ * for a system card. card_sounds_start begins after delay frames, so moving quickly over cards plays
+ * nothing, and the card's first sound plays then, wherever it falls in the move; card_sounds_tick, once
+ * a frame, plays what is due. A card with no row plays its type's card-use sound, and a card whose
+ * sounds vary plays its outcomes in turn. That suits the gallery, where a card is played over and over;
+ * the offer screens should play only the first. card_sounds_release frees the files loaded. */
 void card_sounds_start(int owner, uint16_t id, int type, int delay, int outcomes_in_turn);
 /* The wait before a card's sounds, on every screen that plays them: 74 frames, about 1.23 seconds. */
 #define CARD_SOUNDS_SETTLE_FRAMES 74
@@ -185,9 +185,9 @@ int game_is_japanese();
  * same ID is a different card for each. Returns 0 if it could not be loaded. */
 int load_card_sprite(Sprite *sprite, int character, uint16_t id, int pos_x, int pos_y, unsigned scale);
 /* The effect behind an offer's card for its tier (an sts_rarity), centred on the card: Remilia's flames
- * for uncommon, Tenshi's burst for rare, nothing for common or with the rarity effects setting off. shown counts the frames since the offers
- * appeared, the same for every offer so they stay in step; offer is its place, so each can take its own
- * random way round. */
+ * for uncommon, Tenshi's burst for rare, nothing for common or with the rarity effects setting off.
+ * shown counts the frames since the offers appeared, the same for every offer so they stay in step;
+ * offer is its place, so each can take its own random way round. */
 void draw_offer_effect(int tier, int center_x, int center_y, unsigned shown, unsigned offer);
 /* Called as offers appear: plays the sound of the spell the effect comes from (nothing for common, or
  * with the rarity effects setting off), and

@@ -10,13 +10,11 @@
 #define STS_MOD_SOURCES ""
 #endif
 
-static sts_lang_status parse_lang(const char *text, sts_lang *lang, int *line)
-{
+static sts_lang_status parse_lang(const char *text, sts_lang *lang, int *line) {
     return sts_lang_parse(text, strlen(text), "ja", lang, line);
 }
 
-static void test_lang_formats(void)
-{
+static void test_lang_formats(void) {
     CHECK(sts_lang_formats_match("plain", "other"));
     CHECK(sts_lang_formats_match("%s: pick %d of %d", "%s - %d / %d"));
     CHECK(sts_lang_formats_match("%dx %.90s", "x%d %.90s"));
@@ -28,8 +26,7 @@ static void test_lang_formats(void)
     CHECK(!sts_lang_formats_match("%d", "%%d"));
 }
 
-static void test_lang_parse(void)
-{
+static void test_lang_parse(void) {
     sts_lang lang;
     int line = 0;
 
@@ -57,8 +54,7 @@ static void test_lang_parse(void)
 }
 
 /* The next tr("...") literal in the text after *cursor, copied into out. 0 when there are no more. */
-static int next_tr_literal(const char **cursor, char *out, size_t size)
-{
+static int next_tr_literal(const char **cursor, char *out, size_t size) {
     const char *start = strstr(*cursor, "tr(\"");
 
     /* tr( preceded by a letter or '_' is a longer name, such as sts_lang_status_str( */
@@ -88,8 +84,7 @@ static int next_tr_literal(const char **cursor, char *out, size_t size)
     return 1;
 }
 
-static void test_lang_shipped(void)
-{
+static void test_lang_shipped(void) {
     sts_lang lang;
     size_t length = 0;
     char *text = sts_read_file(STS_LANG_JA_PATH, &length);
@@ -158,8 +153,7 @@ static void test_lang_shipped(void)
     sts_lang_free(&lang);
 }
 
-void test_lang(void)
-{
+void test_lang(void) {
     test_lang_formats();
     test_lang_parse();
     test_lang_shipped();

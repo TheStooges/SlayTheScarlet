@@ -17,18 +17,15 @@ typedef struct {
     candidate_list by_type[3];
 } tier_candidates;
 
-static int min_int(int first, int second)
-{
+static int min_int(int first, int second) {
     return first < second ? first : second;
 }
 
-static int distance(int first, int second)
-{
+static int distance(int first, int second) {
     return first > second ? first - second : second - first;
 }
 
-static int count_of_type(const sts_card_db *db, int character, const sts_deck *deck, int type)
-{
+static int count_of_type(const sts_card_db *db, int character, const sts_deck *deck, int type) {
     int count = 0;
 
     for (int wau = 0; wau < deck->count; wau++) {
@@ -41,8 +38,7 @@ static int count_of_type(const sts_card_db *db, int character, const sts_deck *d
 
 /* How many cards a REPLACE adding this card can take out of the deck. Its own copies do not
  * count: swapping a card for itself would waste the reward. */
-static int replace_capacity(const sts_offer_context *context, const sts_card *card)
-{
+static int replace_capacity(const sts_offer_context *context, const sts_card *card) {
     const sts_deck *deck = context->deck;
     int have = sts_deck_count_of(deck, card->id);
     int best = 0;
@@ -60,8 +56,7 @@ static int replace_capacity(const sts_offer_context *context, const sts_card *ca
 }
 
 /* The most copies of this card that the mode allows, ignoring copies_min. */
-static int max_copies_for(const sts_offer_context *context, const sts_card *card)
-{
+static int max_copies_for(const sts_offer_context *context, const sts_card *card) {
     const sts_deck *deck = context->deck;
     const sts_rules *rules = context->rules;
     const sts_offer_settings *offer_settings = context->settings;
@@ -85,8 +80,7 @@ static int max_copies_for(const sts_offer_context *context, const sts_card *card
     return 0;
 }
 
-static void collect_candidates(const sts_offer_context *context, const sts_card_list *list, tier_candidates *tiers)
-{
+static void collect_candidates(const sts_offer_context *context, const sts_card_list *list, tier_candidates *tiers) {
     const sts_offer_settings *offer_settings = context->settings;
 
     for (int wau = 0; wau < list->count; wau++) {
@@ -107,15 +101,13 @@ static void collect_candidates(const sts_offer_context *context, const sts_card_
     }
 }
 
-static int type_weight(const sts_offer_settings *offer_settings, const candidate_list *by_type, int type)
-{
+static int type_weight(const sts_offer_settings *offer_settings, const candidate_list *by_type, int type) {
     return offer_settings->style == STS_OFFER_BY_CARD ? by_type[type].count : offer_settings->weights[type];
 }
 
 /* The type for the offer at this position, or -1 if nothing more can be offered. */
 static int choose_type(const sts_offer_settings *offer_settings, const candidate_list *by_type, int position,
-                       sts_rng *rng)
-{
+                       sts_rng *rng) {
     int total = 0;
 
     if (offer_settings->style == STS_OFFER_ONE_OF_EACH) {
@@ -146,16 +138,14 @@ static int choose_type(const sts_offer_settings *offer_settings, const candidate
     return -1;
 }
 
-static int tier_card_count(const tier_candidates *tier)
-{
+static int tier_card_count(const tier_candidates *tier) {
     return tier->by_type[0].count + tier->by_type[1].count + tier->by_type[2].count;
 }
 
 /* The tier for a pick's offers, from the weights alone, so two players with the same roll and weights
  * get the same tier whatever cards each has left; a tier with none falls back (fallback_tier). The
  * roll is tier_roll if given, else from rng. Returns -1 if no tier has a weight. */
-static int roll_tier(const sts_offer_settings *offer_settings, const uint32_t *tier_roll, sts_rng *rng)
-{
+static int roll_tier(const sts_offer_settings *offer_settings, const uint32_t *tier_roll, sts_rng *rng) {
     int total = 0;
 
     if (!offer_settings->rarity)
@@ -178,8 +168,7 @@ static int roll_tier(const sts_offer_settings *offer_settings, const uint32_t *t
 
 /* The tier to continue from once this one has no cards left: the nearest with any, the lower one
  * first. Tiers with weight 0 were never filled, so they are never used. Returns -1 if none has. */
-static int fallback_tier(const tier_candidates *tiers, int tier)
-{
+static int fallback_tier(const tier_candidates *tiers, int tier) {
     static const int steps[] = {-1, 1, -2, 2};
 
     for (int wau = 0; wau < 4; wau++) {
@@ -192,8 +181,7 @@ static int fallback_tier(const tier_candidates *tiers, int tier)
 }
 
 /* The weight of copies_min + extra copies. */
-static int copies_weight(const sts_offer_settings *offer_settings, int extra)
-{
+static int copies_weight(const sts_offer_settings *offer_settings, int extra) {
     static const int tapering[] = {6, 3, 2, 1};
 
     if (offer_settings->copy_odds == STS_COPY_ODDS_FALLING)
@@ -205,8 +193,7 @@ static int copies_weight(const sts_offer_settings *offer_settings, int extra)
 
 /* How many copies an offer gives, from copies_min up to max_copies. Each number weighs what it
  * would over the whole range, so the numbers that fit keep their proportions. */
-static int roll_copies(const sts_offer_settings *offer_settings, int max_copies, sts_rng *rng)
-{
+static int roll_copies(const sts_offer_settings *offer_settings, int max_copies, sts_rng *rng) {
     int available = max_copies - offer_settings->copies_min + 1;
     int total = 0;
     int extra;
@@ -233,8 +220,7 @@ static int roll_copies(const sts_offer_settings *offer_settings, int max_copies,
 
 /* The total of copies a match's offers give, the same on both machines: offer_count offers' copies,
  * rolled over the whole range from the match's roll. */
-static int shared_copies_total(const sts_offer_settings *offer_settings, uint32_t match_roll)
-{
+static int shared_copies_total(const sts_offer_settings *offer_settings, uint32_t match_roll) {
     sts_rng rng;
     int total = 0;
 
@@ -250,8 +236,7 @@ static int shared_copies_total(const sts_offer_settings *offer_settings, uint32_
  * with the copy odds would make it. ways[offer][total] is the weight of all the ways the offers from
  * that one on can give that total. */
 static void spread_copies(const sts_offer_settings *offer_settings, int target, const int *max_copies, int count,
-                          sts_rng *rng, sts_offer *out)
-{
+                          sts_rng *rng, sts_offer *out) {
     static uint64_t ways[STS_OFFER_MAX + 1][SPREAD_TOTAL_MAX + 1];
     int highest[STS_OFFER_MAX];
     int best = -1;
@@ -276,7 +261,8 @@ static void spread_copies(const sts_offer_settings *offer_settings, int target, 
 
         for (copies = offer_settings->copies_min; copies < highest[wau]; copies++) {
             uint64_t weight = copies > best ? 0
-                : (uint64_t)copies_weight(offer_settings, copies - offer_settings->copies_min) * ways[wau + 1][best - copies];
+                : (uint64_t)copies_weight(offer_settings, copies - offer_settings->copies_min)
+                  * ways[wau + 1][best - copies];
 
             if (roll < weight)
                 break;
@@ -288,8 +274,7 @@ static void spread_copies(const sts_offer_settings *offer_settings, int target, 
 }
 
 static int generate(const sts_offer_context *context, const uint32_t *tier_roll, sts_rng *rng, sts_offer *out,
-                    int max_out)
-{
+                    int max_out) {
     const sts_card_db *db = context->db;
     int character = context->character;
     const sts_offer_settings *settings = context->settings;
@@ -338,19 +323,16 @@ static int generate(const sts_offer_context *context, const uint32_t *tier_roll,
     return wau;
 }
 
-int sts_offer_generate(const sts_offer_context *context, sts_rng *rng, sts_offer *out, int max_out)
-{
+int sts_offer_generate(const sts_offer_context *context, sts_rng *rng, sts_offer *out, int max_out) {
     return generate(context, NULL, rng, out, max_out);
 }
 
 int sts_offer_generate_rolled(const sts_offer_context *context, uint32_t tier_roll, sts_rng *rng, sts_offer *out,
-                              int max_out)
-{
+                              int max_out) {
     return generate(context, &tier_roll, rng, out, max_out);
 }
 
-int sts_offer_is_valid(const sts_offer_context *context, const sts_offer *offer)
-{
+int sts_offer_is_valid(const sts_offer_context *context, const sts_offer *offer) {
     const sts_offer_settings *settings = context->settings;
     const sts_card *card = sts_card_db_find(context->db, context->character, offer->id);
 
@@ -364,8 +346,7 @@ int sts_offer_is_valid(const sts_offer_context *context, const sts_offer *offer)
 
 /* ---------- applying a taken offer ---------- */
 
-static int add_copies(sts_deck *deck, uint16_t id, int copies)
-{
+static int add_copies(sts_deck *deck, uint16_t id, int copies) {
     for (int wau = 0; wau < copies; wau++)
         if (sts_deck_add(deck, id) != 0)
             return 0;
@@ -373,8 +354,7 @@ static int add_copies(sts_deck *deck, uint16_t id, int copies)
 }
 
 /* Removes `count` cards at random from the listed deck positions. */
-static void remove_random_of(sts_deck *deck, int *positions, int available, int count, sts_rng *rng)
-{
+static void remove_random_of(sts_deck *deck, int *positions, int available, int count, sts_rng *rng) {
     uint16_t ids[STS_MAX_DECK];
 
     for (int wau = 0; wau < count; wau++) {
@@ -386,8 +366,7 @@ static void remove_random_of(sts_deck *deck, int *positions, int available, int 
         sts_deck_remove_one(deck, ids[wau]);
 }
 
-static sts_apply_status commit_full(sts_deck *deck, sts_deck *result, const sts_rules *rules)
-{
+static sts_apply_status commit_full(sts_deck *deck, sts_deck *result, const sts_rules *rules) {
     if (sts_deck_validate(result, rules, NULL) != STS_DECK_OK)
         return STS_APPLY_ILLEGAL;
     sts_deck_sort(result);
@@ -395,8 +374,7 @@ static sts_apply_status commit_full(sts_deck *deck, sts_deck *result, const sts_
     return STS_APPLY_OK;
 }
 
-sts_apply_status sts_offer_apply_add(sts_deck *deck, const sts_offer *offer, const sts_rules *rules)
-{
+sts_apply_status sts_offer_apply_add(sts_deck *deck, const sts_offer *offer, const sts_rules *rules) {
     sts_deck result = *deck;
     sts_rules partial = *rules;
 
@@ -406,8 +384,7 @@ sts_apply_status sts_offer_apply_add(sts_deck *deck, const sts_offer *offer, con
     return commit_full(deck, &result, &partial);
 }
 
-sts_apply_status sts_offer_apply_remove(sts_deck *deck, const sts_offer *offer, const sts_rules *rules)
-{
+sts_apply_status sts_offer_apply_remove(sts_deck *deck, const sts_offer *offer, const sts_rules *rules) {
     sts_deck result = *deck;
 
     if (offer->copies < 1)
@@ -419,8 +396,7 @@ sts_apply_status sts_offer_apply_remove(sts_deck *deck, const sts_offer *offer, 
 }
 
 sts_apply_status sts_offer_replace_chosen(sts_deck *deck, const sts_offer *offer, const sts_rules *rules,
-                                          const uint16_t *remove_ids, int remove_count)
-{
+                                          const uint16_t *remove_ids, int remove_count) {
     sts_deck result = *deck;
 
     if (offer->copies < 1 || remove_count != offer->copies)
@@ -436,8 +412,7 @@ sts_apply_status sts_offer_replace_chosen(sts_deck *deck, const sts_offer *offer
 /* Replaces random cards of the deck with the offer's copies: cards of this type, or any card with
  * type -1 (db unused then). Never copies of the card coming in. */
 static sts_apply_status replace_random_of_type(sts_deck *deck, const sts_offer *offer, const sts_rules *rules,
-                                               const sts_card_db *db, int character, int type, sts_rng *rng)
-{
+                                               const sts_card_db *db, int character, int type, sts_rng *rng) {
     sts_deck result = *deck;
     int positions[STS_MAX_DECK];
     int count = 0;
@@ -459,22 +434,19 @@ static sts_apply_status replace_random_of_type(sts_deck *deck, const sts_offer *
 }
 
 sts_apply_status sts_offer_replace_by_type(sts_deck *deck, const sts_offer *offer, const sts_rules *rules,
-                                           const sts_card_db *db, int character, int type, sts_rng *rng)
-{
+                                           const sts_card_db *db, int character, int type, sts_rng *rng) {
     if (type < 0)
         return STS_APPLY_BAD_REMOVAL;
     return replace_random_of_type(deck, offer, rules, db, character, type, rng);
 }
 
 sts_apply_status sts_offer_replace_random(sts_deck *deck, const sts_offer *offer, const sts_rules *rules,
-                                          sts_rng *rng)
-{
+                                          sts_rng *rng) {
     return replace_random_of_type(deck, offer, rules, NULL, 0, -1, rng);
 }
 
 int sts_replace_count_of_type(const sts_card_db *db, int character, const sts_deck *deck,
-                              uint16_t offer_id, int type)
-{
+                              uint16_t offer_id, int type) {
     const sts_card *card = sts_card_db_find(db, character, offer_id);
     int count = count_of_type(db, character, deck, type);
 
@@ -484,8 +456,7 @@ int sts_replace_count_of_type(const sts_card_db *db, int character, const sts_de
 }
 
 unsigned sts_replace_types_available(const sts_card_db *db, int character, const sts_deck *deck,
-                                     uint16_t offer_id, int copies)
-{
+                                     uint16_t offer_id, int copies) {
     unsigned mask = 0;
 
     for (int type = STS_CARD_SYSTEM; type <= STS_CARD_SPELL; type++)

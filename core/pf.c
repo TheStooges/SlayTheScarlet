@@ -9,15 +9,13 @@ static const char *const g_names[STS_NUM_CHARACTERS] = {
     "Sanae", "Cirno", "Meiling", "Utsuho", "Suwako"
 };
 
-const char *sts_character_name(int index)
-{
+const char *sts_character_name(int index) {
     if (index < 0 || index >= STS_NUM_CHARACTERS)
         return "?";
     return g_names[index];
 }
 
-sts_pf_status sts_pf_parse(const uint8_t *data, size_t len, sts_profile *out, size_t *consumed)
-{
+sts_pf_status sts_pf_parse(const uint8_t *data, size_t len, sts_profile *out, size_t *consumed) {
     size_t pos = STS_PF_HEADER_SIZE;
 
     if (len < STS_PF_HEADER_SIZE)
@@ -44,8 +42,7 @@ sts_pf_status sts_pf_parse(const uint8_t *data, size_t len, sts_profile *out, si
     return STS_PF_OK;
 }
 
-size_t sts_pf_size(const sts_profile *profile)
-{
+size_t sts_pf_size(const sts_profile *profile) {
     size_t count = STS_PF_HEADER_SIZE;
     for (int character = 0; character < STS_NUM_CHARACTERS; character++)
         for (int slot = 0; slot < STS_NUM_SLOTS; slot++)
@@ -53,8 +50,7 @@ size_t sts_pf_size(const sts_profile *profile)
     return count;
 }
 
-size_t sts_pf_serialize(const sts_profile *profile, uint8_t *buf, size_t cap)
-{
+size_t sts_pf_serialize(const sts_profile *profile, uint8_t *buf, size_t cap) {
     size_t pos = STS_PF_HEADER_SIZE;
 
     if (cap < sts_pf_size(profile))
@@ -75,8 +71,7 @@ size_t sts_pf_serialize(const sts_profile *profile, uint8_t *buf, size_t cap)
     return pos;
 }
 
-sts_pf_status sts_pf_load(const char *path, sts_profile *out, size_t *consumed)
-{
+sts_pf_status sts_pf_load(const char *path, sts_profile *out, size_t *consumed) {
     size_t size;
     char *buf = sts_read_file(path, &size);
 

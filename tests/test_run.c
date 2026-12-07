@@ -3,8 +3,7 @@
 
 /* A match ends, 2 rounds to 0 for the winner, against Marisa. */
 static sts_run_status begin_reward(sts_run *run, const sts_card_db *db, const sts_settings *settings, int won,
-                                   sts_reward_outcome *outcome)
-{
+                                   sts_reward_outcome *outcome) {
     sts_match_result result;
 
     result.won = won;
@@ -21,8 +20,7 @@ static void ready_run(sts_run *run, const sts_settings *settings, int character,
 static int save_and_load(const sts_run *run, sts_run *loaded);
 
 /* The deck's cards that count as rare in offers. */
-static int rare_cards(const sts_run *run)
-{
+static int rare_cards(const sts_run *run) {
     int count = 0;
 
     for (int wau = 0; wau < run->deck.count; wau++)
@@ -31,8 +29,7 @@ static int rare_cards(const sts_run *run)
 }
 
 /* A draft brings in at most draft_rare_max rare cards; the starter's do not count. */
-static void test_draft_rare_limit(void)
-{
+static void test_draft_rare_limit(void) {
     static sts_run run;
     sts_settings settings;
     int line = 0;
@@ -62,8 +59,7 @@ static void test_draft_rare_limit(void)
 
 /* A match's tier roll decides the rarity of the reward, for the players of that match alike, and an
  * owed reward keeps its own. */
-static void test_reward_tier_roll(void)
-{
+static void test_reward_tier_roll(void) {
     static sts_run first;
     static sts_run second;
     static sts_run loaded;
@@ -119,8 +115,7 @@ static void test_reward_tier_roll(void)
 }
 
 /* Finishes a draft by always taking the first offer. */
-static sts_run_status finish_draft(sts_run *run, const sts_settings *settings)
-{
+static sts_run_status finish_draft(sts_run *run, const sts_settings *settings) {
     sts_run_status status = STS_RUN_OK;
     while (status == STS_RUN_OK && run->phase == STS_PHASE_DRAFT)
         status = sts_run_draft_pick(run, &g_db, settings, 0);
@@ -128,8 +123,7 @@ static sts_run_status finish_draft(sts_run *run, const sts_settings *settings)
 }
 
 /* A draft with the starter on begins from the starter cards, and the picks fill the rest. */
-static void test_run_starter(void)
-{
+static void test_run_starter(void) {
     static sts_run run;
     sts_settings settings;
     int line = 0;
@@ -149,7 +143,8 @@ static void test_run_starter(void)
             CHECK_EACH(run.picks_done == sts_settings_draft_length(&settings, character));
             CHECK_EACH(sts_deck_validate(&run.deck, &settings.rules, NULL) == STS_DECK_OK);
             for (int wau = 0; wau < starter.count; wau++)
-                CHECK_EACH(sts_deck_count_of(&run.deck, starter.ids[wau]) >= sts_deck_count_of(&starter, starter.ids[wau]));
+                CHECK_EACH(sts_deck_count_of(&run.deck, starter.ids[wau])
+                           >= sts_deck_count_of(&starter, starter.ids[wau]));
         }
     }
     CHECK_EACH_DONE();
@@ -165,8 +160,7 @@ static void test_run_starter(void)
     CHECK(sts_run_start(&run, &g_db, &settings, 0, 1) == STS_RUN_OK);
 }
 
-void test_run_draft(void)
-{
+void test_run_draft(void) {
     static sts_run run;
     static sts_run run2;
     sts_settings settings;
@@ -252,16 +246,14 @@ void test_run_draft(void)
 }
 
 /* Starts a finished draft under the given rules. */
-static void ready_run(sts_run *run, const sts_settings *settings, int character, uint64_t seed)
-{
+static void ready_run(sts_run *run, const sts_settings *settings, int character, uint64_t seed) {
     CHECK(sts_run_start(run, &g_db, settings, character, seed) == STS_RUN_OK);
     CHECK(finish_draft(run, settings) == STS_RUN_OK);
     CHECK(run->phase == STS_PHASE_READY);
 }
 
 /* replace + choose: the default. Refused choices keep the offers on screen. */
-static void test_rewards_replace_choose(void)
-{
+static void test_rewards_replace_choose(void) {
     static sts_run run;
     static sts_run before;
     sts_settings settings;
@@ -304,8 +296,7 @@ static void test_rewards_replace_choose(void)
 }
 
 /* who_picks: a left-out player keeps the deck and stays READY; the count still rises. */
-static void test_rewards_who_picks(void)
-{
+static void test_rewards_who_picks(void) {
     static sts_run run;
     static sts_run before;
     sts_settings settings;
@@ -329,8 +320,7 @@ static void test_rewards_who_picks(void)
 }
 
 /* offer_pick and replacement both random: the deck changes by itself, win or lose. */
-static void test_rewards_automatic(void)
-{
+static void test_rewards_automatic(void) {
     static sts_run run;
     static sts_run before;
     sts_settings settings;
@@ -356,8 +346,7 @@ static void test_rewards_automatic(void)
 
 /* Random removal has no by_type limit on copies: no type here has 3 cards, but the deck can still
  * give up 3. */
-static void test_rewards_automatic_ignores_types(void)
-{
+static void test_rewards_automatic_ignores_types(void) {
     static sts_run run;
     sts_settings settings;
     sts_reward_outcome out;
@@ -382,8 +371,7 @@ static void test_rewards_automatic_ignores_types(void)
 
 /* offer_pick random with the player choosing what leaves: one card waits, saved, so a restart
  * cannot change it, and the player still decides what goes. */
-static void test_rewards_offer_pick(void)
-{
+static void test_rewards_offer_pick(void) {
     static sts_run run;
     static sts_run loaded;
     static char text[8192];
@@ -426,8 +414,7 @@ static void test_rewards_offer_pick(void)
 }
 
 /* skip: no offers for anyone, with or without a picker. */
-static void test_rewards_skip(void)
-{
+static void test_rewards_skip(void) {
     static sts_run run;
     static sts_run before;
     sts_settings settings;
@@ -450,8 +437,7 @@ static void test_rewards_skip(void)
 }
 
 /* replace + by_type: the player's type is honoured; an unavailable one is refused. */
-static void test_rewards_by_type(void)
-{
+static void test_rewards_by_type(void) {
     static sts_run run;
     sts_settings settings;
     sts_reward_outcome out;
@@ -492,8 +478,7 @@ static void test_rewards_by_type(void)
 }
 
 /* replace + random needs no choice from the player. */
-static void test_rewards_random(void)
-{
+static void test_rewards_random(void) {
     static sts_run run;
     sts_settings settings;
     sts_reward_outcome out;
@@ -511,8 +496,7 @@ static void test_rewards_random(void)
 
 /* A match finished while offers wait (a reconnect after a disconnect during an offer) is owed:
  * the offers on screen stay, and taking one starts the owed reward. */
-static void test_rewards_owed(void)
-{
+static void test_rewards_owed(void) {
     static sts_run run;
     static sts_run before;
     static sts_run drafting;
@@ -574,8 +558,7 @@ static void test_rewards_owed(void)
 
 /* who_picks random: about half of all matches give an offer, whatever the result, and with none the
  * deck stays as it was. The same seed gives the same outcomes, as the coin is the run's saved RNG. */
-static void test_rewards_at_random(void)
-{
+static void test_rewards_at_random(void) {
     static sts_run run;
     static sts_run again;
     sts_settings settings;
@@ -641,14 +624,14 @@ static void test_rewards_at_random(void)
 }
 
 /* add and remove walk the deck to its bounds and then stop offering. */
-static void test_rewards_add_and_remove(void)
-{
+static void test_rewards_add_and_remove(void) {
     static sts_run run;
     sts_settings settings;
     sts_reward_outcome out;
     int line = 0;
 
-    CHECK(parse_ini("[deck]\nsize_min=20\nsize_max=23\n[reward]\nmode=add\ncopies_max=1\n", &settings, &line) == STS_SETTINGS_OK);
+    CHECK(parse_ini("[deck]\nsize_min=20\nsize_max=23\n[reward]\nmode=add\ncopies_max=1\n", &settings, &line)
+          == STS_SETTINGS_OK);
     CHECK(sts_settings_validate(&settings) == NULL);
     ready_run(&run, &settings, 4, 41);
     for (int j = 0; j < 3; j++) {
@@ -660,7 +643,8 @@ static void test_rewards_add_and_remove(void)
     CHECK(run.phase == STS_PHASE_READY && run.deck.count == 23);
 
     /* The draft stops at the smallest deck, so add grows it to the largest first. */
-    CHECK(parse_ini("[deck]\nsize_min=18\nsize_max=20\n[reward]\nmode=add\ncopies_max=1\n", &settings, &line) == STS_SETTINGS_OK);
+    CHECK(parse_ini("[deck]\nsize_min=18\nsize_max=20\n[reward]\nmode=add\ncopies_max=1\n", &settings, &line)
+          == STS_SETTINGS_OK);
     CHECK(sts_settings_validate(&settings) == NULL);
     ready_run(&run, &settings, 4, 42);
     CHECK(run.deck.count == 18);
@@ -681,8 +665,7 @@ static void test_rewards_add_and_remove(void)
     CHECK(run.deck.count == 18);
 }
 
-void test_run_rewards(void)
-{
+void test_run_rewards(void) {
     test_rewards_replace_choose();
     test_rewards_who_picks();
     test_rewards_automatic();
@@ -698,8 +681,7 @@ void test_run_rewards(void)
 }
 
 /* Only the settings a run saves. */
-static int rules_equal(const sts_settings *first, const sts_settings *second)
-{
+static int rules_equal(const sts_settings *first, const sts_settings *second) {
     char first_text[64];
     char second_text[64];
 
@@ -712,8 +694,7 @@ static int rules_equal(const sts_settings *first, const sts_settings *second)
     return 1;
 }
 
-static int runs_equal(const sts_run *first, const sts_run *second)
-{
+static int runs_equal(const sts_run *first, const sts_run *second) {
     if (first->settings_hash != second->settings_hash || first->character != second->character
         || first->phase != second->phase
         || first->picks_done != second->picks_done || first->matches_played != second->matches_played
@@ -749,8 +730,7 @@ static int runs_equal(const sts_run *first, const sts_run *second)
     return 1;
 }
 
-static int write_file(const char *path, const char *data, size_t count)
-{
+static int write_file(const char *path, const char *data, size_t count) {
     FILE *file = fopen(path, "wb");
     if (!file) return 0;
     int ok = fwrite(data, 1, count, file) == count;
@@ -758,8 +738,7 @@ static int write_file(const char *path, const char *data, size_t count)
 }
 
 /* Round trip in all three phases. Leaves the run waiting on a reward, for the tests after it. */
-static void test_save_round_trip(sts_run *run)
-{
+static void test_save_round_trip(sts_run *run) {
     static sts_run loaded;
     static char text[STS_RUN_TEXT_MAX];
     sts_settings settings;
@@ -801,8 +780,7 @@ static void test_save_round_trip(sts_run *run)
 }
 
 /* The largest deck still fits; a small buffer is reported. */
-static void test_save_limits(const sts_run *run)
-{
+static void test_save_limits(const sts_run *run) {
     static sts_run loaded;
     static sts_run other;
     static char text[STS_RUN_TEXT_MAX];
@@ -850,8 +828,7 @@ static void test_save_limits(const sts_run *run)
     CHECK(sts_run_serialize(run, text, 0) == 0);
 }
 
-static void test_save_text(const sts_run *run)
-{
+static void test_save_text(const sts_run *run) {
     static sts_run loaded;
     static char text[STS_RUN_TEXT_MAX];
     static char broken[STS_RUN_TEXT_MAX];
@@ -882,7 +859,8 @@ static void test_save_text(const sts_run *run)
         memcpy(broken, text, body);
         broken[8] = '9';
         uint32_t check = sts_fnv1a(STS_FNV_START, broken, body);
-        size_t written_length = body + (size_t)snprintf(broken + body, sizeof broken - body, "check %08x\n", (unsigned)check);
+        size_t written_length = body + (size_t)snprintf(broken + body, sizeof broken - body, "check %08x\n",
+                                                        (unsigned)check);
         CHECK(sts_run_parse(broken, written_length, &loaded) == STS_RUN_BAD_VERSION);
     }
 
@@ -893,14 +871,14 @@ static void test_save_text(const sts_run *run)
         memcpy(broken, text, body);
         broken[8] = '3';
         uint32_t check = sts_fnv1a(STS_FNV_START, broken, body);
-        size_t written_length = body + (size_t)snprintf(broken + body, sizeof broken - body, "check %08x\n", (unsigned)check);
+        size_t written_length = body + (size_t)snprintf(broken + body, sizeof broken - body, "check %08x\n",
+                                                        (unsigned)check);
         CHECK(sts_run_parse(broken, written_length, &loaded) == STS_RUN_BAD_VERSION);
     }
 }
 
 /* Validation catches what a checksum cannot: changed rules and illegal contents. */
-static void test_save_validation(const sts_run *run)
-{
+static void test_save_validation(const sts_run *run) {
     static sts_run loaded;
     static sts_run other;
     static char text[STS_RUN_TEXT_MAX];
@@ -955,8 +933,7 @@ static void test_save_validation(const sts_run *run)
     CHECK(sts_run_validate(&other, &g_db, &settings) == STS_RUN_OK);
 }
 
-static void test_save_files(const sts_run *run)
-{
+static void test_save_files(const sts_run *run) {
     static const char *const path = "sts_test_run.sav";
     static const char *const tmp = "sts_test_run.sav.tmp";
     static sts_run loaded;
@@ -1008,8 +985,7 @@ static void test_save_files(const sts_run *run)
 }
 
 /* 1 if the record holds `copies` copies of id, and nothing else, among the cards that came in. */
-static int added_only(const sts_match_record *record, uint16_t id, int copies)
-{
+static int added_only(const sts_match_record *record, uint16_t id, int copies) {
     if (record->added_count != copies)
         return 0;
     for (int wau = 0; wau < record->added_count; wau++)
@@ -1018,8 +994,7 @@ static int added_only(const sts_match_record *record, uint16_t id, int copies)
     return 1;
 }
 
-static int save_and_load(const sts_run *run, sts_run *loaded)
-{
+static int save_and_load(const sts_run *run, sts_run *loaded) {
     static char text[STS_RUN_TEXT_MAX];
     size_t count = sts_run_serialize(run, text, sizeof text);
 
@@ -1028,8 +1003,7 @@ static int save_and_load(const sts_run *run, sts_run *loaded)
 
 /* Each match joins the history, and what its reward changed is filled in once it is settled,
  * oldest first. */
-static void test_history(void)
-{
+static void test_history(void) {
     static sts_run run;
     static sts_run loaded;
     static sts_run other;
@@ -1121,8 +1095,7 @@ static void test_history(void)
 }
 
 /* A run saves the rules it was made under, so they can be put back; adopting new rules replaces them. */
-static void test_saved_rules(void)
-{
+static void test_saved_rules(void) {
     static sts_run run;
     static sts_run loaded;
     sts_settings settings;
@@ -1150,8 +1123,7 @@ static void test_saved_rules(void)
 }
 
 /* The match that ends a run after a number of matches gives no offer and finishes it. */
-static void test_run_ends_after_matches(void)
-{
+static void test_run_ends_after_matches(void) {
     static sts_run run;
     static sts_run other;
     sts_settings settings;
@@ -1225,8 +1197,7 @@ static void test_run_ends_after_matches(void)
 
 /* A run that ends after wins or losses counts only those, so it lasts as many matches as it takes. A
  * match owed behind the offer on screen does not count until its own reward comes up. */
-static void test_run_ends_after_wins_or_losses(void)
-{
+static void test_run_ends_after_wins_or_losses(void) {
     static sts_run run;
     static sts_run other;
     sts_settings settings;
@@ -1292,8 +1263,7 @@ static void test_run_ends_after_wins_or_losses(void)
     CHECK(sts_run_validate(&other, &g_db, &settings) == STS_RUN_ILLEGAL);
 }
 
-static int same_cards(const sts_deck *first, const sts_deck *second)
-{
+static int same_cards(const sts_deck *first, const sts_deck *second) {
     sts_deck one = *first;
     sts_deck other = *second;
 
@@ -1303,8 +1273,7 @@ static int same_cards(const sts_deck *first, const sts_deck *second)
 }
 
 /* The deck after each match, and before the first, is worked out backwards from the deck now. */
-static void test_deck_after(void)
-{
+static void test_deck_after(void) {
     static sts_run run;
     static sts_deck seen[5];
     static sts_deck worked_out;
@@ -1338,8 +1307,7 @@ static void test_deck_after(void)
 
 /* With a set seed, a character's draft is the same every time, whatever the local seed; other
  * characters and other seeds get other drafts. Without one, the local seed decides. */
-static void test_set_seed(void)
-{
+static void test_set_seed(void) {
     static sts_run first;
     static sts_run again;
     static sts_run other;
@@ -1366,14 +1334,12 @@ static void test_set_seed(void)
 }
 
 /* Copies of id the deck lost between before and after. */
-static int lost_copies(const sts_deck *before, const sts_deck *after, uint16_t id)
-{
+static int lost_copies(const sts_deck *before, const sts_deck *after, uint16_t id) {
     return sts_deck_count_of(before, id) - sts_deck_count_of(after, id);
 }
 
 /* When time runs out, what is left to choose is chosen at random, the same way on every restart. */
-static void test_reward_time_out(void)
-{
+static void test_reward_time_out(void) {
     static sts_run run;
     static sts_run again;
     sts_settings settings;
@@ -1387,7 +1353,8 @@ static void test_reward_time_out(void)
     ready_run(&run, &settings, 2, 130);
     CHECK(begin_reward(&run, &g_db, &settings, 1, &out) == STS_RUN_OK && out == STS_REWARD_OFFERS);
     again = run;
-    CHECK(sts_run_reward_time_out(&run, &g_db, &settings, -1, NULL, 0, -1) == STS_RUN_OK && run.phase == STS_PHASE_READY);
+    CHECK(sts_run_reward_time_out(&run, &g_db, &settings, -1, NULL, 0, -1) == STS_RUN_OK
+          && run.phase == STS_PHASE_READY);
     CHECK(sts_run_reward_time_out(&again, &g_db, &settings, -1, NULL, 0, -1) == STS_RUN_OK);
     CHECK(decks_equal(&run.deck, &again.deck) && run.history[0].added_count >= 1);
     CHECK(sts_run_reward_time_out(&run, &g_db, &settings, -1, NULL, 0, -1) == STS_RUN_WRONG_PHASE);
@@ -1406,7 +1373,8 @@ static void test_reward_time_out(void)
     chosen[1] = offer.id;
     CHECK(sts_run_reward_time_out(&again, &g_db, &settings, 1, chosen + 1, 1, -1) == STS_RUN_BAD_CHOICE);
     CHECK(again.phase == STS_PHASE_REWARD && decks_equal(&again.deck, &before));
-    CHECK(sts_run_reward_time_out(&run, &g_db, &settings, 1, chosen, 1, -1) == STS_RUN_OK && run.phase == STS_PHASE_READY);
+    CHECK(sts_run_reward_time_out(&run, &g_db, &settings, 1, chosen, 1, -1) == STS_RUN_OK
+          && run.phase == STS_PHASE_READY);
     CHECK(run.deck.count == before.count && lost_copies(&before, &run.deck, chosen[0]) >= 1);
     CHECK(sts_deck_count_of(&run.deck, offer.id) == sts_deck_count_of(&before, offer.id) + 2);
     int lost = 0;
@@ -1445,8 +1413,7 @@ static void test_reward_time_out(void)
 
 /* A pick made at random keeps the offers it was made from, for the screen to show, but only until the
  * run is saved; and drawing the time-out's offer first picks the one the time-out would. */
-static void test_roulette_picks(void)
-{
+static void test_roulette_picks(void) {
     static sts_run run;
     static sts_run again;
     static sts_run loaded;
@@ -1459,7 +1426,8 @@ static void test_roulette_picks(void)
     CHECK(run.rolled_count == 0);
     CHECK(begin_reward(&run, &g_db, &settings, 1, &out) == STS_RUN_OK && out == STS_REWARD_OFFERS);
     CHECK(run.offer_count == 1 && run.rolled_count == 3 && run.rolled_pick >= 0 && run.rolled_pick < 3);
-    CHECK(run.rolled[run.rolled_pick].id == run.offers[0].id && run.rolled[run.rolled_pick].copies == run.offers[0].copies);
+    CHECK(run.rolled[run.rolled_pick].id == run.offers[0].id
+          && run.rolled[run.rolled_pick].copies == run.offers[0].copies);
     CHECK(save_and_load(&run, &loaded) && loaded.rolled_count == 0);
 
     /* The swap that makes itself keeps them too, and the next match starts afresh. */
@@ -1468,7 +1436,8 @@ static void test_roulette_picks(void)
     CHECK(begin_reward(&run, &g_db, &settings, 1, &out) == STS_RUN_OK && out == STS_REWARD_AUTO);
     CHECK(run.offer_count == 0 && run.rolled_count == 3 && run.history[0].added[0] == run.rolled[run.rolled_pick].id);
     settings.who_picks = STS_WHO_WINNER;
-    CHECK(begin_reward(&run, &g_db, &settings, 0, &out) == STS_RUN_OK && out == STS_REWARD_NONE && run.rolled_count == 0);
+    CHECK(begin_reward(&run, &g_db, &settings, 0, &out) == STS_RUN_OK && out == STS_REWARD_NONE
+          && run.rolled_count == 0);
 
     /* With a choice to make there is nothing rolled. */
     sts_settings_defaults(&settings);
@@ -1487,8 +1456,7 @@ static void test_roulette_picks(void)
     CHECK(decks_equal(&run.deck, &again.deck) && run.rng.state == again.rng.state);
 }
 
-void test_run_save(void)
-{
+void test_run_save(void) {
     static sts_run run;
 
     test_reward_time_out();
@@ -1511,8 +1479,7 @@ void test_run_save(void)
 }
 
 /* A whole run, saved and reloaded after every step, stays legal in every mode. */
-void test_run_endurance(void)
-{
+void test_run_endurance(void) {
     static const char *const inis[] = {
         "",
         "[reward]\nreplacement=by_type\n",
@@ -1536,7 +1503,8 @@ void test_run_endurance(void)
         CHECK(parse_ini(inis[wau], &settings, &line) == STS_SETTINGS_OK);
         CHECK(sts_settings_validate(&settings) == NULL);
         for (int character = 0; character < STS_NUM_CHARACTERS; character++) {
-            if (sts_run_start(&run, &g_db, &settings, character, (uint64_t)(wau * 100 + (size_t)character)) != STS_RUN_OK)
+            uint64_t seed = (uint64_t)(wau * 100 + (size_t)character);
+            if (sts_run_start(&run, &g_db, &settings, character, seed) != STS_RUN_OK)
                 stuck++;
             if (finish_draft(&run, &settings) != STS_RUN_OK) stuck++;
             for (int match = 0; match < 60; match++) {
@@ -1581,8 +1549,7 @@ void test_run_endurance(void)
 }
 
 /* A run moved onto new rules: kept when it can be, refused when its deck cannot follow. */
-void test_run_adopt_rules(void)
-{
+void test_run_adopt_rules(void) {
     static sts_run run;
     static sts_run before;
     sts_settings settings;

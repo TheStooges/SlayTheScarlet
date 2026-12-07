@@ -3,8 +3,7 @@
 #include <stdlib.h>
 #include "util.h"
 
-int sts_parse_digits(const char *text, const char *end, int max, int *out)
-{
+int sts_parse_digits(const char *text, const char *end, int max, int *out) {
     int value = 0;
 
     if (text >= end)
@@ -20,8 +19,7 @@ int sts_parse_digits(const char *text, const char *end, int max, int *out)
     return 1;
 }
 
-size_t sts_next_line(const char *text, size_t len, size_t *pos, size_t *length)
-{
+size_t sts_next_line(const char *text, size_t len, size_t *pos, size_t *length) {
     size_t start = *pos;
     size_t end = *pos;
 
@@ -34,8 +32,7 @@ size_t sts_next_line(const char *text, size_t len, size_t *pos, size_t *length)
     return start;
 }
 
-int sts_append(char *buf, size_t cap, size_t *offset, const char *format, ...)
-{
+int sts_append(char *buf, size_t cap, size_t *offset, const char *format, ...) {
     va_list args;
 
     if (*offset >= cap)
@@ -52,8 +49,7 @@ int sts_append(char *buf, size_t cap, size_t *offset, const char *format, ...)
 }
 
 /* The size of an open file, leaving it at the start; -1 if it cannot be measured. */
-static long file_size(FILE *file)
-{
+static long file_size(FILE *file) {
     if (fseek(file, 0, SEEK_END) != 0)
         return -1;
     long size = ftell(file);
@@ -64,8 +60,7 @@ static long file_size(FILE *file)
     return size;
 }
 
-char *sts_read_file(const char *path, size_t *len)
-{
+char *sts_read_file(const char *path, size_t *len) {
     FILE *file = fopen(path, "rb");
 
     if (!file)
@@ -91,8 +86,7 @@ char *sts_read_file(const char *path, size_t *len)
     return buf;
 }
 
-uint32_t sts_fnv1a(uint32_t hash, const void *data, size_t len)
-{
+uint32_t sts_fnv1a(uint32_t hash, const void *data, size_t len) {
     const unsigned char *bytes = data;
 
     for (size_t wau = 0; wau < len; wau++) {

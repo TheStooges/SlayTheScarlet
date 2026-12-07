@@ -5,8 +5,7 @@ static sts_card_db g_db2;
 static char g_text[8 * 1024];
 
 /* Writes the smallest complete table: one system card and one spell per character. */
-static size_t minimal_db_text(char *out, size_t size)
-{
+static size_t minimal_db_text(char *out, size_t size) {
     size_t count = 0;
     count += (size_t)snprintf(out + count, size - count, "system,0,system,1\n");
     for (int character = 0; character < STS_NUM_CHARACTERS; character++)
@@ -15,20 +14,19 @@ static size_t minimal_db_text(char *out, size_t size)
 }
 
 /* Parses the minimal table plus one extra line. Returns the status. */
-static sts_db_status parse_with_extra(const char *extra, int *err_line)
-{
+static sts_db_status parse_with_extra(const char *extra, int *err_line) {
     size_t count = minimal_db_text(g_text, sizeof g_text);
     count += (size_t)snprintf(g_text + count, sizeof g_text - count, "%s", extra);
     return sts_card_db_parse(g_text, count, &g_db2, err_line);
 }
 
-void test_card_db_parse(void)
-{
+void test_card_db_parse(void) {
     int err = 0;
 
     /* Comments, blank lines, CRLF endings and a missing final newline are all fine. */
     size_t count = minimal_db_text(g_text, sizeof g_text);
-    count += (size_t)snprintf(g_text + count, sizeof g_text - count, "# comment\n\r\n\nReimu,100,skill,2\r\nCirno,213,spell,5");
+    count += (size_t)snprintf(g_text + count, sizeof g_text - count,
+                              "# comment\n\r\n\nReimu,100,skill,2\r\nCirno,213,spell,5");
     CHECK(sts_card_db_parse(g_text, count, &g_db2, &err) == STS_DB_OK);
     CHECK(g_db2.system.count == 1 && g_db2.characters[0].count == 2 && g_db2.characters[16].count == 2);
     CHECK(sts_card_db_find(&g_db2, 0, 100) != NULL && sts_card_db_find(&g_db2, 0, 100)->cost_or_slot == 2);
@@ -68,8 +66,7 @@ void test_card_db_parse(void)
     CHECK(strcmp(sts_db_status_str(STS_DB_DUPLICATE), "duplicate card") == 0);
 }
 
-static int count_type(const sts_card_list *list, int type)
-{
+static int count_type(const sts_card_list *list, int type) {
     int count = 0;
     for (int wau = 0; wau < list->count; wau++)
         if (list->cards[wau].type == type) count++;
@@ -77,8 +74,7 @@ static int count_type(const sts_card_list *list, int type)
 }
 
 /* Checks data/cards.csv against what was read from the game. */
-void test_card_db_file(void)
-{
+void test_card_db_file(void) {
     int err = 0;
     sts_db_status status = sts_card_db_load(STS_CARDS_PATH, &g_db, &err);
     sts_deck deck;
@@ -166,23 +162,23 @@ void test_card_db_file(void)
 
 /* Writes rarities for the minimal table: Spiritual Strike Talisman a starter, each character's spell
  * rare, except that `reimu` replaces Reimu's line (an empty string leaves it out). */
-static size_t minimal_rarity_text(char *out, size_t size, const char *reimu)
-{
+static size_t minimal_rarity_text(char *out, size_t size, const char *reimu) {
     size_t count = 0;
 
-    count += (size_t)snprintf(out + count, size - count, "# owner,id,rarity,name\nsystem,0,starter,Spiritual Strike Talisman\n");
+    count += (size_t)snprintf(out + count, size - count,
+                              "# owner,id,rarity,name\nsystem,0,starter,Spiritual Strike Talisman\n");
     for (int character = 0; character < STS_NUM_CHARACTERS; character++) {
         if (character == 0)
             count += (size_t)snprintf(out + count, size - count, "%s", reimu);
         else
-            count += (size_t)snprintf(out + count, size - count, "%s,200,rare,Sign \"One, Two\"\r\n", sts_character_name(character));
+            count += (size_t)snprintf(out + count, size - count, "%s,200,rare,Sign \"One, Two\"\r\n",
+                                      sts_character_name(character));
     }
     return count;
 }
 
 /* Parses the minimal table, then rarities with Reimu's line replaced. Returns the rarity status. */
-static sts_db_status parse_rarity_with(const char *reimu, int *err_line)
-{
+static sts_db_status parse_rarity_with(const char *reimu, int *err_line) {
     static char rarity[4096];
     size_t count = minimal_db_text(g_text, sizeof g_text);
 
@@ -192,8 +188,7 @@ static sts_db_status parse_rarity_with(const char *reimu, int *err_line)
     return sts_rarity_parse(rarity, rarity_count, &g_db2, err_line);
 }
 
-void test_rarity_parse(void)
-{
+void test_rarity_parse(void) {
     int err = 0;
 
     /* Before any rarity, every card is common. */
@@ -227,8 +222,7 @@ void test_rarity_parse(void)
 }
 
 /* Checks data/rarity.csv, and loads it into the real table for the tests after this. */
-void test_rarity_file(void)
-{
+void test_rarity_file(void) {
     sts_settings defaults;
     sts_deck starter;
     int err = 0;

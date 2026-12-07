@@ -1,8 +1,7 @@
 /* Tests: Deck model and validation. */
 #include "test_util.h"
 
-void test_rules_and_validation(void)
-{
+void test_rules_and_validation(void) {
     sts_rules rules = sts_rules_vanilla();
     sts_deck deck;
     uint16_t bad = 0xFFFF;
@@ -38,8 +37,7 @@ void test_rules_and_validation(void)
     CHECK(sts_deck_validate(&deck, &rules, &bad) == STS_DECK_COPY_LIMIT && bad == 100);
 }
 
-void test_deck_helpers(void)
-{
+void test_deck_helpers(void) {
     sts_deck deck;
     sts_deck_clear(&deck);
     sts_deck_add(&deck, 205); sts_deck_add(&deck, 3); sts_deck_add(&deck, 101); sts_deck_add(&deck, 3);
@@ -60,16 +58,14 @@ void test_deck_helpers(void)
     CHECK(sts_deck_remove_one(&deck, 3) && !sts_deck_remove_one(&deck, 3) && deck.count == 1);
 }
 
-static void deck_from(sts_deck *deck, const uint16_t *ids, int count)
-{
+static void deck_from(sts_deck *deck, const uint16_t *ids, int count) {
     sts_deck_clear(deck);
     for (int wau = 0; wau < count; wau++)
         sts_deck_add(deck, ids[wau]);
 }
 
 /* What a spectator shows between matches: the cards each deck gained and lost, copies counted. */
-void test_deck_changes(void)
-{
+void test_deck_changes(void) {
     /* Two decks a spectator saw (Aya), in the order the packet sent them: two copies of 201 left,
      * and two of 200 came in. */
     static const uint16_t first[20] = {12, 12, 13, 20, 101, 103, 110, 110, 201, 201, 201, 202, 202, 202, 203,

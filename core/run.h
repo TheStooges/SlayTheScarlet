@@ -159,10 +159,11 @@ typedef struct {
     int type;                    /* BY_TYPE: an sts_card_type */
 } sts_replace_choice;
 
-/* Takes offer `index` and returns to READY, or starts the oldest owed reward, which may leave
- * the run in REWARD with new offers, or FINISHED if it was the last match. Owed rewards that give no offer are used up on the way (a
- * automatic change, with nothing to choose, is made then). On any error nothing changes and the
- * offers stay, so the screen can simply ask again. choice may be NULL unless the mode needs it. */
+/* Takes offer `index` and returns to READY, or starts the oldest owed reward, which may leave the run in
+ * REWARD with new offers, or FINISHED if it was the last match. Owed rewards that give no offer are used
+ * up on the way (an automatic change, with nothing to choose, is made then). On any error nothing
+ * changes and the offers stay, so the screen can simply ask again. choice may be NULL unless the mode
+ * needs it. */
 sts_run_status sts_run_reward_pick(sts_run *run, const sts_card_db *db, const sts_settings *settings,
                                    int index, const sts_replace_choice *choice);
 

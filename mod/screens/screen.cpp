@@ -10,8 +10,7 @@ int g_dirty = 1;
 char g_error[256];
 char g_status[256];
 
-void set_error(const char *what, const char *detail)
-{
+void set_error(const char *what, const char *detail) {
     format_text(g_error, "%s: %s", what, detail);
     g_dirty = 1;
 }
@@ -26,21 +25,18 @@ static int g_grid_last_cursor = -1;
 static int g_grid_last_count = -1;
 
 /* How many cards the grid's row starting at row_start holds. */
-static int grid_row_length(int row_start, int count)
-{
+static int grid_row_length(int row_start, int count) {
     return count - row_start < DECK_COLS ? count - row_start : DECK_COLS;
 }
 
-int card_grid_column(int index, int count, int last_row_right)
-{
+int card_grid_column(int index, int count, int last_row_right) {
     int row_start = index / DECK_COLS * DECK_COLS;
     int row_length = grid_row_length(row_start, count);
 
     return index - row_start + (last_row_right ? DECK_COLS - row_length : 0);
 }
 
-void move_card_grid(screen_event event, int count, int last_row_right)
-{
+void move_card_grid(screen_event event, int count, int last_row_right) {
     int rows;
     int row;
     int row_start;
@@ -81,8 +77,7 @@ void move_card_grid(screen_event event, int count, int last_row_right)
 
 /* Pressing the third button twice gives up on a run, so one slip cannot lose it. Both presses make
  * a sound, as on the rule change screen, so the first one is noticed. */
-int alt_twice()
-{
+int alt_twice() {
     /* The first press warns with a sound of its own (048), as what follows cannot be undone. */
     if (!g_alt_armed) {
         play_common_sound(48);
@@ -95,8 +90,7 @@ int alt_twice()
     return 1;
 }
 
-static void handle_event(screen_event event)
-{
+static void handle_event(screen_event event) {
     if (event != EV_ALT && g_alt_armed) {
         g_alt_armed = 0;
         g_dirty = 1;
@@ -129,13 +123,11 @@ static void handle_event(screen_event event)
     }
 }
 
-int screen_is_open()
-{
+int screen_is_open() {
     return g_state != ST_CLOSED;
 }
 
-void screen_open()
-{
+void screen_open() {
     g_error[0] = 0;
     g_status[0] = 0;
     load_data();
@@ -143,8 +135,7 @@ void screen_open()
     SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CONFIRM);
 }
 
-int repeats_while_held(int held)
-{
+int repeats_while_held(int held) {
     if (held < 0)
         held = -held;
     return held == 1 || (held >= 30 && held % 6 == 0);
@@ -155,8 +146,7 @@ int repeats_while_held(int held)
  * the box does not also leave the screen. */
 static int g_escape_was_down = 0;
 
-static int escape_pressed()
-{
+static int escape_pressed() {
     DWORD process = 0;
     int down;
 
@@ -170,8 +160,7 @@ static int escape_pressed()
     return 0;
 }
 
-void screen_update(const SokuLib::KeyInput &input)
-{
+void screen_update(const SokuLib::KeyInput &input) {
     int escape;
 
     /* Only a spectator's loading screen draws ST_WATCH, and it takes no input: a scene that does has

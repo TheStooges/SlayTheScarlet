@@ -3,8 +3,7 @@
 
 /* sts_offer_generate with the shared card table. */
 static int generate_offers(int character, const sts_deck *deck, const sts_rules *rules,
-                           const sts_offer_settings *offer_settings, sts_rng *rng, sts_offer *out, int max_out)
-{
+                           const sts_offer_settings *offer_settings, sts_rng *rng, sts_offer *out, int max_out) {
     sts_offer_context context = { .db = &g_db, .character = character, .deck = deck, .rules = rules,
                                   .settings = offer_settings };
     return sts_offer_generate(&context, rng, out, max_out);
@@ -12,15 +11,13 @@ static int generate_offers(int character, const sts_deck *deck, const sts_rules 
 
 /* sts_offer_is_valid with the shared card table. */
 static int offer_is_valid(int character, const sts_deck *deck, const sts_rules *rules,
-                          const sts_offer_settings *offer_settings, const sts_offer *offer)
-{
+                          const sts_offer_settings *offer_settings, const sts_offer *offer) {
     sts_offer_context context = { .db = &g_db, .character = character, .deck = deck, .rules = rules,
                                   .settings = offer_settings };
     return sts_offer_is_valid(&context, offer);
 }
 
-void test_offer_basics(void)
-{
+void test_offer_basics(void) {
     sts_rules rules = sts_rules_vanilla();
     sts_offer_settings offer_settings = add_settings();
     sts_offer offer[8];
@@ -108,8 +105,7 @@ void test_offer_basics(void)
 }
 
 /* The core rule: limits are applied before the roll. */
-void test_offer_limits(void)
-{
+void test_offer_limits(void) {
     sts_rules rules = open_rules();
     sts_offer_settings offer_settings = add_settings();
     sts_offer offer[8];
@@ -222,8 +218,7 @@ void test_offer_limits(void)
 }
 
 /* Every eligible card turns up, at a roughly fair rate. */
-void test_offer_fairness(void)
-{
+void test_offer_fairness(void) {
     enum { ROLLS = 20000 };
     sts_rules rules = open_rules();
     sts_offer_settings offer_settings = add_settings();
@@ -290,8 +285,10 @@ void test_offer_fairness(void)
         type_hits[offer[0].type]++;
     }
     CHECK_EACH_DONE();
-    CHECK(type_hits[STS_CARD_SYSTEM] > ROLLS * 21 / 42 * 9 / 10 && type_hits[STS_CARD_SYSTEM] < ROLLS * 21 / 42 * 11 / 10);
-    CHECK(type_hits[STS_CARD_SKILL] > ROLLS * 12 / 42 * 9 / 10 && type_hits[STS_CARD_SKILL] < ROLLS * 12 / 42 * 11 / 10);
+    CHECK(type_hits[STS_CARD_SYSTEM] > ROLLS * 21 / 42 * 9 / 10
+          && type_hits[STS_CARD_SYSTEM] < ROLLS * 21 / 42 * 11 / 10);
+    CHECK(type_hits[STS_CARD_SKILL] > ROLLS * 12 / 42 * 9 / 10
+          && type_hits[STS_CARD_SKILL] < ROLLS * 12 / 42 * 11 / 10);
     CHECK(type_hits[STS_CARD_SPELL] > ROLLS * 9 / 42 * 9 / 10 && type_hits[STS_CARD_SPELL] < ROLLS * 9 / 42 * 11 / 10);
     offer_settings.style = STS_OFFER_WEIGHTED;
     offer_settings.weights[STS_CARD_SYSTEM] = 2;
@@ -316,8 +313,7 @@ void test_offer_fairness(void)
 static sts_offer make_offer(uint16_t id, int copies);
 
 /* Swapping a card for itself would waste the reward, in every replacement mode. */
-void test_offer_no_self_replace(void)
-{
+void test_offer_no_self_replace(void) {
     sts_rules rules = open_rules();
     sts_offer_settings offer_settings = add_settings();
     sts_offer out[8];
@@ -430,8 +426,7 @@ void test_offer_no_self_replace(void)
     CHECK(offer_is_valid(0, &deck, &rules, &offer_settings, &offer) == 1);
 }
 
-void test_offer_one_of_each(void)
-{
+void test_offer_one_of_each(void) {
     sts_rules rules = open_rules();
     sts_offer_settings offer_settings = add_settings();
     sts_offer offer[8];
@@ -496,8 +491,7 @@ void test_offer_one_of_each(void)
     CHECK(offer[0].type == STS_CARD_SYSTEM && offer[1].type == STS_CARD_SKILL && offer[2].type == STS_CARD_SYSTEM);
 }
 
-static void apply_offer(sts_deck *deck, const sts_offer *offer, sts_reward_mode mode)
-{
+static void apply_offer(sts_deck *deck, const sts_offer *offer, sts_reward_mode mode) {
     if (mode == STS_REWARD_REMOVE || mode == STS_REWARD_REPLACE) {
         /* REMOVE takes the offered card; REPLACE stands in for a player's choice by
          * dropping from the front of the deck. */
@@ -517,8 +511,7 @@ static void apply_offer(sts_deck *deck, const sts_offer *offer, sts_reward_mode 
 
 /* Whole runs: a 20-pick draft followed by rewards, for every character and mode,
  * must stay legal at every step without ever needing a retry. */
-void test_offer_runs(void)
-{
+void test_offer_runs(void) {
     static const sts_reward_mode modes[3] = { STS_REWARD_ADD, STS_REWARD_REPLACE, STS_REWARD_REMOVE };
     sts_rules vanilla = sts_rules_vanilla();
     sts_rules bounds;
@@ -566,8 +559,7 @@ void test_offer_runs(void)
     CHECK(violations == 0);
 }
 
-static sts_offer make_offer(uint16_t id, int copies)
-{
+static sts_offer make_offer(uint16_t id, int copies) {
     sts_offer offer;
     offer.id = id;
     offer.type = STS_CARD_SKILL;
@@ -575,8 +567,7 @@ static sts_offer make_offer(uint16_t id, int copies)
     return offer;
 }
 
-void test_offer_apply(void)
-{
+void test_offer_apply(void) {
     sts_rules rules = open_rules();
     sts_rules fixed = sts_rules_vanilla();
     sts_offer offer;
@@ -725,13 +716,11 @@ void test_offer_apply(void)
 }
 
 /* The tier a card counts in for offers, for this character. */
-static int tier_of(int character, uint16_t id)
-{
+static int tier_of(int character, uint16_t id) {
     return sts_card_tier(sts_card_db_find(&g_db, character, id));
 }
 
-void test_offer_rarity(void)
-{
+void test_offer_rarity(void) {
     enum { ROLLS = 20000 };
     sts_rules rules = open_rules();
     sts_offer_settings offer_settings = add_settings();
@@ -772,8 +761,10 @@ void test_offer_rarity(void)
         tier_picks[tier]++;
     }
     CHECK_EACH_DONE();
-    CHECK(tier_picks[STS_RARITY_COMMON] > ROLLS * 6 / 10 * 95 / 100 && tier_picks[STS_RARITY_COMMON] < ROLLS * 6 / 10 * 105 / 100);
-    CHECK(tier_picks[STS_RARITY_UNCOMMON] > ROLLS * 3 / 10 * 9 / 10 && tier_picks[STS_RARITY_UNCOMMON] < ROLLS * 3 / 10 * 11 / 10);
+    CHECK(tier_picks[STS_RARITY_COMMON] > ROLLS * 6 / 10 * 95 / 100
+          && tier_picks[STS_RARITY_COMMON] < ROLLS * 6 / 10 * 105 / 100);
+    CHECK(tier_picks[STS_RARITY_UNCOMMON] > ROLLS * 3 / 10 * 9 / 10
+          && tier_picks[STS_RARITY_UNCOMMON] < ROLLS * 3 / 10 * 11 / 10);
     CHECK(tier_picks[STS_RARITY_RARE] > ROLLS / 10 * 85 / 100 && tier_picks[STS_RARITY_RARE] < ROLLS / 10 * 115 / 100);
 
     /* A tier with weight 0 is never offered, and the generator would not have made an offer of it. */
@@ -860,8 +851,7 @@ void test_offer_rarity(void)
 }
 
 /* Counts how often each number of copies comes up, over many offers. */
-static void count_copies(const sts_rules *rules, const sts_offer_settings *offer_settings, int rolls, int *counts)
-{
+static void count_copies(const sts_rules *rules, const sts_offer_settings *offer_settings, int rolls, int *counts) {
     sts_offer offer[8];
     sts_deck deck;
     sts_rng rng;
@@ -877,14 +867,12 @@ static void count_copies(const sts_rules *rules, const sts_offer_settings *offer
 }
 
 /* 1 if count is within 7% of total * share / parts. */
-static int near_share(int count, int total, int share, int parts)
-{
+static int near_share(int count, int total, int share, int parts) {
     long expected = (long)total * share / parts;
     return count > expected * 93 / 100 && count < expected * 107 / 100;
 }
 
-void test_offer_copy_odds(void)
-{
+void test_offer_copy_odds(void) {
     enum { ROLLS = 20000, OFFERS = ROLLS * 3 };
     sts_rules rules = open_rules();
     sts_offer_settings offer_settings = add_settings();
@@ -930,8 +918,7 @@ void test_offer_copy_odds(void)
 }
 
 /* The copies of all the offers, added up. */
-static int copies_total(const sts_offer *offer, int count)
-{
+static int copies_total(const sts_offer *offer, int count) {
     int total = 0;
 
     for (int wau = 0; wau < count; wau++)
@@ -940,8 +927,7 @@ static int copies_total(const sts_offer *offer, int count)
 }
 
 /* The two players of a match get the same total of copies from the same roll, spread their own way. */
-void test_offer_shared_copies(void)
-{
+void test_offer_shared_copies(void) {
     enum { ROLLS = 20000, OFFERS = ROLLS * 3 };
     sts_rules rules = open_rules();
     sts_rules capped_rules = open_rules();

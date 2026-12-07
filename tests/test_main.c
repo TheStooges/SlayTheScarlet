@@ -7,8 +7,7 @@
  */
 #include "test_util.h"
 
-int main(void)
-{
+int main(void) {
     test_rules_and_validation();
     test_deck_helpers();
     test_deck_changes();

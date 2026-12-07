@@ -7,8 +7,7 @@ static card_text g_texts[MAX_CARD_TEXT];
 static int g_text_count = 0;
 
 /* Removes the game's <a> marker and anything else after a '<' in a card name. */
-static void clean_name(char *name)
-{
+static void clean_name(char *name) {
     char *tag = strchr(name, '<');
     size_t length;
 
@@ -19,8 +18,7 @@ static void clean_name(char *name)
         name[--length] = 0;
 }
 
-static void load_text_file(const char *path)
-{
+static void load_text_file(const char *path) {
     SokuLib::CSVParser parser(path);
 
     for (auto &line : parser.data) {
@@ -46,8 +44,7 @@ static void load_text_file(const char *path)
     }
 }
 
-void load_card_text(int character)
-{
+void load_card_text(int character) {
     char path[128];
 
     g_text_count = 0;
@@ -56,8 +53,7 @@ void load_card_text(int character)
     load_text_file(path);
 }
 
-const card_text *find_text(uint16_t id)
-{
+const card_text *find_text(uint16_t id) {
     int wau;
 
     for (wau = 0; wau < g_text_count; wau++)

@@ -33,8 +33,7 @@ static int g_match_seed_known = 0;
 /* Replay packets received since the last spectator line, for that line. */
 static int g_replies_since_request_line = 0;
 
-static int compare_ids(const void *first, const void *second)
-{
+static int compare_ids(const void *first, const void *second) {
     return (int)*(const unsigned short *)first - (int)*(const unsigned short *)second;
 }
 
@@ -42,8 +41,7 @@ static int compare_ids(const void *first, const void *second)
  * cannot be trusted (a client's own part carries junk there), so every deck is searched. Writes the
  * first match to character and slot and returns 1, or returns 0. Reads game memory, so a bad read
  * counts as no. */
-static int find_in_profile(int profile, const unsigned short *ids, int count, int *character, int *slot)
-{
+static int find_in_profile(int profile, const unsigned short *ids, int count, int *character, int *slot) {
     unsigned short sorted[256];
     unsigned short other[256];
     int deck;
@@ -75,8 +73,7 @@ static int find_in_profile(int profile, const unsigned short *ids, int count, in
     return 0;
 }
 
-static void profile_text(char (&out)[40], int profile, const unsigned short *ids, int count)
-{
+static void profile_text(char (&out)[40], int profile, const unsigned short *ids, int count) {
     int character;
     int slot;
 
@@ -87,8 +84,7 @@ static void profile_text(char (&out)[40], int profile, const unsigned short *ids
 }
 
 /* Logs one player's part of GAME_MATCH. Returns the offset after it, or -1 if it does not fit. */
-static int log_match_player(const char *dir, const char *who, const unsigned char *packet, int len, int offset)
-{
+static int log_match_player(const char *dir, const char *who, const unsigned char *packet, int len, int offset) {
     unsigned short ids[256];
     char text[1100];
     char in_profile1[40];
@@ -122,8 +118,7 @@ static int log_match_player(const char *dir, const char *who, const unsigned cha
     return offset + count * 2 + 1;
 }
 
-static uint32_t hash_bytes(const unsigned char *bytes, int len)
-{
+static uint32_t hash_bytes(const unsigned char *bytes, int len) {
     uint32_t hash = 2166136261u;
     int wau;
 
@@ -139,8 +134,7 @@ static uint32_t hash_bytes(const unsigned char *bytes, int len)
  * request would flood the log, so only a new match, or the frame going back, gets a line, with how many
  * requests and replies there were since the last one. A frame going back may be the spectator replaying
  * the end of the last match after reaching the loading screen. */
-static void log_replay_request(const unsigned char *packet, int len, int replies_since)
-{
+static void log_replay_request(const unsigned char *packet, int len, int replies_since) {
     static int last_match = -1;
     static unsigned last_frame = 0;
     static int requests = 0;
@@ -168,8 +162,7 @@ static void log_replay_request(const unsigned char *packet, int len, int replies
 }
 
 /* The first of each kind of packet: which kinds exist, and which are free for a mod to use. */
-static void log_first_of_kind(const char *dir, int sending, int type, int inner, int len)
-{
+static void log_first_of_kind(const char *dir, int sending, int type, int inner, int len) {
     static unsigned seen[128];
     static int seen_count = 0;
     unsigned key = (unsigned)sending << 16 | (unsigned)type << 8 | (unsigned)(inner & 0xFF);
@@ -188,8 +181,7 @@ static void log_first_of_kind(const char *dir, int sending, int type, int inner,
 
 /* A GAME_MATCH packet. It is resent until acknowledged, so it is only logged when it changes. The
  * host's carries the match's seed. */
-static void log_match_packet(const char *dir, int sending, const unsigned char *packet, int len)
-{
+static void log_match_packet(const char *dir, int sending, const unsigned char *packet, int len) {
     static uint32_t last_match[2] = {0, 0};
     uint32_t hash = hash_bytes(packet, len);
 
@@ -214,8 +206,7 @@ static void log_match_packet(const char *dir, int sending, const unsigned char *
     }
 }
 
-static void analyze(const char *dir, const unsigned char *packet, int len)
-{
+static void analyze(const char *dir, const unsigned char *packet, int len) {
     int sending = dir[0] == 'S';
     int type;
     int inner = -1;
@@ -245,8 +236,8 @@ static void analyze(const char *dir, const unsigned char *packet, int len)
     LeaveCriticalSection(&g_lock);
 }
 
-static int __stdcall hook_sendto(UINT_PTR socket_handle, const char *buf, int len, int flags, const void *to, int tolen)
-{
+static int __stdcall hook_sendto(UINT_PTR socket_handle, const char *buf, int len, int flags, const void *to,
+                                 int tolen) {
     __try {
         if (buf && len > 0) {
             analyze("SEND", (const unsigned char *)buf, len);
@@ -258,8 +249,7 @@ static int __stdcall hook_sendto(UINT_PTR socket_handle, const char *buf, int le
     return g_og_sendto(socket_handle, buf, len, flags, to, tolen);
 }
 
-static int __stdcall hook_recvfrom(UINT_PTR socket_handle, char *buf, int len, int flags, void *from, int *fromlen)
-{
+static int __stdcall hook_recvfrom(UINT_PTR socket_handle, char *buf, int len, int flags, void *from, int *fromlen) {
     int received = g_og_recvfrom(socket_handle, buf, len, flags, from, fromlen);
     int own = 0;
 
@@ -289,8 +279,7 @@ static int __stdcall hook_recvfrom(UINT_PTR socket_handle, char *buf, int len, i
     return received;
 }
 
-int netlog_match_seed(uint32_t *seed)
-{
+int netlog_match_seed(uint32_t *seed) {
     int known;
 
     if (!g_installed)
@@ -302,8 +291,7 @@ int netlog_match_seed(uint32_t *seed)
     return known;
 }
 
-void netlog_install(int observer)
-{
+void netlog_install(int observer) {
     InitializeCriticalSection(&g_lock);
     g_installed = 1;
     spectator_install();
@@ -314,8 +302,7 @@ void netlog_install(int observer)
     *(recvfrom_fn *)IAT_RECVFROM = hook_recvfrom;
 }
 
-void netlog_scene(const char *name)
-{
+void netlog_scene(const char *name) {
     static const char *last = NULL;
 
     if (name == last)

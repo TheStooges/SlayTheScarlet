@@ -46,8 +46,7 @@ static const named_value g_card_types[] = {
 /* A "mostly" type weighs this against 1 for each of the others: two offers in three. */
 #define MOSTLY_WEIGHT 4
 
-static void apply_card_types(sts_offer_settings *offer_settings, int card_types)
-{
+static void apply_card_types(sts_offer_settings *offer_settings, int card_types) {
     offer_settings->type_mask = STS_TYPE_ALL;
     offer_settings->style = card_types == CARD_TYPES_RANDOM ? STS_OFFER_BY_CARD
                           : card_types == CARD_TYPES_ONE_OF_EACH ? STS_OFFER_ONE_OF_EACH : STS_OFFER_WEIGHTED;
@@ -58,8 +57,7 @@ static void apply_card_types(sts_offer_settings *offer_settings, int card_types)
 }
 
 /* Which card_types value gives these offer settings, or -1 for ones only code can make. */
-static int card_types_of(const sts_offer_settings *offer_settings)
-{
+static int card_types_of(const sts_offer_settings *offer_settings) {
     for (int value = CARD_TYPES_RANDOM; value <= CARD_TYPES_ONE_OF_EACH; value++) {
         sts_offer_settings preset = *offer_settings;
 
@@ -85,8 +83,7 @@ static const named_value g_bool[] = {
     {"false", 0}, {"true", 1}, {NULL, 0}
 };
 
-static void default_offer_style(sts_offer_settings *offer_settings)
-{
+static void default_offer_style(sts_offer_settings *offer_settings) {
     apply_card_types(offer_settings, CARD_TYPES_WEIGHTED);
 }
 
@@ -122,8 +119,7 @@ static const starter_cards g_starter_cards[STS_NUM_CHARACTERS] = {
     {100, 203},    /* Suwako:    d214 Ancient Geyser                  Native God "Froggy Braves the Elements" */
 };
 
-static void default_starter(sts_settings *settings)
-{
+static void default_starter(sts_settings *settings) {
     settings->starter_enabled = 0;
     settings->starter_common.count = 0;
     for (int wau = 0; wau < (int)(sizeof g_starter_common / sizeof g_starter_common[0]); wau++)
@@ -139,8 +135,7 @@ static void default_starter(sts_settings *settings)
     }
 }
 
-void sts_settings_defaults(sts_settings *settings)
-{
+void sts_settings_defaults(sts_settings *settings) {
     memset(settings, 0, sizeof *settings);
     settings->rules = sts_rules_vanilla();
     default_offer_style(&settings->draft);
@@ -190,8 +185,7 @@ void sts_settings_defaults(sts_settings *settings)
 /* The largest number a setting's text may hold; each setting checks its own range afterwards. */
 #define VALUE_MAX 1000
 
-static int set_int(const char *value, int min, int max, int *out)
-{
+static int set_int(const char *value, int min, int max, int *out) {
     int number;
 
     if (!sts_parse_digits(value, value + strlen(value), max, &number) || number < min)
@@ -200,8 +194,7 @@ static int set_int(const char *value, int min, int max, int *out)
     return 1;
 }
 
-static int find_named(const char *value, const named_value *table, int *out)
-{
+static int find_named(const char *value, const named_value *table, int *out) {
     for (; table->name; table++) {
         if (strcmp(value, table->name) == 0) {
             *out = table->value;
@@ -301,8 +294,7 @@ static const setting_def g_setting_defs[] = {
 static const char *const g_sections[] = {"deck", "draft", "starter", "reward", "netplay", "run", "display", "sound"};
 #define SECTION_COUNT ((int)(sizeof g_sections / sizeof g_sections[0]))
 
-static int section_index(const char *name)
-{
+static int section_index(const char *name) {
     for (int wau = 0; wau < SECTION_COUNT; wau++)
         if (strcmp(g_sections[wau], name) == 0)
             return wau;
@@ -310,16 +302,14 @@ static int section_index(const char *name)
 }
 
 /* The table's index of a setting, or -1 for an unknown one. */
-static int setting_index(const char *section, const char *key)
-{
+static int setting_index(const char *section, const char *key) {
     for (int wau = 0; wau < SETTING_COUNT; wau++)
         if (strcmp(g_setting_defs[wau].section, section) == 0 && strcmp(g_setting_defs[wau].key, key) == 0)
             return wau;
     return -1;
 }
 
-int sts_settings_in_file(const char *section, const char *key)
-{
+int sts_settings_in_file(const char *section, const char *key) {
     int index = setting_index(section, key);
 
     return index >= 0 && g_setting_defs[index].use != USE_CODE_ONLY;
@@ -339,8 +329,7 @@ typedef struct {
 /* Enum fields are read and written as int. */
 typedef char enum_is_int_sized[sizeof(sts_who_picks) == sizeof(int) && sizeof(sts_reward_mode) == sizeof(int) ? 1 : -1];
 
-static int int_at(const sts_settings *settings, size_t field)
-{
+static int int_at(const sts_settings *settings, size_t field) {
     int number;
 
     memcpy(&number, (const char *)settings + field, sizeof number);
@@ -348,8 +337,7 @@ static int int_at(const sts_settings *settings, size_t field)
 }
 
 /* Finds a setting by its section and key. Returns 0 for an unknown one. */
-static int find_setting(sts_settings *settings, const char *section, const char *key, setting_ref *ref)
-{
+static int find_setting(sts_settings *settings, const char *section, const char *key, setting_ref *ref) {
     int index = setting_index(section, key);
 
     if (index < 0)
@@ -368,22 +356,19 @@ static int find_setting(sts_settings *settings, const char *section, const char 
     return 1;
 }
 
-static int read_number(const setting_ref *ref)
-{
+static int read_number(const setting_ref *ref) {
     int number;
 
     memcpy(&number, ref->field, sizeof number);
     return number;
 }
 
-static void write_number(const setting_ref *ref, int number)
-{
+static void write_number(const setting_ref *ref, int number) {
     memcpy(ref->field, &number, sizeof number);
 }
 
 /* Sets a setting from its text in the file. The text may be changed. Returns 1, or 0 for a bad value. */
-static int set_from_text(const setting_ref *ref, char *value)
-{
+static int set_from_text(const setting_ref *ref, char *value) {
     int number;
 
     switch (ref->kind) {
@@ -413,8 +398,8 @@ static int set_from_text(const setting_ref *ref, char *value)
         for (size_t wau = 0; wau < length; wau++) {
             char letter = value[wau];
 
-            if (!((letter >= 'a' && letter <= 'z') || (letter >= 'A' && letter <= 'Z') || (letter >= '0' && letter <= '9')
-                  || letter == '-' || letter == '_'))
+            if (!((letter >= 'a' && letter <= 'z') || (letter >= 'A' && letter <= 'Z')
+                  || (letter >= '0' && letter <= '9') || letter == '-' || letter == '_'))
                 return 0;
         }
         memcpy(ref->field, value, length + 1);
@@ -425,8 +410,7 @@ static int set_from_text(const setting_ref *ref, char *value)
 }
 
 /* A setting's value as the file writes it. */
-static void format_value(const setting_ref *ref, char *out, size_t size)
-{
+static void format_value(const setting_ref *ref, char *out, size_t size) {
     char text[VALUE_SIZE];
 
     text[0] = 0;
@@ -462,8 +446,7 @@ static void format_value(const setting_ref *ref, char *out, size_t size)
 }
 
 /* Returns -1 for an unknown key, else success (1) or a bad value (0). */
-static int set_key(sts_settings *settings, const char *section, const char *key, char *value)
-{
+static int set_key(sts_settings *settings, const char *section, const char *key, char *value) {
     setting_ref ref;
 
     if (!find_setting(settings, section, key, &ref))
@@ -471,8 +454,7 @@ static int set_key(sts_settings *settings, const char *section, const char *key,
     return set_from_text(&ref, value);
 }
 
-static char *trim(char *text)
-{
+static char *trim(char *text) {
     while (*text == ' ' || *text == '\t')
         text++;
     char *end = text + strlen(text);
@@ -481,8 +463,7 @@ static char *trim(char *text)
     return text;
 }
 
-static sts_settings_status parse_line(char *line, char *section, size_t section_size, sts_settings *out, int all)
-{
+static sts_settings_status parse_line(char *line, char *section, size_t section_size, sts_settings *out, int all) {
     line = trim(line);
     if (!*line || *line == '#' || *line == ';')
         return STS_SETTINGS_OK;
@@ -519,8 +500,7 @@ static sts_settings_status parse_line(char *line, char *section, size_t section_
     return STS_SETTINGS_OK;
 }
 
-static sts_settings_status parse_text(const char *text, size_t len, sts_settings *out, int *err_line, int all)
-{
+static sts_settings_status parse_text(const char *text, size_t len, sts_settings *out, int *err_line, int all) {
     char section[16] = "";
     size_t pos = 0;
     int line_no = 0;
@@ -558,18 +538,15 @@ static sts_settings_status parse_text(const char *text, size_t len, sts_settings
     return STS_SETTINGS_OK;
 }
 
-sts_settings_status sts_settings_parse(const char *text, size_t len, sts_settings *out, int *err_line)
-{
+sts_settings_status sts_settings_parse(const char *text, size_t len, sts_settings *out, int *err_line) {
     return parse_text(text, len, out, err_line, 0);
 }
 
-sts_settings_status sts_settings_parse_all(const char *text, size_t len, sts_settings *out, int *err_line)
-{
+sts_settings_status sts_settings_parse_all(const char *text, size_t len, sts_settings *out, int *err_line) {
     return parse_text(text, len, out, err_line, 1);
 }
 
-sts_settings_status sts_settings_load(const char *path, sts_settings *out, int *err_line)
-{
+sts_settings_status sts_settings_load(const char *path, sts_settings *out, int *err_line) {
     size_t len = 0;
     char *buf = sts_read_file(path, &len);
 
@@ -584,8 +561,7 @@ sts_settings_status sts_settings_load(const char *path, sts_settings *out, int *
     return status;
 }
 
-const char *sts_settings_status_str(sts_settings_status status)
-{
+const char *sts_settings_status_str(sts_settings_status status) {
     switch (status) {
     case STS_SETTINGS_OK:              return "ok";
     case STS_SETTINGS_IO:              return "file could not be read";
@@ -599,8 +575,7 @@ const char *sts_settings_status_str(sts_settings_status status)
 
 /* Problems with the offer settings, as offsets from STS_PROBLEM_DRAFT_OFFERS or
  * STS_PROBLEM_REWARD_OFFERS, which list them in the same order. */
-static int check_offer(const sts_offer_settings *offer_settings, const sts_rules *rules)
-{
+static int check_offer(const sts_offer_settings *offer_settings, const sts_rules *rules) {
     if (offer_settings->offer_count < 1 || offer_settings->offer_count > STS_OFFER_MAX)
         return 0;
     if (offer_settings->copies_min < 1 || offer_settings->copies_max < offer_settings->copies_min)
@@ -608,13 +583,13 @@ static int check_offer(const sts_offer_settings *offer_settings, const sts_rules
     if (offer_settings->copies_max > rules->copy_limit)
         return 2;
     if (offer_settings->rarity && offer_settings->rarity_weights[STS_RARITY_COMMON] <= 0
-        && offer_settings->rarity_weights[STS_RARITY_UNCOMMON] <= 0 && offer_settings->rarity_weights[STS_RARITY_RARE] <= 0)
+        && offer_settings->rarity_weights[STS_RARITY_UNCOMMON] <= 0
+        && offer_settings->rarity_weights[STS_RARITY_RARE] <= 0)
         return 3;
     return -1;
 }
 
-void sts_settings_starter(const sts_settings *settings, int character, sts_deck *out)
-{
+void sts_settings_starter(const sts_settings *settings, int character, sts_deck *out) {
     sts_deck_clear(out);
     if (!settings->starter_enabled || character < 0 || character >= STS_NUM_CHARACTERS)
         return;
@@ -624,8 +599,7 @@ void sts_settings_starter(const sts_settings *settings, int character, sts_deck 
         sts_deck_add(out, settings->starter[character].ids[wau]);
 }
 
-int sts_settings_draft_length(const sts_settings *settings, int character)
-{
+int sts_settings_draft_length(const sts_settings *settings, int character) {
     sts_deck starter;
     int room = 0;
 
@@ -637,8 +611,8 @@ int sts_settings_draft_length(const sts_settings *settings, int character)
 
 /* The draft must be able to finish at a legal size from this character's starter. It adds one
  * copy per pick until the deck reaches size_min, so it does whenever the starter itself fits. */
-static sts_settings_problem check_draft_size(const sts_settings *settings, int character, sts_settings_problem_info *info)
-{
+static sts_settings_problem check_draft_size(const sts_settings *settings, int character,
+                                             sts_settings_problem_info *info) {
     const sts_rules *rules = &settings->rules;
     sts_deck starter;
 
@@ -656,8 +630,7 @@ static sts_settings_problem check_draft_size(const sts_settings *settings, int c
     return STS_PROBLEM_NONE;
 }
 
-sts_settings_problem sts_settings_check(const sts_settings *settings, sts_settings_problem_info *info)
-{
+sts_settings_problem sts_settings_check(const sts_settings *settings, sts_settings_problem_info *info) {
     const sts_rules *rules = &settings->rules;
     sts_settings_problem_info ignored;
 
@@ -701,8 +674,7 @@ sts_settings_problem sts_settings_check(const sts_settings *settings, sts_settin
     return STS_PROBLEM_NONE;
 }
 
-const char *sts_settings_validate(const sts_settings *settings)
-{
+const char *sts_settings_validate(const sts_settings *settings) {
     static char message[128];
     sts_settings_problem_info info;
     const char *name;
@@ -719,7 +691,8 @@ const char *sts_settings_validate(const sts_settings *settings)
     case STS_PROBLEM_DRAFT_COPY_LIMIT:
     case STS_PROBLEM_REWARD_COPY_LIMIT: return "copies_max cannot be above copy_limit";
     case STS_PROBLEM_DRAFT_RARITY:
-    case STS_PROBLEM_REWARD_RARITY:     return "with rarity on, common_weight, uncommon_weight and rare_weight cannot all be 0";
+    case STS_PROBLEM_REWARD_RARITY:
+        return "with rarity on, common_weight, uncommon_weight and rare_weight cannot all be 0";
     case STS_PROBLEM_REWARD_SIZE:       return "reward mode add or remove needs size_min below size_max";
     case STS_PROBLEM_RANDOM_CHANCE:     return "random_chance cannot be above 100";
     case STS_PROBLEM_RUN_ENDS_AFTER:    return "ends_after must be from 1 to 20";
@@ -737,8 +710,7 @@ const char *sts_settings_validate(const sts_settings *settings)
     return "unknown problem";
 }
 
-void sts_settings_force_compatible(sts_settings *settings)
-{
+void sts_settings_force_compatible(sts_settings *settings) {
     sts_settings defaults;
 
     sts_settings_defaults(&defaults);
@@ -758,8 +730,7 @@ void sts_settings_force_compatible(sts_settings *settings)
         settings->starter_enabled = 0;
 }
 
-static uint32_t hash_int(uint32_t hash, int number)
-{
+static uint32_t hash_int(uint32_t hash, int number) {
     unsigned char bytes[4];
 
     /* Explicit byte order: the fingerprint must match across machines. */
@@ -770,8 +741,7 @@ static uint32_t hash_int(uint32_t hash, int number)
     return sts_fnv1a(hash, bytes, 4);
 }
 
-static uint32_t hash_offer(uint32_t hash, const sts_offer_settings *offer_settings)
-{
+static uint32_t hash_offer(uint32_t hash, const sts_offer_settings *offer_settings) {
     hash = hash_int(hash, (int)offer_settings->mode);
     hash = hash_int(hash, offer_settings->offer_count);
     hash = hash_int(hash, offer_settings->copies_min);
@@ -789,16 +759,14 @@ static uint32_t hash_offer(uint32_t hash, const sts_offer_settings *offer_settin
     return hash_int(hash, (int)offer_settings->copy_odds);
 }
 
-static uint32_t hash_starter_list(uint32_t hash, const sts_starter_list *list)
-{
+static uint32_t hash_starter_list(uint32_t hash, const sts_starter_list *list) {
     hash = hash_int(hash, list->count);
     for (int wau = 0; wau < list->count; wau++)
         hash = hash_int(hash, list->ids[wau]);
     return hash;
 }
 
-uint32_t sts_settings_hash(const sts_settings *settings)
-{
+uint32_t sts_settings_hash(const sts_settings *settings) {
     uint32_t hash = STS_FNV_START;
 
     hash = hash_int(hash, settings->rules.deck_min);
@@ -822,8 +790,7 @@ uint32_t sts_settings_hash(const sts_settings *settings)
     return sts_fnv1a(hash, settings->seed, strlen(settings->seed));
 }
 
-int sts_settings_get(const sts_settings *settings, const char *section, const char *key, char *out, size_t size)
-{
+int sts_settings_get(const sts_settings *settings, const char *section, const char *key, char *out, size_t size) {
     setting_ref ref;
 
     if (size > 0)
@@ -835,8 +802,7 @@ int sts_settings_get(const sts_settings *settings, const char *section, const ch
     return 1;
 }
 
-sts_settings_status sts_settings_set(sts_settings *settings, const char *section, const char *key, const char *value)
-{
+sts_settings_status sts_settings_set(sts_settings *settings, const char *section, const char *key, const char *value) {
     char copy[MAX_LINE];
     setting_ref ref;
     size_t length = strlen(value);
@@ -854,8 +820,7 @@ sts_settings_status sts_settings_set(sts_settings *settings, const char *section
     return STS_SETTINGS_OK;
 }
 
-int sts_settings_value_offered(const sts_settings *settings, const char *section, const char *key)
-{
+int sts_settings_value_offered(const sts_settings *settings, const char *section, const char *key) {
     char value[VALUE_SIZE];
 
     if (strcmp(section, "reward") == 0 && strcmp(key, "mode") == 0)
@@ -870,8 +835,7 @@ int sts_settings_value_offered(const sts_settings *settings, const char *section
 }
 
 /* A number moves one step, going round past either end. */
-static void step_number(const setting_ref *ref, int direction)
-{
+static void step_number(const setting_ref *ref, int direction) {
     int size = ref->step_size > 0 ? ref->step_size : 1;
     int before = read_number(ref);
     int number = before;
@@ -890,8 +854,7 @@ static void step_number(const setting_ref *ref, int direction)
     write_number(ref, number);
 }
 
-static int name_count(const named_value *names)
-{
+static int name_count(const named_value *names) {
     int count = 0;
 
     while (names[count].name)
@@ -900,8 +863,7 @@ static int name_count(const named_value *names)
 }
 
 /* A choice moves to the next one, going round. Returns 0 if there are none. */
-static int step_named(const setting_ref *ref, int direction)
-{
+static int step_named(const setting_ref *ref, int direction) {
     int number = read_number(ref);
     int count = name_count(ref->names);
     int current = 0;
@@ -917,8 +879,7 @@ static int step_named(const setting_ref *ref, int direction)
 
 /* The card types move to the next choice, going round; custom weights go to the next after weighted.
  * Returns 0 if there are no choices. */
-static int step_card_types(const setting_ref *ref, int direction)
-{
+static int step_card_types(const setting_ref *ref, int direction) {
     sts_offer_settings *offer_settings = ref->field;
     int current = card_types_of(offer_settings);
     int count = name_count(ref->names);
@@ -931,8 +892,7 @@ static int step_card_types(const setting_ref *ref, int direction)
     return 1;
 }
 
-int sts_settings_step(sts_settings *settings, const char *section, const char *key, int direction)
-{
+int sts_settings_step(sts_settings *settings, const char *section, const char *key, int direction) {
     setting_ref ref;
 
     if (!find_setting(settings, section, key, &ref))
@@ -953,8 +913,7 @@ int sts_settings_step(sts_settings *settings, const char *section, const char *k
     return 0;
 }
 
-int sts_settings_equal(const sts_settings *first, const sts_settings *second)
-{
+int sts_settings_equal(const sts_settings *first, const sts_settings *second) {
     char first_value[VALUE_SIZE];
     char second_value[VALUE_SIZE];
 
@@ -970,16 +929,14 @@ int sts_settings_equal(const sts_settings *first, const sts_settings *second)
 }
 
 /* The table's index of the index-th rule, or -1. */
-static int rule_key_index(int index)
-{
+static int rule_key_index(int index) {
     for (int wau = 0; wau < SETTING_COUNT; wau++)
         if (g_setting_defs[wau].use == USE_RULE && index-- == 0)
             return wau;
     return -1;
 }
 
-int sts_settings_rule_count(void)
-{
+int sts_settings_rule_count(void) {
     int count = 0;
 
     for (int wau = 0; wau < SETTING_COUNT; wau++)
@@ -987,19 +944,18 @@ int sts_settings_rule_count(void)
     return count;
 }
 
-int sts_settings_rule_text(const sts_settings *settings, int index, char *out, size_t size)
-{
+int sts_settings_rule_text(const sts_settings *settings, int index, char *out, size_t size) {
     char value[VALUE_SIZE];
     int key = rule_key_index(index);
 
-    if (key < 0 || !sts_settings_get(settings, g_setting_defs[key].section, g_setting_defs[key].key, value, sizeof value))
+    if (key < 0
+        || !sts_settings_get(settings, g_setting_defs[key].section, g_setting_defs[key].key, value, sizeof value))
         return 0;
     int written = snprintf(out, size, "%s.%s=%s", g_setting_defs[key].section, g_setting_defs[key].key, value);
     return written > 0 && (size_t)written < size;
 }
 
-sts_settings_status sts_settings_set_rule(sts_settings *settings, const char *text)
-{
+sts_settings_status sts_settings_set_rule(sts_settings *settings, const char *text) {
     const char *dot = strchr(text, '.');
     const char *equals = dot ? strchr(dot, '=') : NULL;
     char section[KEY_NAME_SIZE];
@@ -1025,8 +981,7 @@ typedef struct {
     size_t next;
 } text_line;
 
-static void line_at(const char *text, size_t len, size_t pos, text_line *line)
-{
+static void line_at(const char *text, size_t len, size_t pos, text_line *line) {
     line->start = pos;
     while (pos < len && text[pos] != '\n')
         pos++;
@@ -1040,8 +995,7 @@ static void line_at(const char *text, size_t len, size_t pos, text_line *line)
 typedef enum { LINE_OTHER, LINE_SECTION, LINE_SETTING } line_kind;
 
 /* A section heading sets *section; a setting's key goes into key. */
-static line_kind classify_line(const char *text, const text_line *line, int *section, char *key)
-{
+static line_kind classify_line(const char *text, const text_line *line, int *section, char *key) {
     char copy[MAX_LINE];
     size_t length = line->end - line->start;
 
@@ -1069,8 +1023,7 @@ static line_kind classify_line(const char *text, const text_line *line, int *sec
 
 /* The table's index of a key line's setting, or -1 if it is not a setting of the file: its line is
  * then copied as it is. */
-static int key_index_of(const char *section, const char *key)
-{
+static int key_index_of(const char *section, const char *key) {
     int index = setting_index(section, key);
 
     return index >= 0 && g_setting_defs[index].use != USE_CODE_ONLY ? index : -1;
@@ -1081,14 +1034,12 @@ typedef struct {
     size_t used;
 } output_text;
 
-static void put_bytes(output_text *out, const char *bytes, size_t count)
-{
+static void put_bytes(output_text *out, const char *bytes, size_t count) {
     memcpy(out->text + out->used, bytes, count);
     out->used += count;
 }
 
-static void put_text(output_text *out, const char *text)
-{
+static void put_text(output_text *out, const char *text) {
     put_bytes(out, text, strlen(text));
 }
 
@@ -1105,8 +1056,7 @@ typedef struct {
 } rewrite_state;
 
 /* 1 if a setting's value is not the file's, with its new value in new_value. */
-static int value_changed(const rewrite_state *state, int index, char *new_value)
-{
+static int value_changed(const rewrite_state *state, int index, char *new_value) {
     const setting_def *def = &g_setting_defs[index];
     char old_value[VALUE_SIZE];
 
@@ -1117,8 +1067,7 @@ static int value_changed(const rewrite_state *state, int index, char *new_value)
 
 /* A setting of this section that the file does not list but that has changed, so it must be added.
  * Writes its new value into new_value. */
-static int missing_and_changed(const rewrite_state *state, int index, int section, char *new_value)
-{
+static int missing_and_changed(const rewrite_state *state, int index, int section, char *new_value) {
     const setting_def *def = &g_setting_defs[index];
 
     if (state->present[index] || strcmp(def->section, g_sections[section]) != 0 || def->use == USE_CODE_ONLY)
@@ -1127,8 +1076,7 @@ static int missing_and_changed(const rewrite_state *state, int index, int sectio
 }
 
 /* Adds the settings of one section that the file does not list and that differ from it. */
-static void put_missing_keys(rewrite_state *state, int section)
-{
+static void put_missing_keys(rewrite_state *state, int section) {
     char new_value[VALUE_SIZE];
 
     for (int wau = 0; wau < SETTING_COUNT; wau++) {
@@ -1141,8 +1089,7 @@ static void put_missing_keys(rewrite_state *state, int section)
     }
 }
 
-static int section_has_missing(const rewrite_state *state, int section)
-{
+static int section_has_missing(const rewrite_state *state, int section) {
     char new_value[VALUE_SIZE];
 
     for (int wau = 0; wau < SETTING_COUNT; wau++)
@@ -1153,8 +1100,7 @@ static int section_has_missing(const rewrite_state *state, int section)
 
 /* A setting's line with only its value replaced: indentation, the key as written, the spaces after
  * '=' and the line ending all stay. */
-static void put_line_with_value(output_text *out, const char *text, const text_line *line, const char *value)
-{
+static void put_line_with_value(output_text *out, const char *text, const text_line *line, const char *value) {
     size_t value_start = line->start;
 
     while (text[value_start] != '=')
@@ -1170,8 +1116,7 @@ static void put_line_with_value(output_text *out, const char *text, const text_l
 }
 
 /* First pass: which settings the file lists, and where each section's last setting ends. */
-static void find_present_settings(rewrite_state *state, const char *text, size_t len)
-{
+static void find_present_settings(rewrite_state *state, const char *text, size_t len) {
     int section = -1;
 
     for (size_t pos = 0; pos < len;) {
@@ -1196,8 +1141,7 @@ static void find_present_settings(rewrite_state *state, const char *text, size_t
 
 /* Copies a line of the file, with a new value if its setting has changed. *section follows the
  * section headings. */
-static void copy_line(rewrite_state *state, const char *text, const text_line *line, int *section)
-{
+static void copy_line(rewrite_state *state, const char *text, const text_line *line, int *section) {
     char key[KEY_NAME_SIZE];
     char new_value[VALUE_SIZE];
     int index = -1;
@@ -1211,8 +1155,7 @@ static void copy_line(rewrite_state *state, const char *text, const text_line *l
 }
 
 /* After the last setting of a section, the changed settings it does not list. */
-static void put_missing_after(rewrite_state *state, const text_line *line)
-{
+static void put_missing_after(rewrite_state *state, const text_line *line) {
     for (int wau = 0; wau < SECTION_COUNT; wau++) {
         if (!state->section_seen[wau] || state->section_end[wau] != line->next || !section_has_missing(state, wau))
             continue;
@@ -1223,8 +1166,7 @@ static void put_missing_after(rewrite_state *state, const text_line *line)
 }
 
 /* Sections the file does not have at all go at the end. */
-static void put_missing_sections(rewrite_state *state)
-{
+static void put_missing_sections(rewrite_state *state) {
     output_text *out = &state->out;
 
     for (int wau = 0; wau < SECTION_COUNT; wau++) {
@@ -1242,8 +1184,7 @@ static void put_missing_sections(rewrite_state *state)
     }
 }
 
-char *sts_settings_rewrite(const char *text, size_t len, const sts_settings *settings, size_t *out_len)
-{
+char *sts_settings_rewrite(const char *text, size_t len, const sts_settings *settings, size_t *out_len) {
     static sts_settings original;
     rewrite_state state;
     int section = -1;

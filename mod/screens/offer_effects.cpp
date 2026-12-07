@@ -7,8 +7,9 @@
 #include <math.h>
 #include "internal.h"
 
-/* The timings are the game's, measured in the game (docs/findings.md). Sizes are the game's times about 0.4, which makes
- * a character about the size of the card, held back where an image would reach well past the box. */
+/* The timings are the game's, measured in the game (docs/findings.md). Sizes are the game's times about
+ * 0.4, which makes a character about the size of the card, held back where an image would reach well
+ * past the box. */
 
 /* Remilia: 20 images of 2 frames each, looping, fading in over the first 26 frames. */
 #define FLAME_IMAGES 20
@@ -38,8 +39,7 @@ static int g_loaded = -1;   /* -1 not tried yet, then 0 or 1 */
 /* Picks each loop of the lightning's way round. Only for show, so local, and new each time offers appear. */
 static uint32_t g_flip_seed = 0;
 
-static int load_image(Sprite *sprite, const char *path)
-{
+static int load_image(Sprite *sprite, const char *path) {
     SokuLib::Vector2u size;
 
     if (!sprite->texture.loadFromGame(path)) {
@@ -54,8 +54,7 @@ static int load_image(Sprite *sprite, const char *path)
     return 1;
 }
 
-static int load_images()
-{
+static int load_images() {
     char path[96];
     int wau;
     int ok = 1;
@@ -75,8 +74,7 @@ static int load_images()
 }
 
 /* Draws an image centred on a point, scaled, with this much of its light (0 to 255). */
-static void draw_image(Sprite *sprite, int center_x, int center_y, float scale, unsigned alpha)
-{
+static void draw_image(Sprite *sprite, int center_x, int center_y, float scale, unsigned alpha) {
     SokuLib::Vector2u size = sprite->texture.getSize();
     unsigned width = (unsigned)(size.x * scale);
     unsigned height = (unsigned)(size.y * scale);
@@ -92,8 +90,7 @@ static void draw_image(Sprite *sprite, int center_x, int center_y, float scale, 
 /* As draw_image, mirrored left to right and flipped upside down as asked: the texture's rectangle
  * runs backwards, so no other images are needed. */
 static void draw_image_turned(Sprite *sprite, int center_x, int center_y, float scale, unsigned alpha, int mirror,
-                              int flip)
-{
+                              int flip) {
     SokuLib::Vector2u size = sprite->texture.getSize();
 
     sprite->rect.left = mirror ? (int)size.x : 0;
@@ -104,21 +101,18 @@ static void draw_image_turned(Sprite *sprite, int center_x, int center_y, float 
 }
 
 /* Something that lasts `length` frames, `time` frames in: from `full` down to nothing. */
-static unsigned fade(unsigned full, unsigned time, unsigned length)
-{
+static unsigned fade(unsigned full, unsigned time, unsigned length) {
     return time >= length ? 0 : full * (length - time) / length;
 }
 
-static void draw_flames(int center_x, int center_y, unsigned shown)
-{
+static void draw_flames(int center_x, int center_y, unsigned shown) {
     unsigned alpha = shown >= FLAME_FADE_IN ? FLAME_ALPHA : FLAME_ALPHA * shown / FLAME_FADE_IN;
 
     draw_image(&g_flames[(shown / FLAME_FRAMES_EACH) % FLAME_IMAGES], center_x, center_y - FLAME_RISE,
                FLAME_SCALE, alpha);
 }
 
-static void draw_burst(int center_x, int center_y, unsigned shown, unsigned offer)
-{
+static void draw_burst(int center_x, int center_y, unsigned shown, unsigned offer) {
     unsigned pulse = (shown / 2) % 2;
     unsigned lightning = shown % LIGHTNING_CYCLE;
     int wau;
@@ -154,8 +148,7 @@ static void draw_burst(int center_x, int center_y, unsigned shown, unsigned offe
 #define TENSHI 14
 #define STATE_OF_ENLIGHTENMENT 206
 
-void offer_effect_sound(int tier)
-{
+void offer_effect_sound(int tier) {
     g_flip_seed = GetTickCount() * 2654435761u;
     if (!g_settings.rarity_effects || !card_sounds_on())
         return;
@@ -165,8 +158,7 @@ void offer_effect_sound(int tier)
         card_sounds_start(TENSHI, STATE_OF_ENLIGHTENMENT, STS_CARD_SPELL, 0, 0);
 }
 
-void draw_offer_effect(int tier, int center_x, int center_y, unsigned shown, unsigned offer)
-{
+void draw_offer_effect(int tier, int center_x, int center_y, unsigned shown, unsigned offer) {
     IDirect3DDevice9 *device = SokuLib::pd3dDev;
     DWORD blend_on = 0;
     DWORD source = 0;

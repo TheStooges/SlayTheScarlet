@@ -2,8 +2,7 @@
 #include "test_util.h"
 #include "state.h"
 
-static int states_equal(const sts_state *first, const sts_state *second)
-{
+static int states_equal(const sts_state *first, const sts_state *second) {
     if (first->active != second->active || first->count != second->count
         || memcmp(first->found, second->found, sizeof first->found) != 0
         || first->gallery_unlocked != second->gallery_unlocked)
@@ -17,13 +16,11 @@ static int states_equal(const sts_state *first, const sts_state *second)
 }
 
 /* Text given as a C string. */
-static int parse_text(const char *text, sts_state *out)
-{
+static int parse_text(const char *text, sts_state *out) {
     return sts_state_parse(text, strlen(text), out);
 }
 
-void test_state(void)
-{
+void test_state(void) {
     static sts_state state;
     static sts_state loaded;
     static char text[STS_STATE_TEXT_MAX];

@@ -18,14 +18,12 @@ static int g_rule_table_top = 0;         /* the first line of the rule change ta
 static char g_rules_problem[128];
 
 /* How many lines of the rule change table fit: fewer with the note on other runs under it. */
-static int rule_table_rows_shown()
-{
+static int rule_table_rows_shown() {
     return 16 - 2 * (g_rules_restore_others > 0);
 }
 
 /* Works out whether g_run, made under other rules, can continue under the current ones. */
-void open_rules_screen()
-{
+void open_rules_screen() {
     static sts_run trial;
     sts_run_status status;
 
@@ -62,8 +60,7 @@ void open_rules_screen()
     }
 }
 
-static void carry_on_under_new_rules()
-{
+static void carry_on_under_new_rules() {
     sts_run_status status = sts_run_adopt_rules(&g_run, &g_db, &g_settings);
 
     if (status != STS_RUN_OK) {
@@ -87,8 +84,7 @@ static void carry_on_under_new_rules()
 }
 
 /* First shows what settings.ini would change, and which other runs it would affect. */
-static void ask_to_go_back_to_run_rules()
-{
+static void ask_to_go_back_to_run_rules() {
     g_error[0] = 0;
     describe_rule_changes(&g_run.rules);
     g_rules_restore_others = runs_following_other_rules(&g_run.rules);
@@ -99,8 +95,7 @@ static void ask_to_go_back_to_run_rules()
 }
 
 /* Puts the rules the run was made under back into settings.ini, so it continues as it was. */
-static void go_back_to_run_rules()
-{
+static void go_back_to_run_rules() {
     sts_run_status status;
 
     g_dirty = 1;
@@ -120,8 +115,7 @@ static void go_back_to_run_rules()
     enter_phase();
 }
 
-static void start_over_from_rules()
-{
+static void start_over_from_rules() {
     /* A second press is needed, so one slip cannot lose the run. */
     if (!g_rules_start_over_armed) {
         g_rules_start_over_armed = 1;
@@ -136,8 +130,7 @@ static void start_over_from_rules()
     start_new_run(g_run.character);
 }
 
-void on_rules_event(screen_event event)
-{
+void on_rules_event(screen_event event) {
     switch (event) {
     case EV_LEFT:
     case EV_RIGHT:
@@ -187,8 +180,7 @@ void on_rules_event(screen_event event)
     }
 }
 
-void on_rules_restore_event(screen_event event)
-{
+void on_rules_restore_event(screen_event event) {
     int last_top = rule_table_line_count() - rule_table_rows_shown();
 
     switch (event) {
@@ -218,8 +210,7 @@ void on_rules_restore_event(screen_event event)
 /* ---------- drawing ---------- */
 
 /* What going back to the run's rules would change in settings.ini, before it does. */
-static void rebuild_rules_restore()
-{
+static void rebuild_rules_restore() {
     char line[256];
     int pos_y;
     int lines = rule_table_line_count();
@@ -238,8 +229,7 @@ static void rebuild_rules_restore()
     add_prompts(lines > rule_table_rows_shown() ? tr("Up/Down: scroll") : NULL, line);
 }
 
-static void rebuild_rules()
-{
+static void rebuild_rules() {
     char line[192];
     int wau;
 
@@ -279,7 +269,8 @@ static void rebuild_rules()
             note = tr("Changes nothing for now.");
             break;
         case RULES_START_OVER:
-            add_label(tr("Start over"), big_font(), 56, pos_y, 500, 28, g_rules_start_over_armed ? COLOR_RED : COLOR_WHITE);
+            add_label(tr("Start over"), big_font(), 56, pos_y, 500, 28,
+                      g_rules_start_over_armed ? COLOR_RED : COLOR_WHITE);
             note = tr("Discards this deck and its progress.");
             break;
         }
@@ -293,16 +284,14 @@ static void rebuild_rules()
     add_key_prompts(tr("Up/Down: choose"), line, g_rules_start_over_armed ? COLOR_RED : COLOR_GREY, NULL, COLOR_GREY);
 }
 
-void rules_rebuild()
-{
+void rules_rebuild() {
     if (g_state == ST_RULES)
         rebuild_rules();
     else
         rebuild_rules_restore();
 }
 
-void rules_draw()
-{
+void rules_draw() {
     if (g_state == ST_RULES)
         draw_box(44, RULES_ROW_Y - 6 + g_cursor * RULES_ROW_PITCH, 552, 58,
                  g_rules_start_over_armed ? WARNING_FILL : CURSOR_FILL,

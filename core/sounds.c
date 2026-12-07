@@ -9,8 +9,7 @@ static const char *const g_folders[STS_NUM_CHARACTERS] = {
     "udonge", "aya", "komachi", "iku", "tenshi", "sanae", "chirno", "meirin", "utsuho", "suwako"
 };
 
-const char *sts_sound_folder_name(int folder)
-{
+const char *sts_sound_folder_name(int folder) {
     if (folder == STS_SOUND_COMMON)
         return "common";
     if (folder >= 0 && folder < STS_NUM_CHARACTERS)
@@ -18,8 +17,7 @@ const char *sts_sound_folder_name(int folder)
     return NULL;
 }
 
-static int folder_of(const char *text, size_t length, int *out)
-{
+static int folder_of(const char *text, size_t length, int *out) {
     if (length == 6 && memcmp(text, "common", 6) == 0) {
         *out = STS_SOUND_COMMON;
         return 1;
@@ -33,8 +31,7 @@ static int folder_of(const char *text, size_t length, int *out)
     return 0;
 }
 
-static int owner_of(const char *text, int *out)
-{
+static int owner_of(const char *text, int *out) {
     if (strcmp(text, "system") == 0) {
         *out = STS_SOUND_SYSTEM;
         return 1;
@@ -49,8 +46,7 @@ static int owner_of(const char *text, int *out)
 }
 
 /* One play, "folder/number@frame", from text up to end. */
-static int parse_play(const char *text, const char *end, sts_sound_play *out)
-{
+static int parse_play(const char *text, const char *end, sts_sound_play *out) {
     const char *slash = memchr(text, '/', (size_t)(end - text));
     const char *at = slash ? memchr(slash, '@', (size_t)(end - slash)) : NULL;
     int folder;
@@ -67,8 +63,7 @@ static int parse_play(const char *text, const char *end, sts_sound_play *out)
 }
 
 /* A '>' starts the row's next outcome, once the one before it has a sound. */
-static sts_sounds_status next_outcome(sts_sound_row *row, const sts_sound_table *table)
-{
+static sts_sounds_status next_outcome(sts_sound_row *row, const sts_sound_table *table) {
     if (row->count[row->outcomes - 1] == 0)
         return STS_SOUNDS_BAD_LINE;
     if (row->outcomes >= STS_SOUNDS_MAX_OUTCOMES)
@@ -79,8 +74,7 @@ static sts_sounds_status next_outcome(sts_sound_row *row, const sts_sound_table 
 }
 
 /* A row's sounds: plays apart by spaces, its outcomes apart by '>'. Each outcome needs a sound. */
-static sts_sounds_status parse_plays(const char *text, sts_sound_row *row, sts_sound_table *table)
-{
+static sts_sounds_status parse_plays(const char *text, sts_sound_row *row, sts_sound_table *table) {
     const char *end = text + strlen(text);
 
     while (text < end) {
@@ -109,8 +103,7 @@ static sts_sounds_status parse_plays(const char *text, sts_sound_row *row, sts_s
     return row->count[row->outcomes - 1] == 0 ? STS_SOUNDS_BAD_LINE : STS_SOUNDS_OK;
 }
 
-static sts_sounds_status parse_line(char *line, sts_sound_table *table)
-{
+static sts_sounds_status parse_line(char *line, sts_sound_table *table) {
     char *first_comma = strchr(line, ',');
     char *second_comma = first_comma ? strchr(first_comma + 1, ',') : NULL;
     int owner;
@@ -139,8 +132,7 @@ static sts_sounds_status parse_line(char *line, sts_sound_table *table)
     return STS_SOUNDS_OK;
 }
 
-sts_sounds_status sts_sounds_parse(const char *text, size_t len, sts_sound_table *out, int *err_line)
-{
+sts_sounds_status sts_sounds_parse(const char *text, size_t len, sts_sound_table *out, int *err_line) {
     static char line[STS_SOUNDS_MAX_LINE];
     size_t pos = 0;
     int line_no = 0;
@@ -172,8 +164,7 @@ sts_sounds_status sts_sounds_parse(const char *text, size_t len, sts_sound_table
     return STS_SOUNDS_OK;
 }
 
-const char *sts_sounds_status_str(sts_sounds_status status)
-{
+const char *sts_sounds_status_str(sts_sounds_status status) {
     switch (status) {
     case STS_SOUNDS_OK:        return "ok";
     case STS_SOUNDS_BAD_LINE:  return "bad line";
@@ -183,8 +174,7 @@ const char *sts_sounds_status_str(sts_sounds_status status)
     return "unknown";
 }
 
-const sts_sound_row *sts_sounds_find(const sts_sound_table *table, int owner, uint16_t id)
-{
+const sts_sound_row *sts_sounds_find(const sts_sound_table *table, int owner, uint16_t id) {
     for (int wau = 0; wau < table->row_count; wau++)
         if (table->rows[wau].owner == owner && table->rows[wau].id == id)
             return &table->rows[wau];

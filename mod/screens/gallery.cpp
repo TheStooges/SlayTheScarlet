@@ -32,14 +32,12 @@ static int g_gallery_unlock_armed = 0;
 static int g_kind_cursor = 0;
 static int g_character_cursor = 0;
 
-static const sts_card *card_under_cursor()
-{
+static const sts_card *card_under_cursor() {
     return g_cursor >= 0 && g_cursor < g_gallery_count ? &g_gallery_cards[g_cursor] : NULL;
 }
 
 /* Every card in the game has been offered in a run. */
-static int gallery_all_found()
-{
+static int gallery_all_found() {
     int character;
     int wau;
 
@@ -54,31 +52,27 @@ static int gallery_all_found()
 }
 
 /* Unlock the gallery can still be chosen. */
-static int gallery_unlock_offered()
-{
+static int gallery_unlock_offered() {
     return !gallery_unlocked() && !gallery_all_found();
 }
 
 /* The list fits on screen without scrolling when its third row is short enough to sit at the right,
  * beside the card details, which take the left (as the 21 system cards do). */
 #define GALLERY_BESIDE_MAX 3
-static int gallery_third_row_beside()
-{
+static int gallery_third_row_beside() {
     int third_row = g_gallery_count - 2 * DECK_COLS;
 
     return third_row > 0 && third_row <= GALLERY_BESIDE_MAX;
 }
 
 /* A card of the list on screen shows face up: found, or the gallery is unlocked. */
-static int gallery_card_shown(int index)
-{
+static int gallery_card_shown(int index) {
     return index >= 0 && index < g_gallery_count
         && (gallery_unlocked() || card_found(g_gallery_character, g_gallery_cards[index].id));
 }
 
 /* delay 0 is a press of Use Card. */
-static void play_card_under_cursor(int delay)
-{
+static void play_card_under_cursor(int delay) {
     const sts_card *card = card_under_cursor();
     int owner = g_gallery_kind == STS_CARD_SYSTEM ? STS_SOUND_SYSTEM : g_gallery_character;
 
@@ -93,8 +87,7 @@ static void play_card_under_cursor(int delay)
 
 /* Skills in the order players name their inputs: 236, 623, 214, 421, then 22. A skill's
  * cost_or_slot is its input, 0 to 4 as 236, 214, 623, 421, 22. */
-static int input_order(int slot)
-{
+static int input_order(int slot) {
     static const int order[5] = { 0, 2, 1, 3, 4 };
 
     return slot >= 0 && slot < 5 ? order[slot] : slot;
@@ -102,8 +95,7 @@ static int input_order(int slot)
 
 /* Skills by input, then the default before its alternates; spells by cost; system cards as the card
  * table lists them. Card ID settles the rest. */
-static int compare_gallery_cards(const void *first_card, const void *second_card)
-{
+static int compare_gallery_cards(const void *first_card, const void *second_card) {
     const sts_card *first = (const sts_card *)first_card;
     const sts_card *second = (const sts_card *)second_card;
     int first_key = 0;
@@ -122,8 +114,7 @@ static int compare_gallery_cards(const void *first_card, const void *second_card
 }
 
 /* The cards of the chosen kind, in the gallery's order. */
-static void open_cards(int character)
-{
+static void open_cards(int character) {
     const sts_card_list *list = character < 0 ? &g_db.system : &g_db.characters[character];
     int wau;
 
@@ -145,8 +136,7 @@ static void open_cards(int character)
         play_card_under_cursor(SOUND_SETTLE_FRAMES);
 }
 
-static void open_kinds()
-{
+static void open_kinds() {
     card_sounds_release();
     g_state = ST_GALLERY_KINDS;
     g_cursor = g_kind_cursor;
@@ -154,8 +144,7 @@ static void open_kinds()
     g_dirty = 1;
 }
 
-void open_gallery()
-{
+void open_gallery() {
     /* Only the card table is needed, so a problem in settings.ini does not keep it shut. Without the
      * table, load_data has already put the reason on screen. */
     if (g_db.system.count == 0) {
@@ -169,8 +158,7 @@ void open_gallery()
     open_kinds();
 }
 
-static void on_kinds_event(screen_event event)
-{
+static void on_kinds_event(screen_event event) {
     /* Unlock the gallery is a row of its own until it has been used, or every card has been found. */
     int rows = GALLERY_KINDS + (gallery_unlock_offered() ? 1 : 0);
 
@@ -220,8 +208,7 @@ static void on_kinds_event(screen_event event)
 }
 
 /* The characters, in the same grid as the main menu. Every direction wraps round. */
-static void on_characters_event(screen_event event)
-{
+static void on_characters_event(screen_event event) {
     int rows = STS_NUM_CHARACTERS / COLS;
     int column = g_cursor % COLS;
     int row = g_cursor / COLS;
@@ -249,8 +236,7 @@ static void on_characters_event(screen_event event)
     g_dirty = 1;
 }
 
-static void on_cards_event(screen_event event)
-{
+static void on_cards_event(screen_event event) {
     switch (event) {
     case EV_LEFT:
     case EV_RIGHT:
@@ -284,8 +270,7 @@ static void on_cards_event(screen_event event)
     }
 }
 
-void on_gallery_event(screen_event event)
-{
+void on_gallery_event(screen_event event) {
     switch (g_state) {
     case ST_GALLERY_KINDS:      on_kinds_event(event); break;
     case ST_GALLERY_CHARACTERS: on_characters_event(event); break;
@@ -294,8 +279,7 @@ void on_gallery_event(screen_event event)
     }
 }
 
-int gallery_character()
-{
+int gallery_character() {
     return g_gallery_character;
 }
 
@@ -307,8 +291,7 @@ int gallery_character()
 static Sprite g_gallery_art[STS_POOL_MAX_CARDS];
 static int g_has_gallery_art[STS_POOL_MAX_CARDS];
 
-static void load_gallery_art()
-{
+static void load_gallery_art() {
     int character = g_gallery_character < 0 ? 0 : g_gallery_character;
     int wau;
     SokuLib::Vector2u card_size = {0, 0};
@@ -348,8 +331,7 @@ static void load_gallery_art()
 }
 
 /* How many cards of a kind a character has found, or the system cards for -1. */
-static int found_of_kind(int character, int kind)
-{
+static int found_of_kind(int character, int kind) {
     const sts_card_list *list = character < 0 ? &g_db.system : &g_db.characters[character];
     int count = 0;
     int wau;
@@ -359,8 +341,7 @@ static int found_of_kind(int character, int kind)
     return count;
 }
 
-static const char *gallery_kind_name(int kind)
-{
+static const char *gallery_kind_name(int kind) {
     switch (kind) {
     case STS_CARD_SYSTEM: return tr("System cards");
     case STS_CARD_SKILL:  return tr("Skill cards");
@@ -369,8 +350,7 @@ static const char *gallery_kind_name(int kind)
 }
 
 /* How many cards of a kind a character has, or the system cards for -1. */
-static int count_of_kind(int character, int kind)
-{
+static int count_of_kind(int character, int kind) {
     const sts_card_list *list = character < 0 ? &g_db.system : &g_db.characters[character];
     int count = 0;
     int wau;
@@ -383,8 +363,7 @@ static int count_of_kind(int character, int kind)
 /* The rows of the gallery's first screen. Unlock the gallery sits apart from the kinds of card. */
 #define GALLERY_KIND_Y(index) (70 + (index) * 44 + ((index) == GALLERY_UNLOCK_ROW ? 16 : 0))
 
-static void rebuild_gallery_kinds()
-{
+static void rebuild_gallery_kinds() {
     char line[128];
     int kind;
     int character;
@@ -423,8 +402,7 @@ static void rebuild_gallery_kinds()
     add_prompts(tr("Up/Down: choose"), line);
 }
 
-static void rebuild_gallery_characters()
-{
+static void rebuild_gallery_characters() {
     char line[128];
     int character;
 
@@ -444,8 +422,7 @@ static void rebuild_gallery_characters()
 }
 
 /* The card under the cursor, as on the deck screen. */
-static void rebuild_gallery_cards()
-{
+static void rebuild_gallery_cards() {
     char line[192];
     int character = g_gallery_character < 0 ? 0 : g_gallery_character;
     int rows = (g_gallery_count + DECK_COLS - 1) / DECK_COLS;
@@ -477,8 +454,7 @@ static void rebuild_gallery_cards()
     add_prompts(tr("Arrows: inspect"), line);
 }
 
-void gallery_rebuild()
-{
+void gallery_rebuild() {
     switch (g_state) {
     case ST_GALLERY_KINDS:      rebuild_gallery_kinds(); break;
     case ST_GALLERY_CHARACTERS: rebuild_gallery_characters(); break;
@@ -491,8 +467,7 @@ void gallery_rebuild()
  * them when the third row sits beside the details. A card shown face up is outlined in its rarity's
  * colour, twice as thick under the cursor; one face down has only the cursor's box, so it does not give
  * its rarity away. */
-static void draw_gallery_cards()
-{
+static void draw_gallery_cards() {
     int beside = gallery_third_row_beside();
     int top = !beside && g_cursor / DECK_COLS > 0 ? g_cursor / DECK_COLS - 1 : 0;
     int shown_rows = beside ? 3 : 2;
@@ -516,8 +491,7 @@ static void draw_gallery_cards()
     }
 }
 
-void gallery_draw()
-{
+void gallery_draw() {
     switch (g_state) {
     case ST_GALLERY_KINDS:      draw_cursor_box(44, GALLERY_KIND_Y(g_cursor) - 6, 552, 38); break;
     case ST_GALLERY_CHARACTERS: draw_cursor_box(CELL_X(g_cursor), CELL_Y(g_cursor), CELL_W, CELL_H); break;

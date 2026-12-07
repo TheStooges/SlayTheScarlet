@@ -1,8 +1,7 @@
 /* Tests: Random numbers. */
 #include "test_util.h"
 
-void test_rng(void)
-{
+void test_rng(void) {
     /* Reference output of the PCG32 demo program for seed 42, sequence 54. If this
      * fails, the generator is not portable. */
     static const uint32_t expected[6] = {

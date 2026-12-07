@@ -19,23 +19,19 @@ static int g_match_new[RUN_PLAYERS];
 static sts_match_result g_match_result[RUN_PLAYERS] = {{0, 0, 0, -1, 0}, {0, 0, 0, -1, 0}};
 static int g_match_no_offer = 0;
 
-int match_reward_due(int player)
-{
+int match_reward_due(int player) {
     return g_match_reward_due[player];
 }
 
-int match_reward_is_new()
-{
+int match_reward_is_new() {
     return g_match_new[g_player];
 }
 
-const sts_match_result *match_result()
-{
+const sts_match_result *match_result() {
     return &g_match_result[g_player];
 }
 
-int match_take_reward()
-{
+int match_take_reward() {
     int new_match = g_match_new[g_player];
 
     g_match_reward_due[g_player] = 0;
@@ -43,25 +39,21 @@ int match_take_reward()
     return new_match;
 }
 
-void match_reward_begun()
-{
+void match_reward_begun() {
     g_match_new[g_player] = 0;
 }
 
-void match_owe_waiting_reward(int player)
-{
+void match_owe_waiting_reward(int player) {
     g_match_reward_due[player] = 1;
 }
 
-void match_earned_no_offer()
-{
+void match_earned_no_offer() {
     g_match_no_offer = 1;
 }
 
 /* The roll that picks the rarity of this match's rewards, the same for both players: online from the
  * match's seed, which the opponent's mod has too, and offline (both players on this machine) local. */
-static uint32_t match_tier_roll()
-{
+static uint32_t match_tier_roll() {
     LARGE_INTEGER ticks;
     uint32_t seed;
 
@@ -74,8 +66,7 @@ static uint32_t match_tier_roll()
 
 /* Called when a scene after the battle starts: was that a finished match with a run deck? Each side
  * that played its player's run deck gets its own result and reward. */
-static void finish_match()
-{
+static void finish_match() {
     int left = g_match_score_left;
     int right = g_match_score_right;
     int player;
@@ -111,8 +102,7 @@ static void finish_match()
  * (Esc on the win quote), the match has not been counted yet: it is now, and player 1's reward is
  * started without a screen, so it waits with the run for the next one. After a screen that ran
  * normally this finds nothing to do. */
-void deck_on_skipped_result()
-{
+void deck_on_skipped_result() {
     int selected = g_player;
 
     /* A no-offer match whose screen was skipped must not close the next match's screen. */
@@ -134,8 +124,7 @@ void deck_on_skipped_result()
 #define KEY_HELD_FRAMES 0x8998D8u
 #define SCAN_ESCAPE 1
 
-int deck_on_win_quote_frame()
-{
+int deck_on_win_quote_frame() {
     static int in_quote = 0;
     static int moving_on = 0;
     int state;
@@ -176,23 +165,20 @@ int deck_on_win_quote_frame()
     return moving_on;
 }
 
-void deck_on_result_frame()
-{
+void deck_on_result_frame() {
     finish_match();
     maybe_start_reward();
 }
 
 /* Only changes: the menu returns the same value on every frame of its exit fade. */
-int deck_take_result_skip()
-{
+int deck_take_result_skip() {
     int skip = g_match_no_offer;
 
     g_match_no_offer = 0;
     return skip;
 }
 
-void deck_log_result_close(int result)
-{
+void deck_log_result_close(int result) {
     static int last = -1;
 
     if (result != last)
@@ -200,8 +186,7 @@ void deck_log_result_close(int result)
     last = result;
 }
 
-void deck_on_title_frame()
-{
+void deck_on_title_frame() {
     int selected = g_player;
     int player;
 
@@ -218,8 +203,7 @@ void deck_on_title_frame()
 /* Online, only player 1's deck is kept up: player 2 never plays online. Pausing an online scene for a
  * late reward could stall the connection, so a reward that did not reach the screen after the match
  * waits for the title. */
-void deck_on_net_select_frame()
-{
+void deck_on_net_select_frame() {
     int selected = g_player;
 
     select_player(0);
@@ -228,8 +212,7 @@ void deck_on_net_select_frame()
 }
 
 /* Character select is the point a write is known to reach the next match. */
-void deck_on_select_frame()
-{
+void deck_on_select_frame() {
     static DWORD last_tick = 0;
     DWORD now = GetTickCount();
     int selected = g_player;
@@ -253,8 +236,7 @@ void deck_on_select_frame()
 }
 
 /* Returns 1 if this side is playing the selected player's run deck. */
-static int log_battle_side(const char *name, int character, int deck_slot, SokuLib::CharacterManager &player)
-{
+static int log_battle_side(const char *name, int character, int deck_slot, SokuLib::CharacterManager &player) {
     /* Player::deckInfo.original; see the probe findings in docs/findings.md */
     auto *original = reinterpret_cast<SokuLib::Dequeue<unsigned short> *>(
         reinterpret_cast<char *>(&player) + 0x57C + 0x20);
@@ -278,8 +260,7 @@ static int log_battle_side(const char *name, int character, int deck_slot, SokuL
     return 0;
 }
 
-void deck_on_battle_frame()
-{
+void deck_on_battle_frame() {
     static DWORD last_tick = 0;
     DWORD now = GetTickCount();
 
@@ -303,8 +284,8 @@ void deck_on_battle_frame()
             select_player(0);
             first_left = log_battle_side("left", (int)SokuLib::leftPlayerInfo.character, SokuLib::leftPlayerInfo.deck,
                                          mgr.leftCharacterManager);
-            first_right = log_battle_side("right", (int)SokuLib::rightPlayerInfo.character, SokuLib::rightPlayerInfo.deck,
-                                          mgr.rightCharacterManager);
+            first_right = log_battle_side("right", (int)SokuLib::rightPlayerInfo.character,
+                                          SokuLib::rightPlayerInfo.deck, mgr.rightCharacterManager);
             /* Player 2's: on the right, in VS Player. */
             if (two_players) {
                 select_player(1);
@@ -315,7 +296,8 @@ void deck_on_battle_frame()
 
             /* Only VS matches played by a person earn a reward: not practice, replays or spectating. */
             g_match_run_on_right[0] = client;
-            g_match_opponent[0] = (int)(client ? SokuLib::leftPlayerInfo.character : SokuLib::rightPlayerInfo.character);
+            g_match_opponent[0] = (int)(client ? SokuLib::leftPlayerInfo.character
+                                               : SokuLib::rightPlayerInfo.character);
             g_match_used_run_deck[0] = !replay && (((offline || host) && first_left) || (client && first_right));
             g_match_run_on_right[1] = 1;
             g_match_opponent[1] = (int)SokuLib::leftPlayerInfo.character;

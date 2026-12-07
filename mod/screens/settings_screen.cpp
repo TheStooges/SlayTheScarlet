@@ -44,8 +44,7 @@ static int g_build_count;
 
 /* Adds a setting with the first line of its help. Settings with a choice of values explain each
  * value on a line of its own, added with add_help_line. */
-static settings_row *add_row(const char *section, const char *key, const char *label, const char *help)
-{
+static settings_row *add_row(const char *section, const char *key, const char *label, const char *help) {
     settings_row *row;
 
     if (g_build_count >= MAX_SETTINGS_ROWS)
@@ -61,23 +60,20 @@ static settings_row *add_row(const char *section, const char *key, const char *l
 }
 
 /* A help line shown whatever the value. */
-static void add_help_line(settings_row *row, const char *line)
-{
+static void add_help_line(settings_row *row, const char *line) {
     if (row && row->help_count < SETTINGS_HELP_LINES)
         row->help[row->help_count++] = line;
 }
 
 /* A help line about one value, shown only while it is selected. */
-static void add_value_help(settings_row *row, const char *value, const char *line)
-{
+static void add_value_help(settings_row *row, const char *value, const char *line) {
     if (row && row->help_count < SETTINGS_HELP_LINES) {
         row->help_value[row->help_count] = value;
         row->help[row->help_count++] = line;
     }
 }
 
-static int settings_help_shown(const settings_row *row, int line)
-{
+static int settings_help_shown(const settings_row *row, int line) {
     char value[64];
 
     if (!row->help_value[line])
@@ -88,18 +84,17 @@ static int settings_help_shown(const settings_row *row, int line)
 
 /* The draft and the reward have the same offer settings. How many cards an offer shows, how many
  * copies it gives, and the rarity odds are only set in code, by decision: items may change them later. */
-static void add_offer_rows(const char *section)
-{
+static void add_offer_rows(const char *section) {
     settings_row *row;
 
     row = add_row(section, "card_types", tr("Card types"), NULL);
     add_value_help(row, "random", tr("Random: every individual card is equally likely."));
     add_value_help(row, "weighted", tr("Weighted: each card type appears roughly as often as the others."));
-    add_value_help(row, "one_of_each", tr("One of each: every offer shows a system card, a skill card, and a spell card."));
+    add_value_help(row, "one_of_each",
+                   tr("One of each: every offer shows a system card, a skill card, and a spell card."));
 }
 
-static const char *settings_menu_name(int menu)
-{
+static const char *settings_menu_name(int menu) {
     switch (menu) {
     case SETTINGS_MENU_DRAFT:  return tr("Draft");
     case SETTINGS_MENU_REWARD: return tr("Rewards");
@@ -110,8 +105,7 @@ static const char *settings_menu_name(int menu)
     return tr("Save changes");
 }
 
-static const char *settings_menu_help(int menu)
-{
+static const char *settings_menu_help(int menu) {
     switch (menu) {
     case SETTINGS_MENU_DRAFT:  return tr("Building the deck.");
     case SETTINGS_MENU_REWARD: return tr("Card rewards and deck changes.");
@@ -125,8 +119,7 @@ static const char *settings_menu_help(int menu)
 /* The settings of one menu, built into rows. Returns how many. Only settings.ini's settings are here
  * (sts_settings_in_file), each in the menu it belongs with; the ones that are not rules are in Display,
  * or in Netplay and Runs where they are about those. */
-static int build_menu_rows(int menu, settings_row *rows)
-{
+static int build_menu_rows(int menu, settings_row *rows) {
     settings_row *row;
 
     g_build_rows = rows;
@@ -156,7 +149,8 @@ static int build_menu_rows(int menu, settings_row *rows)
         add_value_help(row, "by_type", tr("Choose a type: random cards of the chosen type leave."));
         add_value_help(row, "random", tr("Random: the cards that leave are chosen at random."));
         row = add_row("reward", "time_limit", tr("Time limit"), NULL);
-        add_value_help(row, "true", tr("On: 30 seconds to take an offer. When time runs out, what is left is chosen at random."));
+        add_value_help(row, "true",
+                       tr("On: 30 seconds to take an offer. When time runs out, what is left is chosen at random."));
         add_value_help(row, "false", tr("Off: take as long as you like."));
         add_offer_rows("reward");
         break;
@@ -215,15 +209,13 @@ static int build_menu_rows(int menu, settings_row *rows)
     return g_build_count;
 }
 
-static void build_rows()
-{
+static void build_rows() {
     g_settings_row_count = g_settings_menu >= 0 ? build_menu_rows(g_settings_menu, g_settings_rows) : 0;
 }
 
 static int settings_row_changed(const settings_row *row);
 
-static int settings_menu_changed(int menu)
-{
+static int settings_menu_changed(int menu) {
     static settings_row rows[MAX_SETTINGS_ROWS];
     int count = build_menu_rows(menu, rows);
     int wau;
@@ -235,8 +227,7 @@ static int settings_menu_changed(int menu)
 }
 
 /* The words for a choice, as the screen shows them. Card types stay English, as in the game. */
-static const char *choice_text(const char *raw)
-{
+static const char *choice_text(const char *raw) {
     if (strcmp(raw, "true") == 0) return tr("On");
     if (strcmp(raw, "false") == 0) return tr("Off");
     if (strcmp(raw, "both") == 0) return tr("After every match");
@@ -256,8 +247,7 @@ static const char *choice_text(const char *raw)
     return NULL;
 }
 
-static void settings_value_text(const settings_row *row, char *out, size_t size)
-{
+static void settings_value_text(const settings_row *row, char *out, size_t size) {
     char raw[256];
     const char *words;
 
@@ -279,13 +269,11 @@ static void settings_value_text(const settings_row *row, char *out, size_t size)
 }
 
 /* The deck slot the settings being edited name, 1 to 4. */
-static int edited_run_deck()
-{
+static int edited_run_deck() {
     return g_settings_edit.run_deck;
 }
 
-static int settings_row_changed(const settings_row *row)
-{
+static int settings_row_changed(const settings_row *row) {
     char before[256];
     char now[256];
 
@@ -296,19 +284,16 @@ static int settings_row_changed(const settings_row *row)
     return strcmp(before, now) != 0;
 }
 
-static int has_unsaved_changes()
-{
+static int has_unsaved_changes() {
     return !sts_settings_equal(&g_settings_edit, &g_settings_file);
 }
 
-static void settings_path(char (&out)[MAX_PATH + 32])
-{
+static void settings_path(char (&out)[MAX_PATH + 32]) {
     format_text(out, "%ssettings.ini", g_dir);
 }
 
 /* Reads settings.ini as it is now. A missing file is the defaults. Returns 0 if it does not parse. */
-static int read_settings_file(sts_settings *out)
-{
+static int read_settings_file(sts_settings *out) {
     char path[MAX_PATH + 32];
     int line = 0;
     sts_settings_status status;
@@ -325,16 +310,14 @@ static int read_settings_file(sts_settings *out)
     return 0;
 }
 
-static void scroll_to_cursor()
-{
+static void scroll_to_cursor() {
     if (g_cursor < g_settings_top)
         g_settings_top = g_cursor;
     if (g_cursor >= g_settings_top + SETTINGS_VISIBLE_ROWS)
         g_settings_top = g_cursor - SETTINGS_VISIBLE_ROWS + 1;
 }
 
-void open_settings()
-{
+void open_settings() {
     g_error[0] = 0;
     g_status[0] = 0;
     if (!read_settings_file(&g_settings_file)) {
@@ -354,8 +337,7 @@ void open_settings()
 }
 
 /* Rebuilds the list, which depends on the settings, keeping the cursor on the same setting. */
-static void rebuild_rows_keeping_cursor()
-{
+static void rebuild_rows_keeping_cursor() {
     const char *section = g_settings_rows[g_cursor].section;
     const char *key = g_settings_rows[g_cursor].key;
     int wau;
@@ -373,8 +355,7 @@ static void rebuild_rows_keeping_cursor()
     scroll_to_cursor();
 }
 
-static void move_settings_cursor(int direction)
-{
+static void move_settings_cursor(int direction) {
     /* The list of menus ends with Save changes. */
     int count = g_settings_menu < 0 ? SETTINGS_MENU_COUNT + 1 : g_settings_row_count;
     int steps;
@@ -396,13 +377,11 @@ static void move_settings_cursor(int direction)
  * cannot change the deck size, so the reward only steps between replacing a card and no offers. Some
  * values are left off the screen by decision, kept for items to use: Mostly System, Skill, and Spell
  * card types, and an offer at random. The file takes the same values (sts_settings_value_offered). */
-static int value_on_screen(const settings_row *row)
-{
+static int value_on_screen(const settings_row *row) {
     return sts_settings_value_offered(&g_settings_edit, row->section, row->key);
 }
 
-static void change_setting(int direction)
-{
+static void change_setting(int direction) {
     const settings_row *row = &g_settings_rows[g_cursor];
     int wau;
 
@@ -427,8 +406,7 @@ static void change_setting(int direction)
     g_dirty = 1;
 }
 
-static void reset_setting()
-{
+static void reset_setting() {
     const settings_row *row = &g_settings_rows[g_cursor];
     sts_settings defaults;
     char value[256];
@@ -449,8 +427,7 @@ static void reset_setting()
     g_dirty = 1;
 }
 
-const char *offers_off_screen(const sts_settings *settings)
-{
+const char *offers_off_screen(const sts_settings *settings) {
     static char message[160];
 
     if (settings->draft.offer_count <= OFFERS_ON_SCREEN
@@ -462,8 +439,7 @@ const char *offers_off_screen(const sts_settings *settings)
 
 /* Why the settings cannot be saved, in the words the screen uses for each setting. */
 static void describe_problem(sts_settings_problem problem, const sts_settings_problem_info *info, char *out,
-                             size_t size)
-{
+                             size_t size) {
     (void)info;
     out[0] = 0;
     switch (problem) {
@@ -484,8 +460,7 @@ static void describe_problem(sts_settings_problem problem, const sts_settings_pr
 
 /* After new rules: the run in use stops if they changed its rules, as it does at start-up, and
  * a run stopped that way comes back if they match its rules again. */
-static void apply_rules_to_player_run()
-{
+static void apply_rules_to_player_run() {
     char path[MAX_PATH + 96];
     static sts_run run;
     sts_run_status status;
@@ -511,8 +486,7 @@ static void apply_rules_to_player_run()
 
 /* New rules reach the run each player has in use: it stops if it no longer follows them, and a run
  * stopped for its rules comes back if they are changed back. */
-static void apply_rules_to_active_run()
-{
+static void apply_rules_to_active_run() {
     int selected = g_player;
     int player;
 
@@ -527,8 +501,7 @@ static void apply_rules_to_active_run()
 
 /* The characters whose saved runs follow the current rules but would not follow the new ones, for both
  * players: player 2's are named as theirs. */
-static int list_affected_runs(uint32_t new_hash)
-{
+static int list_affected_runs(uint32_t new_hash) {
     uint32_t old_hash = sts_settings_hash(&g_settings);
     int character;
     int count = 0;
@@ -565,8 +538,7 @@ static int list_affected_runs(uint32_t new_hash)
     return count;
 }
 
-static int write_settings_file()
-{
+static int write_settings_file() {
     char path[MAX_PATH + 32];
     char temporary[MAX_PATH + 40];
     size_t length = 0;
@@ -612,8 +584,7 @@ static int write_settings_file()
 /* Checks the new settings, asks first if they change the rules of saved runs, then saves. */
 /* Why the settings being edited cannot be saved, or NULL: a rule out of bounds, more offers than fit on
  * screen, or a starting deck card a character cannot use. */
-static const char *reason_not_to_save(const sts_settings *compatible)
-{
+static const char *reason_not_to_save(const sts_settings *compatible) {
     static char reason[192];
     sts_settings_problem_info info;
     sts_settings_problem found = sts_settings_check(&g_settings_edit, &info);
@@ -627,8 +598,7 @@ static const char *reason_not_to_save(const sts_settings *compatible)
     return problem;
 }
 
-static void save_settings(int confirmed)
-{
+static void save_settings(int confirmed) {
     static sts_settings compatible;
     const char *problem;
 
@@ -676,8 +646,7 @@ static void save_settings(int confirmed)
 
 /* settings.ini as it is now, with these rules in place of its own. The settings that are not rules
  * keep the file's values. Returns 0, with g_error set, if the file cannot be read. */
-static int file_with_rules(const sts_settings *rules, sts_settings *out)
-{
+static int file_with_rules(const sts_settings *rules, sts_settings *out) {
     char rule[64];
     int wau;
 
@@ -689,8 +658,7 @@ static int file_with_rules(const sts_settings *rules, sts_settings *out)
     return 1;
 }
 
-int runs_following_other_rules(const sts_settings *rules)
-{
+int runs_following_other_rules(const sts_settings *rules) {
     static sts_settings changed;
 
     g_settings_affected[0] = 0;
@@ -700,8 +668,7 @@ int runs_following_other_rules(const sts_settings *rules)
     return list_affected_runs(sts_settings_hash(&changed));
 }
 
-const char *settings_affected_runs()
-{
+const char *settings_affected_runs() {
     return g_settings_affected;
 }
 
@@ -715,8 +682,7 @@ typedef struct {
 static rule_change g_rule_changes[RULE_CHANGE_MAX];
 static int g_rule_change_count = 0;
 
-int rule_table_line_count()
-{
+int rule_table_line_count() {
     int wau;
     int count = 0;
     int menu = -1;
@@ -730,8 +696,7 @@ int rule_table_line_count()
 }
 
 /* Whether a setting is among those already looked at, by section and key. */
-static int already_listed(const char *const *sections, const char *const *keys, int count, const settings_row *row)
-{
+static int already_listed(const char *const *sections, const char *const *keys, int count, const settings_row *row) {
     int wau;
 
     for (wau = 0; wau < count; wau++)
@@ -740,8 +705,7 @@ static int already_listed(const char *const *sections, const char *const *keys, 
     return 0;
 }
 
-static void add_rule_change(int menu, const settings_row *row, const char *now, const char *restored)
-{
+static void add_rule_change(int menu, const settings_row *row, const char *now, const char *restored) {
     rule_change *change = &g_rule_changes[g_rule_change_count++];
 
     change->menu = menu;
@@ -750,8 +714,7 @@ static void add_rule_change(int menu, const settings_row *row, const char *now, 
     format_text(change->restored, "%s", restored);
 }
 
-void describe_rule_changes(const sts_settings *rules)
-{
+void describe_rule_changes(const sts_settings *rules) {
     static sts_settings current;
     static sts_settings changed;
     static settings_row rows[MAX_SETTINGS_ROWS];
@@ -795,8 +758,7 @@ void describe_rule_changes(const sts_settings *rules)
     g_settings_edit = current;
 }
 
-int restore_rules(const sts_settings *rules)
-{
+int restore_rules(const sts_settings *rules) {
     const char *problem;
 
     g_error[0] = 0;
@@ -822,8 +784,7 @@ int restore_rules(const sts_settings *rules)
     return 1;
 }
 
-static void leave_settings()
-{
+static void leave_settings() {
     if (has_unsaved_changes() && !g_settings_leave_armed) {
         g_settings_leave_armed = 1;
         SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CANCEL);
@@ -837,8 +798,7 @@ static void leave_settings()
     go_to_chooser_at(CHOOSE_SETTINGS);
 }
 
-static void open_menu(int menu)
-{
+static void open_menu(int menu) {
     g_settings_menu = menu;
     build_rows();
     g_cursor = 0;
@@ -850,8 +810,7 @@ static void open_menu(int menu)
 }
 
 /* Back from a menu to the list of menus, keeping its changes until they are saved. */
-static void close_menu()
-{
+static void close_menu() {
     g_cursor = g_settings_menu;
     g_settings_menu = -1;
     build_rows();
@@ -871,19 +830,16 @@ static unsigned char g_key_was_down[256];
 static int g_backspace_frames = 0;   /* how long Backspace has been held, for deleting while held */
 static int g_backspace_waiting = 0;  /* held when the box opened, so not counted until let go */
 
-const char *text_entry_key()
-{
+const char *text_entry_key() {
     return g_text_entry_key;
 }
 
-static int key_down(int key)
-{
+static int key_down(int key) {
     return (GetAsyncKeyState(key) & 0x8000) != 0;
 }
 
 /* The keys held when the box opens (the confirm key, which may be a letter) only count once let go. */
-static void open_text_entry(const char *key_name)
-{
+static void open_text_entry(const char *key_name) {
     int key;
 
     sts_settings_get(&g_settings_edit, "run", key_name, g_text_entry, sizeof g_text_entry);
@@ -900,8 +856,7 @@ static void open_text_entry(const char *key_name)
 }
 
 /* 1 on the frame a key goes down. */
-static int key_pressed(int key)
-{
+static int key_pressed(int key) {
     int down = key_down(key);
     int pressed = down && !g_key_was_down[key];
 
@@ -909,14 +864,12 @@ static int key_pressed(int key)
     return pressed;
 }
 
-static int typing_number()
-{
+static int typing_number() {
     return g_text_entry_key && strcmp(g_text_entry_key, "ends_after") == 0;
 }
 
 /* A number takes digits only, from 1 up to STS_RUN_ENDS_AFTER_MAX, with no 0 in front. */
-static void add_typed_letter(char letter)
-{
+static void add_typed_letter(char letter) {
     size_t length = strlen(g_text_entry);
     int refused = length + 1 >= sizeof g_text_entry;
 
@@ -935,8 +888,7 @@ static void add_typed_letter(char letter)
 
 /* Letters as typed (seeds tell capitals from small letters), digits, - and _; only digits for a
  * number. Enter keeps it, Esc leaves it as it was. A number cannot be left empty. */
-void text_entry_update()
-{
+void text_entry_update() {
     DWORD process = 0;
     int key;
 
@@ -986,8 +938,7 @@ void text_entry_update()
 }
 
 /* The key of the setting under the cursor if it is typed, or NULL. */
-static const char *settings_typed_row()
-{
+static const char *settings_typed_row() {
     const char *key;
 
     if (g_settings_menu < 0 || g_cursor >= g_settings_row_count || !g_settings_rows[g_cursor].key)
@@ -996,8 +947,7 @@ static const char *settings_typed_row()
     return strcmp(key, "seed") == 0 || strcmp(key, "ends_after") == 0 ? key : NULL;
 }
 
-void on_settings_event(screen_event event)
-{
+void on_settings_event(screen_event event) {
     if (event != EV_CANCEL && g_settings_leave_armed) {
         g_settings_leave_armed = 0;
         g_dirty = 1;
@@ -1035,8 +985,7 @@ void on_settings_event(screen_event event)
     }
 }
 
-void on_settings_confirm_event(screen_event event)
-{
+void on_settings_confirm_event(screen_event event) {
     switch (event) {
     case EV_CONFIRM:
         save_settings(1);
@@ -1057,8 +1006,7 @@ void on_settings_confirm_event(screen_event event)
 #define RULE_TABLE_NOW_X 266
 #define RULE_TABLE_RUN_X 446
 
-void add_rule_change_table(int top, int rows)
-{
+void add_rule_change_table(int top, int rows) {
     int pos_y = RULE_TABLE_Y - 21;
     int wau;
     int menu = -1;
@@ -1084,14 +1032,14 @@ void add_rule_change_table(int top, int rows)
             continue;
         pos_y = RULE_TABLE_Y + row * RULE_TABLE_ROW_H;
         add_label(change->label, small_font(), 56, pos_y, RULE_TABLE_NOW_X - 64, 20, COLOR_WHITE);
-        add_label(change->now, small_font(), RULE_TABLE_NOW_X, pos_y, RULE_TABLE_RUN_X - RULE_TABLE_NOW_X - 8, 20, COLOR_WHITE);
+        add_label(change->now, small_font(), RULE_TABLE_NOW_X, pos_y, RULE_TABLE_RUN_X - RULE_TABLE_NOW_X - 8, 20,
+                  COLOR_WHITE);
         add_label(change->restored, small_font(), RULE_TABLE_RUN_X, pos_y, 610 - RULE_TABLE_RUN_X, 20, COLOR_GREEN);
     }
 }
 
 /* Where each entry of the list of menus sits. Save changes stands a little apart from the menus. */
-static int settings_menu_y(int index)
-{
+static int settings_menu_y(int index) {
     return 70 + index * 44 + (index == SETTINGS_MENU_COUNT ? 16 : 0);
 }
 
@@ -1106,14 +1054,12 @@ static int settings_menu_y(int index)
 #define DECK_ICONS_PATH "data/scene/select/character/kidoairaku.bmp"
 #define DECK_ICON_SIZE 16
 
-static int is_deck_slot_row(const settings_row *row)
-{
+static int is_deck_slot_row(const settings_row *row) {
     return row->key && strcmp(row->section, "run") == 0 && strcmp(row->key, "deck") == 0;
 }
 
 /* The title, and the list of menus or the open menu's settings, with what changed marked in gold. */
-static void add_settings_list()
-{
+static void add_settings_list() {
     char line[256];
     char value[128];
     int wau;
@@ -1152,8 +1098,7 @@ static void add_settings_list()
 }
 
 /* Saving would change the rules of saved runs: which ones, and the choice. */
-static void add_settings_confirm()
-{
+static void add_settings_confirm() {
     char line[256];
 
     format_text(line, tr("Saving would change the rules of: %s."), g_settings_affected);
@@ -1165,8 +1110,7 @@ static void add_settings_confirm()
 
 /* The error (in red, up to two lines, ending above the key prompts) or the status line. Returns where
  * the help must end: an error of two lines takes a line from it. */
-static int add_settings_error(int help_bottom)
-{
+static int add_settings_error(int help_bottom) {
     int error_lines;
 
     if (!g_error[0]) {
@@ -1182,8 +1126,7 @@ static int add_settings_error(int help_bottom)
 }
 
 /* The text box for the seed or a number, in place of the help while it is open. */
-static void add_text_entry()
-{
+static void add_text_entry() {
     int number = strcmp(text_entry_key(), "ends_after") == 0;
     char line[256];
 
@@ -1191,15 +1134,15 @@ static void add_text_entry()
     add_label(number ? tr("Type a number:") : tr("Type a seed:"), small_font(), 36, SEED_BOX_Y + 8, 140, 20,
               COLOR_WHITE);
     add_label(line, big_font(), 176, SEED_BOX_Y + 4, 420, 28, COLOR_GOLD);
-    add_label(number ? tr("From 1 to 20.") : tr("Up to 24 case-sensitive letters, digits, - and _. Empty turns the seed off."),
+    add_label(number ? tr("From 1 to 20.")
+                     : tr("Up to 24 case-sensitive letters, digits, - and _. Empty turns the seed off."),
               small_font(), 36, SEED_BOX_Y + 38, 580, 20, COLOR_GREY);
     add_prompts(NULL, tr("Enter: done   Esc: cancel   Backspace: delete"));
 }
 
 /* The setting under the cursor: where it is in settings.ini, its help (each value's line starting on
  * a line of its own), and the keys. */
-static void add_setting_help(int help_bottom)
-{
+static void add_setting_help(int help_bottom) {
     char line[256];
     const char *typed;
     int help_y = SETTINGS_HELP_Y;
@@ -1222,12 +1165,12 @@ static void add_setting_help(int help_bottom)
     else
         format_text(line, tr("%s: save   %s: back   %s: default value"), BUTTON_A, BUTTON_B, BUTTON_C);
     /* A seed is only typed; a number also steps. */
-    add_prompts(typed && strcmp(typed, "seed") == 0 ? tr("Up/Down: choose") : tr("Up/Down: choose   Left/Right: change"),
+    add_prompts(typed && strcmp(typed, "seed") == 0 ? tr("Up/Down: choose")
+                                                    : tr("Up/Down: choose   Left/Right: change"),
                 line);
 }
 
-void settings_rebuild()
-{
+void settings_rebuild() {
     char line[256];
     int help_bottom = SETTINGS_HELP_Y + 4 * 17;
 
@@ -1255,8 +1198,7 @@ void settings_rebuild()
 
 /* The icon of the slot the deck setting names, on its row if it is in view. The five icons sit side by
  * side or one above another; the image's shape says which. */
-static void draw_deck_slot_icon()
-{
+static void draw_deck_slot_icon() {
     static Sprite icons;
     static int loaded = -1;
     static int across = 1;
@@ -1302,8 +1244,7 @@ static void draw_deck_slot_icon()
     }
 }
 
-static void draw_settings_cursor()
-{
+static void draw_settings_cursor() {
     int row = g_cursor - g_settings_top;
 
     if (g_settings_menu < 0) {
@@ -1316,8 +1257,7 @@ static void draw_settings_cursor()
                    g_settings_row_count, g_settings_top);
 }
 
-void settings_draw()
-{
+void settings_draw() {
     draw_settings_cursor();
     draw_deck_slot_icon();
     if (g_state == ST_SETTINGS && text_entry_key())

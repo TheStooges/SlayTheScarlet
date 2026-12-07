@@ -7,29 +7,25 @@
 #define STATE_FORMAT_VERSION 1
 #define CHARACTER_LIMIT 64   /* well past the game's characters, for a file someone edited */
 
-void sts_state_init(sts_state *state)
-{
+void sts_state_init(sts_state *state) {
     memset(state, 0, sizeof *state);
     state->active = -1;
 }
 
-static int find_count(const sts_state *state, int character, uint32_t rules_hash)
-{
+static int find_count(const sts_state *state, int character, uint32_t rules_hash) {
     for (int wau = 0; wau < state->count; wau++)
         if (state->counts[wau].character == character && state->counts[wau].rules_hash == rules_hash)
             return wau;
     return -1;
 }
 
-int sts_state_restarts(const sts_state *state, int character, uint32_t rules_hash)
-{
+int sts_state_restarts(const sts_state *state, int character, uint32_t rules_hash) {
     int found = find_count(state, character, rules_hash);
 
     return found >= 0 ? state->counts[found].restarts : 0;
 }
 
-void sts_state_add_restart(sts_state *state, int character, uint32_t rules_hash)
-{
+void sts_state_add_restart(sts_state *state, int character, uint32_t rules_hash) {
     int found = find_count(state, character, rules_hash);
     sts_restart_count entry;
 
@@ -38,7 +34,8 @@ void sts_state_add_restart(sts_state *state, int character, uint32_t rules_hash)
     entry.restarts = 0;
     if (found >= 0) {
         entry = state->counts[found];
-        memmove(state->counts + found, state->counts + found + 1, sizeof state->counts[0] * (size_t)(state->count - found - 1));
+        memmove(state->counts + found, state->counts + found + 1,
+                sizeof state->counts[0] * (size_t)(state->count - found - 1));
         state->count--;
     } else if (state->count == STS_STATE_COUNTS_MAX) {
         memmove(state->counts, state->counts + 1, sizeof state->counts[0] * (STS_STATE_COUNTS_MAX - 1));
@@ -49,34 +46,29 @@ void sts_state_add_restart(sts_state *state, int character, uint32_t rules_hash)
     state->counts[state->count++] = entry;
 }
 
-static int found_set_ok(int owner, unsigned id)
-{
+static int found_set_ok(int owner, unsigned id) {
     return owner >= 0 && owner < STS_STATE_FOUND_SETS && id < STS_STATE_CARD_IDS;
 }
 
-int sts_state_found(const sts_state *state, int owner, unsigned id)
-{
+int sts_state_found(const sts_state *state, int owner, unsigned id) {
     return found_set_ok(owner, id) && (state->found[owner][id / 8] >> (id % 8)) & 1;
 }
 
-int sts_state_add_found(sts_state *state, int owner, unsigned id)
-{
+int sts_state_add_found(sts_state *state, int owner, unsigned id) {
     if (!found_set_ok(owner, id) || sts_state_found(state, owner, id))
         return 0;
     state->found[owner][id / 8] |= (uint8_t)(1u << (id % 8));
     return 1;
 }
 
-static int set_has_found(const sts_state *state, int owner)
-{
+static int set_has_found(const sts_state *state, int owner) {
     for (unsigned id = 0; id < STS_STATE_CARD_IDS; id++)
         if (sts_state_found(state, owner, id))
             return 1;
     return 0;
 }
 
-size_t sts_state_serialize(const sts_state *state, char *buf, size_t cap)
-{
+size_t sts_state_serialize(const sts_state *state, char *buf, size_t cap) {
     size_t offset = 0;
     int sets = 0;
 
@@ -111,8 +103,7 @@ size_t sts_state_serialize(const sts_state *state, char *buf, size_t cap)
 
 /* One line of cards found: the owner, then its card IDs. Returns where the next line starts, or NULL
  * if the line is damaged. */
-static char *parse_found_line(char *cursor, sts_state *out)
-{
+static char *parse_found_line(char *cursor, sts_state *out) {
     char *line_end = strchr(cursor, '\n');
     char *number_end;
 
@@ -134,8 +125,7 @@ static char *parse_found_line(char *cursor, sts_state *out)
     return *cursor == '\n' ? cursor + 1 : cursor;
 }
 
-int sts_state_parse(const char *text, size_t len, sts_state *out)
-{
+int sts_state_parse(const char *text, size_t len, sts_state *out) {
     char *copy = malloc(len + 1);
     int version = 0;
     int count = 0;

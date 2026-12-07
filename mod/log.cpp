@@ -6,14 +6,12 @@
 /* The log is also written from the threads that handle packets. */
 static CRITICAL_SECTION g_log_lock;
 
-void log_init()
-{
+void log_init() {
     InitializeCriticalSection(&g_log_lock);
 }
 
 /* sts.log next to the DLL, restarted each launch. Holds no IPs or player names. */
-void slog(const char *fmt, ...)
-{
+void slog(const char *fmt, ...) {
     static FILE *file = NULL;
     va_list args;
 

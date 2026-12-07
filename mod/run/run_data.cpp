@@ -9,14 +9,12 @@ sts_card_db g_db;
 sts_settings g_settings;
 sts_run g_run;
 
-void screen_set_dir(const char *dir)
-{
+void screen_set_dir(const char *dir) {
     format_text(g_dir, "%s", dir);
 }
 
 /* A save of the selected player's, in their profile's folder. */
-void run_path(char *out, size_t size, int character)
-{
+void run_path(char *out, size_t size, int character) {
     char folder[MAX_PATH + 80];
 
     player_runs_folder(folder, sizeof folder);
@@ -24,16 +22,14 @@ void run_path(char *out, size_t size, int character)
 }
 
 /* Whether a save file is there at all, even a damaged one that will not load. */
-int run_file_exists(int character)
-{
+int run_file_exists(int character) {
     char path[MAX_PATH + 96];
 
     run_path(path, sizeof path, character);
     return GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES;
 }
 
-int load_data()
-{
+int load_data() {
     char path[MAX_PATH + 96];
     int line = 0;
     sts_db_status db = STS_DB_IO;
@@ -92,8 +88,7 @@ int load_data()
     return 1;
 }
 
-void save_run()
-{
+void save_run() {
     char path[MAX_PATH + 96];
     sts_run_status status;
 

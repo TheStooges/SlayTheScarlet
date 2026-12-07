@@ -16,8 +16,7 @@ static int g_lang_loaded = 0;
 static int g_japanese = 0;
 
 /* 1 if any card name in the game's shared card table is not plain ASCII. */
-static int game_text_is_japanese()
-{
+static int game_text_is_japanese() {
     SokuLib::CSVParser parser("data/csv/common/spellcard.csv");
 
     for (auto &line : parser.data) {
@@ -36,8 +35,7 @@ static int game_text_is_japanese()
 }
 
 /* UTF-8 to the game's code page. Returns a malloc'd, NUL-terminated buffer, or NULL. */
-static char *to_game_encoding(const char *text, size_t length, size_t *out_length)
-{
+static char *to_game_encoding(const char *text, size_t length, size_t *out_length) {
     int wide_length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text, (int)length, NULL, 0);
     wchar_t *wide;
     char *out;
@@ -60,8 +58,7 @@ static char *to_game_encoding(const char *text, size_t length, size_t *out_lengt
     return out;
 }
 
-static void load_language()
-{
+static void load_language() {
     const char *code = "ja";
     size_t length = 0;
     size_t converted_length = 0;
@@ -94,8 +91,7 @@ static void load_language()
         slog("using lang\\%s.txt, %d lines", code, g_lang.count);
 }
 
-const char *tr(const char *english)
-{
+const char *tr(const char *english) {
     const char *found;
 
     if (!g_lang_loaded)
@@ -104,14 +100,12 @@ const char *tr(const char *english)
     return found ? found : english;
 }
 
-int game_is_japanese()
-{
+int game_is_japanese() {
     if (!g_lang_loaded)
         load_language();
     return g_japanese;
 }
 
-const char *character_label(int character)
-{
+const char *character_label(int character) {
     return tr(sts_character_name(character));
 }
