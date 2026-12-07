@@ -34,10 +34,11 @@ const char *sts_run_status_str(sts_run_status status)
 static void roll_offers(sts_run *run, const sts_card_db *db, const sts_rules *rules, const sts_offer_settings *cfg,
                         const uint32_t *tier_roll)
 {
+    sts_offer_context context = { .db = db, .character = run->character, .deck = &run->deck, .rules = rules,
+                                  .settings = cfg };
     int count = tier_roll
-        ? sts_offer_generate_rolled(db, run->character, &run->deck, rules, cfg, *tier_roll, &run->rng, run->offers,
-                                    STS_OFFER_MAX)
-        : sts_offer_generate(db, run->character, &run->deck, rules, cfg, &run->rng, run->offers, STS_OFFER_MAX);
+        ? sts_offer_generate_rolled(&context, *tier_roll, &run->rng, run->offers, STS_OFFER_MAX)
+        : sts_offer_generate(&context, &run->rng, run->offers, STS_OFFER_MAX);
 
     run->offer_count = count > 0 ? count : 0;
     run->offer_frames = 0;
@@ -905,9 +906,11 @@ sts_run_status sts_run_adopt_rules(sts_run *run, const sts_card_db *db, const st
     if (status != STS_RUN_OK)
         return status;
 
+    sts_offer_context context = { .db = db, .character = updated.character, .deck = &updated.deck,
+                                  .rules = &settings->rules, .settings = cfg };
     int offers_valid = 1;
     for (int wau = 0; wau < updated.offer_count; wau++)
-        if (!sts_offer_is_valid(db, updated.character, &updated.deck, &settings->rules, cfg, &updated.offers[wau]))
+        if (!sts_offer_is_valid(&context, &updated.offers[wau]))
             offers_valid = 0;
 
     /* Rules under which the run has already ended, at the match on screen or the last one, end it now. */

@@ -1,6 +1,24 @@
 /* Tests: Offer generation, and applying a taken offer. */
 #include "test_util.h"
 
+/* sts_offer_generate with the shared card table. */
+static int generate_offers(int character, const sts_deck *deck, const sts_rules *rules,
+                           const sts_offer_settings *offer_settings, sts_rng *rng, sts_offer *out, int max_out)
+{
+    sts_offer_context context = { .db = &g_db, .character = character, .deck = deck, .rules = rules,
+                                  .settings = offer_settings };
+    return sts_offer_generate(&context, rng, out, max_out);
+}
+
+/* sts_offer_is_valid with the shared card table. */
+static int offer_is_valid(int character, const sts_deck *deck, const sts_rules *rules,
+                          const sts_offer_settings *offer_settings, const sts_offer *offer)
+{
+    sts_offer_context context = { .db = &g_db, .character = character, .deck = deck, .rules = rules,
+                                  .settings = offer_settings };
+    return sts_offer_is_valid(&context, offer);
+}
+
 void test_offer_basics(void)
 {
     sts_rules rules = sts_rules_vanilla();
@@ -14,7 +32,7 @@ void test_offer_basics(void)
     /* Three distinct offers the character can actually use. */
     sts_deck_clear(&deck);
     sts_rng_seed(&rng, 1, 1);
-    int count = sts_offer_generate(&g_db, 0, &deck, &rules, &offer_settings, &rng, offer, 8);
+    int count = generate_offers(0, &deck, &rules, &offer_settings, &rng, offer, 8);
     CHECK(count == 3);
     for (int wau = 0; wau < count; wau++) {
         const sts_card *card = sts_card_db_find(&g_db, 0, offer[wau].id);
@@ -26,47 +44,47 @@ void test_offer_basics(void)
     /* The same seed gives the same offers. */
     sts_rng_seed(&rng, 99, 3);
     sts_rng_seed(&rng2, 99, 3);
-    CHECK(sts_offer_generate(&g_db, 7, &deck, &rules, &offer_settings, &rng, offer, 8) == 3);
-    CHECK(sts_offer_generate(&g_db, 7, &deck, &rules, &offer_settings, &rng2, second_offers, 8) == 3);
+    CHECK(generate_offers(7, &deck, &rules, &offer_settings, &rng, offer, 8) == 3);
+    CHECK(generate_offers(7, &deck, &rules, &offer_settings, &rng2, second_offers, 8) == 3);
     for (int wau = 0; wau < 3; wau++)
         CHECK(offer[wau].id == second_offers[wau].id && offer[wau].copies == second_offers[wau].copies);
 
     /* The output buffer limit is respected. */
     sts_rng_seed(&rng, 1, 1);
-    CHECK(sts_offer_generate(&g_db, 0, &deck, &rules, &offer_settings, &rng, offer, 2) == 2);
+    CHECK(generate_offers(0, &deck, &rules, &offer_settings, &rng, offer, 2) == 2);
 
     /* offer_count 0 is allowed, invalid settings are not. */
     offer_settings.offer_count = 0;
-    CHECK(sts_offer_generate(&g_db, 0, &deck, &rules, &offer_settings, &rng, offer, 8) == 0);
+    CHECK(generate_offers(0, &deck, &rules, &offer_settings, &rng, offer, 8) == 0);
     offer_settings = add_settings();
-    CHECK(sts_offer_generate(&g_db, -1, &deck, &rules, &offer_settings, &rng, offer, 8) == -1);
-    CHECK(sts_offer_generate(&g_db, STS_NUM_CHARACTERS, &deck, &rules, &offer_settings, &rng, offer, 8) == -1);
-    CHECK(sts_offer_generate(&g_db, 0, &deck, &rules, &offer_settings, &rng, offer, -1) == -1);
+    CHECK(generate_offers(-1, &deck, &rules, &offer_settings, &rng, offer, 8) == -1);
+    CHECK(generate_offers(STS_NUM_CHARACTERS, &deck, &rules, &offer_settings, &rng, offer, 8) == -1);
+    CHECK(generate_offers(0, &deck, &rules, &offer_settings, &rng, offer, -1) == -1);
     offer_settings.copies_min = 0;
-    CHECK(sts_offer_generate(&g_db, 0, &deck, &rules, &offer_settings, &rng, offer, 8) == -1);
+    CHECK(generate_offers(0, &deck, &rules, &offer_settings, &rng, offer, 8) == -1);
     offer_settings.copies_min = 3; offer_settings.copies_max = 2;
-    CHECK(sts_offer_generate(&g_db, 0, &deck, &rules, &offer_settings, &rng, offer, 8) == -1);
+    CHECK(generate_offers(0, &deck, &rules, &offer_settings, &rng, offer, 8) == -1);
     offer_settings = add_settings();
     offer_settings.offer_count = -1;
-    CHECK(sts_offer_generate(&g_db, 0, &deck, &rules, &offer_settings, &rng, offer, 8) == -1);
+    CHECK(generate_offers(0, &deck, &rules, &offer_settings, &rng, offer, 8) == -1);
 
     /* SKIP never offers anything. */
     offer_settings = add_settings();
     offer_settings.mode = STS_REWARD_SKIP;
-    CHECK(sts_offer_generate(&g_db, 0, &deck, &rules, &offer_settings, &rng, offer, 8) == 0);
+    CHECK(generate_offers(0, &deck, &rules, &offer_settings, &rng, offer, 8) == 0);
 
     /* The type mask limits offers, across enough rolls to catch a leak. */
     offer_settings = add_settings();
     offer_settings.type_mask = STS_TYPE_BIT(STS_CARD_SPELL);
     for (int j = 0; j < 200; j++) {
-        count = sts_offer_generate(&g_db, 0, &deck, &rules, &offer_settings, &rng, offer, 8);
+        count = generate_offers(0, &deck, &rules, &offer_settings, &rng, offer, 8);
         CHECK_EACH(count == 3);
         for (int wau = 0; wau < count; wau++)
             CHECK_EACH(offer[wau].type == STS_CARD_SPELL);
     }
     CHECK_EACH_DONE();
     offer_settings.type_mask = 0;
-    CHECK(sts_offer_generate(&g_db, 0, &deck, &rules, &offer_settings, &rng, offer, 8) == 0);
+    CHECK(generate_offers(0, &deck, &rules, &offer_settings, &rng, offer, 8) == 0);
 
     /* Fewer eligible cards than requested: return what exists rather than failing.
      * Reimu has 10 spells; with 8 of them at the limit only 2 can still be offered. */
@@ -83,7 +101,7 @@ void test_offer_basics(void)
         }
         offer_settings = add_settings();
         offer_settings.type_mask = STS_TYPE_BIT(STS_CARD_SPELL);
-        CHECK(sts_offer_generate(&g_db, 0, &deck, &open, &offer_settings, &rng, offer, 8) == 2);
+        CHECK(generate_offers(0, &deck, &open, &offer_settings, &rng, offer, 8) == 2);
         for (int wau = 0; wau < 2; wau++)
             CHECK(sts_deck_count_of(&deck, offer[wau].id) == 0);
     }
@@ -104,13 +122,13 @@ void test_offer_limits(void)
     sts_deck_clear(&deck);
     add_copies(&deck, 100, rules.copy_limit);
     for (int j = 0; j < 500; j++) {
-        int count = sts_offer_generate(&g_db, 0, &deck, &rules, &offer_settings, &rng, offer, 8);
+        int count = generate_offers(0, &deck, &rules, &offer_settings, &rng, offer, 8);
         for (int wau = 0; wau < count; wau++)
             CHECK_EACH(offer[wau].id != 100);
     }
     CHECK_EACH_DONE();
     rules.deck_max = deck.count;
-    CHECK(sts_offer_generate(&g_db, 0, &deck, &rules, &offer_settings, &rng, offer, 8) == 0);
+    CHECK(generate_offers(0, &deck, &rules, &offer_settings, &rng, offer, 8) == 0);
 
     /* Copies shrink to fit: only 1 slot is left in the deck, though 4 were allowed. */
     rules = open_rules();
@@ -120,7 +138,7 @@ void test_offer_limits(void)
     offer_settings.copies_min = 1;
     offer_settings.copies_max = 4;
     for (int j = 0; j < 200; j++) {
-        int count = sts_offer_generate(&g_db, 0, &deck, &rules, &offer_settings, &rng, offer, 8);
+        int count = generate_offers(0, &deck, &rules, &offer_settings, &rng, offer, 8);
         CHECK_EACH(count == 3);
         for (int wau = 0; wau < count; wau++) {
             CHECK_EACH(offer[wau].copies == 1);
@@ -131,7 +149,7 @@ void test_offer_limits(void)
 
     /* copies_min that no longer fits filters every card out; it is not clamped below min. */
     offer_settings.copies_min = 2;
-    CHECK(sts_offer_generate(&g_db, 0, &deck, &rules, &offer_settings, &rng, offer, 8) == 0);
+    CHECK(generate_offers(0, &deck, &rules, &offer_settings, &rng, offer, 8) == 0);
 
     /* With 3 of a card and a limit of 4, a 2-copy minimum excludes that card. */
     rules = open_rules();
@@ -140,7 +158,7 @@ void test_offer_limits(void)
     offer_settings.copies_min = 2;
     offer_settings.copies_max = 2;
     for (int j = 0; j < 500; j++) {
-        int count = sts_offer_generate(&g_db, 0, &deck, &rules, &offer_settings, &rng, offer, 8);
+        int count = generate_offers(0, &deck, &rules, &offer_settings, &rng, offer, 8);
         for (int wau = 0; wau < count; wau++) {
             CHECK_EACH(offer[wau].id != 100);
             CHECK_EACH(offer[wau].copies == 2);
@@ -155,7 +173,7 @@ void test_offer_limits(void)
         offer_settings.copies_min = 1;
         offer_settings.copies_max = 4;
         for (int j = 0; j < 200; j++) {
-            int count = sts_offer_generate(&g_db, 0, &deck, &rules, &offer_settings, &rng, offer, 8);
+            int count = generate_offers(0, &deck, &rules, &offer_settings, &rng, offer, 8);
             for (int wau = 0; wau < count; wau++) {
                 CHECK_EACH(offer[wau].copies >= 1 && offer[wau].copies <= 4);
                 if (offer[wau].copies >= 1 && offer[wau].copies <= 4) seen[offer[wau].copies] = 1;
@@ -170,11 +188,11 @@ void test_offer_limits(void)
     offer_settings.mode = STS_REWARD_REPLACE;
     offer_settings.copies_max = 4;
     sts_deck_clear(&deck);
-    CHECK(sts_offer_generate(&g_db, 0, &deck, &rules, &offer_settings, &rng, offer, 8) == 0);
+    CHECK(generate_offers(0, &deck, &rules, &offer_settings, &rng, offer, 8) == 0);
     sts_deck_add(&deck, 100);
     sts_deck_add(&deck, 101);
     for (int j = 0; j < 200; j++) {
-        int count = sts_offer_generate(&g_db, 0, &deck, &rules, &offer_settings, &rng, offer, 8);
+        int count = generate_offers(0, &deck, &rules, &offer_settings, &rng, offer, 8);
         CHECK_EACH(count == 3);
         for (int wau = 0; wau < count; wau++)
             CHECK_EACH(offer[wau].copies <= 2);
@@ -191,7 +209,7 @@ void test_offer_limits(void)
     add_copies(&deck, 100, 2);
     add_copies(&deck, 200, 2);
     for (int j = 0; j < 200; j++) {
-        int count = sts_offer_generate(&g_db, 0, &deck, &rules, &offer_settings, &rng, offer, 8);
+        int count = generate_offers(0, &deck, &rules, &offer_settings, &rng, offer, 8);
         CHECK_EACH(count == 2);
         for (int wau = 0; wau < count; wau++) {
             CHECK_EACH(offer[wau].id == 100 || offer[wau].id == 200);
@@ -200,7 +218,7 @@ void test_offer_limits(void)
     }
     CHECK_EACH_DONE();
     rules.deck_min = 4;
-    CHECK(sts_offer_generate(&g_db, 0, &deck, &rules, &offer_settings, &rng, offer, 8) == 0);
+    CHECK(generate_offers(0, &deck, &rules, &offer_settings, &rng, offer, 8) == 0);
 }
 
 /* Every eligible card turns up, at a roughly fair rate. */
@@ -223,7 +241,7 @@ void test_offer_fairness(void)
     sts_deck_clear(&deck);
     sts_rng_seed(&rng, 2024, 11);
     for (int j = 0; j < ROLLS; j++) {
-        int count = sts_offer_generate(&g_db, character, &deck, &rules, &offer_settings, &rng, offer, 8);
+        int count = generate_offers(character, &deck, &rules, &offer_settings, &rng, offer, 8);
         for (int wau = 0; wau < count; wau++) {
             hits[offer[wau].id]++;
             type_hits[offer[wau].type]++;
@@ -253,7 +271,7 @@ void test_offer_fairness(void)
     offer_settings.weights[STS_CARD_SYSTEM] = 2;
     memset(type_hits, 0, sizeof type_hits);
     for (int j = 0; j < ROLLS; j++) {
-        int count = sts_offer_generate(&g_db, character, &deck, &rules, &offer_settings, &rng, offer, 8);
+        int count = generate_offers(character, &deck, &rules, &offer_settings, &rng, offer, 8);
         for (int wau = 0; wau < count; wau++)
             type_hits[offer[wau].type]++;
     }
@@ -267,7 +285,7 @@ void test_offer_fairness(void)
     offer_settings.style = STS_OFFER_BY_CARD;
     memset(type_hits, 0, sizeof type_hits);
     for (int j = 0; j < ROLLS; j++) {
-        int count = sts_offer_generate(&g_db, character, &deck, &rules, &offer_settings, &rng, offer, 8);
+        int count = generate_offers(character, &deck, &rules, &offer_settings, &rng, offer, 8);
         CHECK_EACH(count == 3);
         type_hits[offer[0].type]++;
     }
@@ -281,7 +299,7 @@ void test_offer_fairness(void)
     /* A weight of 0 turns a type off, and a type with no cards left hands over to the others. */
     offer_settings.weights[STS_CARD_SYSTEM] = 0;
     for (int j = 0; j < 500; j++) {
-        int count = sts_offer_generate(&g_db, character, &deck, &rules, &offer_settings, &rng, offer, 8);
+        int count = generate_offers(character, &deck, &rules, &offer_settings, &rng, offer, 8);
         CHECK_EACH(count == 3);
         for (int wau = 0; wau < count; wau++)
             CHECK_EACH(offer[wau].type != STS_CARD_SYSTEM);
@@ -289,10 +307,10 @@ void test_offer_fairness(void)
     CHECK_EACH_DONE();
     offer_settings.weights[STS_CARD_SKILL] = 0;
     offer_settings.weights[STS_CARD_SPELL] = 0;
-    CHECK(sts_offer_generate(&g_db, character, &deck, &rules, &offer_settings, &rng, offer, 8) == 0);
+    CHECK(generate_offers(character, &deck, &rules, &offer_settings, &rng, offer, 8) == 0);
     offer_settings.weights[STS_CARD_SKILL] = 1;
     offer_settings.type_mask = STS_TYPE_BIT(STS_CARD_SPELL) | STS_TYPE_BIT(STS_CARD_SYSTEM);
-    CHECK(sts_offer_generate(&g_db, character, &deck, &rules, &offer_settings, &rng, offer, 8) == 0);
+    CHECK(generate_offers(character, &deck, &rules, &offer_settings, &rng, offer, 8) == 0);
 }
 
 static sts_offer make_offer(uint16_t id, int copies);
@@ -365,7 +383,7 @@ void test_offer_no_self_replace(void)
     sts_deck_clear(&deck);
     add_copies(&deck, 100, 2);
     for (int j = 0; j < 500; j++) {
-        int count = sts_offer_generate(&g_db, 0, &deck, &rules, &offer_settings, &rng, out, 8);
+        int count = generate_offers(0, &deck, &rules, &offer_settings, &rng, out, 8);
         CHECK_EACH(count == 3);
         for (int wau = 0; wau < count; wau++)
             CHECK_EACH(out[wau].id != 100);
@@ -379,7 +397,7 @@ void test_offer_no_self_replace(void)
     sts_deck_add(&deck, 101);
     offer_settings.type_mask = STS_TYPE_ALL;
     for (int j = 0; j < 500; j++) {
-        int count = sts_offer_generate(&g_db, 0, &deck, &rules, &offer_settings, &rng, out, 8);
+        int count = generate_offers(0, &deck, &rules, &offer_settings, &rng, out, 8);
         for (int wau = 0; wau < count; wau++) {
             if (out[wau].id == 100)
                 CHECK_EACH(out[wau].copies == 1);
@@ -395,7 +413,7 @@ void test_offer_no_self_replace(void)
     offer_settings.copies_min = 2;
     offer_settings.copies_max = 2;
     for (int j = 0; j < 500; j++) {
-        int count = sts_offer_generate(&g_db, 0, &deck, &rules, &offer_settings, &rng, out, 8);
+        int count = generate_offers(0, &deck, &rules, &offer_settings, &rng, out, 8);
         for (int wau = 0; wau < count; wau++)
             CHECK_EACH(out[wau].id != 100);
     }
@@ -407,9 +425,9 @@ void test_offer_no_self_replace(void)
     sts_deck_clear(&deck);
     add_copies(&deck, 100, 2);
     offer = make_offer(100, 1);
-    CHECK(sts_offer_is_valid(&g_db, 0, &deck, &rules, &offer_settings, &offer) == 0);
+    CHECK(offer_is_valid(0, &deck, &rules, &offer_settings, &offer) == 0);
     sts_deck_add(&deck, 101);
-    CHECK(sts_offer_is_valid(&g_db, 0, &deck, &rules, &offer_settings, &offer) == 1);
+    CHECK(offer_is_valid(0, &deck, &rules, &offer_settings, &offer) == 1);
 }
 
 void test_offer_one_of_each(void)
@@ -431,7 +449,7 @@ void test_offer_one_of_each(void)
     /* Three offers are one of each, in a fixed order, for everyone. */
     for (int character = 0; character < STS_NUM_CHARACTERS; character++) {
         for (int j = 0; j < 50; j++) {
-            int count = sts_offer_generate(&g_db, character, &deck, &rules, &offer_settings, &rng, offer, 8);
+            int count = generate_offers(character, &deck, &rules, &offer_settings, &rng, offer, 8);
             CHECK_EACH(count == 3);
             CHECK_EACH(offer[0].type == STS_CARD_SYSTEM && offer[1].type == STS_CARD_SKILL
                        && offer[2].type == STS_CARD_SPELL);
@@ -442,7 +460,7 @@ void test_offer_one_of_each(void)
     /* More offers repeat the cycle, never repeating a card. */
     offer_settings.offer_count = 6;
     for (int j = 0; j < 100; j++) {
-        int count = sts_offer_generate(&g_db, 0, &deck, &rules, &offer_settings, &rng, offer, 8);
+        int count = generate_offers(0, &deck, &rules, &offer_settings, &rng, offer, 8);
         CHECK_EACH(count == 6);
         for (int wau = 0; wau < 6; wau++)
             CHECK_EACH(offer[wau].type == wau % 3);
@@ -454,13 +472,13 @@ void test_offer_one_of_each(void)
 
     /* Fewer offers take the first types in the order. */
     offer_settings.offer_count = 2;
-    int count = sts_offer_generate(&g_db, 0, &deck, &rules, &offer_settings, &rng, offer, 8);
+    int count = generate_offers(0, &deck, &rules, &offer_settings, &rng, offer, 8);
     CHECK(count == 2 && offer[0].type == STS_CARD_SYSTEM && offer[1].type == STS_CARD_SKILL);
 
     /* A type that cannot be offered hands its place to the next. */
     offer_settings.offer_count = 3;
     offer_settings.type_mask = STS_TYPE_BIT(STS_CARD_SKILL) | STS_TYPE_BIT(STS_CARD_SPELL);
-    count = sts_offer_generate(&g_db, 0, &deck, &rules, &offer_settings, &rng, offer, 8);
+    count = generate_offers(0, &deck, &rules, &offer_settings, &rng, offer, 8);
     CHECK(count == 3);
     for (int wau = 0; wau < count; wau++)
         CHECK(offer[wau].type != STS_CARD_SYSTEM);
@@ -473,7 +491,7 @@ void test_offer_one_of_each(void)
     for (int wau = 0; wau < g_db.characters[0].count; wau++)
         if (g_db.characters[0].cards[wau].type == STS_CARD_SPELL)
             add_copies(&deck, g_db.characters[0].cards[wau].id, rules.copy_limit);
-    count = sts_offer_generate(&g_db, 0, &deck, &rules, &offer_settings, &rng, offer, 8);
+    count = generate_offers(0, &deck, &rules, &offer_settings, &rng, offer, 8);
     CHECK(count == 3);
     CHECK(offer[0].type == STS_CARD_SYSTEM && offer[1].type == STS_CARD_SKILL && offer[2].type == STS_CARD_SYSTEM);
 }
@@ -520,7 +538,7 @@ void test_offer_runs(void)
             sts_rng_seed(&rng, (uint64_t)seed, (uint64_t)character);
             sts_deck_clear(&deck);
             for (int pick = 0; pick < 20; pick++) {
-                int count = sts_offer_generate(&g_db, character, &deck, &vanilla, &draft, &rng, offer, 8);
+                int count = generate_offers(character, &deck, &vanilla, &draft, &rng, offer, 8);
                 if (count != 3)
                     short_draft++;
                 if (count > 0)
@@ -535,7 +553,7 @@ void test_offer_runs(void)
                 offer_settings.mode = modes[mode_index];
                 offer_settings.copies_max = 4;
                 for (int pick = 0; pick < 40; pick++) {
-                    int count = sts_offer_generate(&g_db, character, &deck, &bounds, &offer_settings, &rng, offer, 8);
+                    int count = generate_offers(character, &deck, &bounds, &offer_settings, &rng, offer, 8);
                     if (count > 0)
                         apply_offer(&deck, &offer[sts_rng_below(&rng, (uint32_t)count)], modes[mode_index]);
                     if (sts_deck_validate(&deck, &bounds, NULL) != STS_DECK_OK)
@@ -689,15 +707,15 @@ void test_offer_apply(void)
         add_copies(&deck, 0, 2);
         add_copies(&deck, 100, 2);
         add_copies(&deck, 200, 2);
-        CHECK(sts_offer_generate(&g_db, 0, &deck, &rules, &offer_settings, &rng, out, 8) == 0);
+        CHECK(generate_offers(0, &deck, &rules, &offer_settings, &rng, out, 8) == 0);
         offer_settings.replace = STS_REPLACE_RANDOM;
-        CHECK(sts_offer_generate(&g_db, 0, &deck, &rules, &offer_settings, &rng, out, 8) == 3);
+        CHECK(generate_offers(0, &deck, &rules, &offer_settings, &rng, out, 8) == 3);
         /* Clamped copies stay within the largest type too. */
         offer_settings.replace = STS_REPLACE_BY_TYPE;
         offer_settings.copies_min = 1;
         offer_settings.copies_max = 4;
         for (int j = 0; j < 100; j++) {
-            int count = sts_offer_generate(&g_db, 0, &deck, &rules, &offer_settings, &rng, out, 8);
+            int count = generate_offers(0, &deck, &rules, &offer_settings, &rng, out, 8);
             CHECK_EACH(count == 3);
             for (int wau = 0; wau < count; wau++)
                 CHECK_EACH(out[wau].copies <= 2);
@@ -732,7 +750,7 @@ void test_offer_rarity(void)
         offer_settings.rarity_weights[0] = offer_settings.rarity_weights[1] = offer_settings.rarity_weights[2] = 0;
         offer_settings.rarity_weights[tier] = 1;
         for (int j = 0; j < 300; j++) {
-            int count = sts_offer_generate(&g_db, character, &deck, &rules, &offer_settings, &rng, offer, 8);
+            int count = generate_offers(character, &deck, &rules, &offer_settings, &rng, offer, 8);
             CHECK_EACH(count == 3);
             for (int wau = 0; wau < count; wau++)
                 CHECK_EACH(tier_of(character, offer[wau].id) == tier);
@@ -746,7 +764,7 @@ void test_offer_rarity(void)
     offer_settings.rarity_weights[STS_RARITY_RARE] = 10;
     memset(tier_picks, 0, sizeof tier_picks);
     for (int j = 0; j < ROLLS; j++) {
-        int count = sts_offer_generate(&g_db, character, &deck, &rules, &offer_settings, &rng, offer, 8);
+        int count = generate_offers(character, &deck, &rules, &offer_settings, &rng, offer, 8);
         CHECK_EACH(count == 3);
         int tier = tier_of(character, offer[0].id);
         for (int wau = 1; wau < count; wau++)
@@ -761,7 +779,7 @@ void test_offer_rarity(void)
     /* A tier with weight 0 is never offered, and the generator would not have made an offer of it. */
     offer_settings.rarity_weights[STS_RARITY_RARE] = 0;
     for (int j = 0; j < 500; j++) {
-        int count = sts_offer_generate(&g_db, character, &deck, &rules, &offer_settings, &rng, offer, 8);
+        int count = generate_offers(character, &deck, &rules, &offer_settings, &rng, offer, 8);
         for (int wau = 0; wau < count; wau++)
             CHECK_EACH(tier_of(character, offer[wau].id) != STS_RARITY_RARE);
     }
@@ -772,12 +790,12 @@ void test_offer_rarity(void)
         coin.id = 12;   /* A Penny Saved, rare */
         coin.type = STS_CARD_SYSTEM;
         coin.copies = 1;
-        CHECK(!sts_offer_is_valid(&g_db, character, &deck, &rules, &offer_settings, &coin));
+        CHECK(!offer_is_valid(character, &deck, &rules, &offer_settings, &coin));
         offer_settings.rarity = 0;
-        CHECK(sts_offer_is_valid(&g_db, character, &deck, &rules, &offer_settings, &coin));
+        CHECK(offer_is_valid(character, &deck, &rules, &offer_settings, &coin));
         offer_settings.rarity = 1;
         offer_settings.rarity_weights[STS_RARITY_RARE] = 10;
-        CHECK(sts_offer_is_valid(&g_db, character, &deck, &rules, &offer_settings, &coin));
+        CHECK(offer_is_valid(character, &deck, &rules, &offer_settings, &coin));
     }
 
     /* A tier that runs short hands over to the nearest one with a weight, the lower first: with all
@@ -805,7 +823,7 @@ void test_offer_rarity(void)
         offer_settings.rarity_weights[STS_RARITY_UNCOMMON] = 1;
         offer_settings.rarity_weights[STS_RARITY_RARE] = 1;
         for (int j = 0; j < 600; j++) {
-            int count = sts_offer_generate(&g_db, character, &deck, &rules, &offer_settings, &rng, offer, 8);
+            int count = generate_offers(character, &deck, &rules, &offer_settings, &rng, offer, 8);
             CHECK_EACH(count == 3);
             if (offer[0].id != last_rare)
                 continue;
@@ -819,7 +837,7 @@ void test_offer_rarity(void)
         /* With uncommon off, rare falls back to common instead. */
         offer_settings.rarity_weights[STS_RARITY_UNCOMMON] = 0;
         for (int j = 0; j < 600; j++) {
-            int count = sts_offer_generate(&g_db, character, &deck, &rules, &offer_settings, &rng, offer, 8);
+            int count = generate_offers(character, &deck, &rules, &offer_settings, &rng, offer, 8);
             CHECK_EACH(count == 3);
             for (int wau = 0; wau < count; wau++)
                 CHECK_EACH(offer[wau].id == last_rare || tier_of(character, offer[wau].id) == STS_RARITY_COMMON);
@@ -828,17 +846,17 @@ void test_offer_rarity(void)
 
         /* With only rare on, a pick holds what is left of it. */
         offer_settings.rarity_weights[STS_RARITY_COMMON] = 0;
-        int count = sts_offer_generate(&g_db, character, &deck, &rules, &offer_settings, &rng, offer, 8);
+        int count = generate_offers(character, &deck, &rules, &offer_settings, &rng, offer, 8);
         CHECK(count == 1 && offer[0].id == last_rare);
         add_copies(&deck, last_rare, rules.copy_limit);
-        CHECK(sts_offer_generate(&g_db, character, &deck, &rules, &offer_settings, &rng, offer, 8) == 0);
+        CHECK(generate_offers(character, &deck, &rules, &offer_settings, &rng, offer, 8) == 0);
     }
 
     /* With rarity off, the weights do nothing. */
     sts_deck_clear(&deck);
     offer_settings.rarity = 0;
     offer_settings.rarity_weights[0] = offer_settings.rarity_weights[1] = offer_settings.rarity_weights[2] = 0;
-    CHECK(sts_offer_generate(&g_db, character, &deck, &rules, &offer_settings, &rng, offer, 8) == 3);
+    CHECK(generate_offers(character, &deck, &rules, &offer_settings, &rng, offer, 8) == 3);
 }
 
 /* Counts how often each number of copies comes up, over many offers. */
@@ -852,7 +870,7 @@ static void count_copies(const sts_rules *rules, const sts_offer_settings *offer
     sts_deck_clear(&deck);
     sts_rng_seed(&rng, 31, 7);
     for (int j = 0; j < rolls; j++) {
-        int count = sts_offer_generate(&g_db, 3, &deck, rules, offer_settings, &rng, offer, 8);
+        int count = generate_offers(3, &deck, rules, offer_settings, &rng, offer, 8);
         for (int wau = 0; wau < count; wau++)
             counts[offer[wau].copies]++;
     }
@@ -947,13 +965,16 @@ void test_offer_shared_copies(void)
     capped_rules.copy_limit = 2;   /* this player's offers take 1 or 2 copies, 3 to 6 in all */
     memset(counts, 0, sizeof counts);
 
+    sts_offer_context context = { .db = &g_db, .character = 3, .deck = &deck, .rules = &rules,
+                                  .settings = &offer_settings };
+    sts_offer_context capped_context = context;
+    capped_context.rules = &capped_rules;
+
     for (int roll = 0; roll < ROLLS; roll++) {
-        int first_count = sts_offer_generate_rolled(&g_db, 3, &deck, &rules, &offer_settings, (uint32_t)roll * 2654435761u,
-                                                &first_rng, first, 8);
-        int second_count = sts_offer_generate_rolled(&g_db, 3, &deck, &rules, &offer_settings, (uint32_t)roll * 2654435761u,
-                                                 &second_rng, second, 8);
-        int capped_count = sts_offer_generate_rolled(&g_db, 3, &deck, &capped_rules, &offer_settings,
-                                                 (uint32_t)roll * 2654435761u, &capped_rng, capped, 8);
+        int first_count = sts_offer_generate_rolled(&context, (uint32_t)roll * 2654435761u, &first_rng, first, 8);
+        int second_count = sts_offer_generate_rolled(&context, (uint32_t)roll * 2654435761u, &second_rng, second, 8);
+        int capped_count = sts_offer_generate_rolled(&capped_context, (uint32_t)roll * 2654435761u, &capped_rng,
+                                                     capped, 8);
         CHECK_EACH(first_count == 3 && second_count == 3 && capped_count == 3);
         int target = copies_total(first, first_count);
         CHECK_EACH(target >= 3 && target <= 12);
@@ -976,6 +997,6 @@ void test_offer_shared_copies(void)
 
     /* A fixed count of copies has nothing to spread. */
     offer_settings.copies_max = 1;
-    int first_count = sts_offer_generate_rolled(&g_db, 3, &deck, &rules, &offer_settings, 99, &first_rng, first, 8);
+    int first_count = sts_offer_generate_rolled(&context, 99, &first_rng, first, 8);
     CHECK(first_count == 3 && copies_total(first, first_count) == 3);
 }

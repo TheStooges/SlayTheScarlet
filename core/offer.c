@@ -41,16 +41,16 @@ static int count_of_type(const sts_card_db *db, int character, const sts_deck *d
 
 /* How many cards a REPLACE adding this card can take out of the deck. Its own copies do not
  * count: swapping a card for itself would waste the reward. */
-static int replace_capacity(const sts_card_db *db, int character, const sts_deck *deck,
-                            const sts_offer_settings *offer_settings, const sts_card *card)
+static int replace_capacity(const sts_offer_context *context, const sts_card *card)
 {
+    const sts_deck *deck = context->deck;
     int have = sts_deck_count_of(deck, card->id);
     int best = 0;
 
-    if (offer_settings->replace != STS_REPLACE_BY_TYPE)
+    if (context->settings->replace != STS_REPLACE_BY_TYPE)
         return deck->count - have;
     for (int type = STS_CARD_SYSTEM; type <= STS_CARD_SPELL; type++) {
-        int count = count_of_type(db, character, deck, type);
+        int count = count_of_type(context->db, context->character, deck, type);
         if (type == card->type)
             count -= have;
         if (count > best)
@@ -60,9 +60,11 @@ static int replace_capacity(const sts_card_db *db, int character, const sts_deck
 }
 
 /* The most copies of this card that the mode allows, ignoring copies_min. */
-static int max_copies_for(const sts_card_db *db, int character, const sts_card *card, const sts_deck *deck,
-                          const sts_rules *rules, const sts_offer_settings *offer_settings)
+static int max_copies_for(const sts_offer_context *context, const sts_card *card)
 {
+    const sts_deck *deck = context->deck;
+    const sts_rules *rules = context->rules;
+    const sts_offer_settings *offer_settings = context->settings;
     int have = sts_deck_count_of(deck, card->id);
     int deck_limit = min_int(rules->deck_max, STS_MAX_DECK);
     int limit = offer_settings->copies_max;
@@ -73,7 +75,7 @@ static int max_copies_for(const sts_card_db *db, int character, const sts_card *
         return min_int(limit, deck_limit - deck->count);
     case STS_REWARD_REPLACE:
         limit = min_int(limit, rules->copy_limit - have);
-        return min_int(limit, replace_capacity(db, character, deck, offer_settings, card));
+        return min_int(limit, replace_capacity(context, card));
     case STS_REWARD_REMOVE:
         limit = min_int(limit, have);
         return min_int(limit, deck->count - rules->deck_min);
@@ -83,10 +85,10 @@ static int max_copies_for(const sts_card_db *db, int character, const sts_card *
     return 0;
 }
 
-static void collect_candidates(const sts_card_db *db, int character, const sts_card_list *list,
-                               const sts_deck *deck, const sts_rules *rules,
-                               const sts_offer_settings *offer_settings, tier_candidates *tiers)
+static void collect_candidates(const sts_offer_context *context, const sts_card_list *list, tier_candidates *tiers)
 {
+    const sts_offer_settings *offer_settings = context->settings;
+
     for (int wau = 0; wau < list->count; wau++) {
         const sts_card *card = &list->cards[wau];
         int tier = offer_settings->rarity ? sts_card_tier(card) : 0;
@@ -96,7 +98,7 @@ static void collect_candidates(const sts_card_db *db, int character, const sts_c
             continue;
         if (offer_settings->rarity && offer_settings->rarity_weights[tier] <= 0)
             continue;
-        int max_copies = max_copies_for(db, character, card, deck, rules, offer_settings);
+        int max_copies = max_copies_for(context, card);
         if (max_copies < offer_settings->copies_min)
             continue;
         out->items[out->count].card = card;
@@ -285,10 +287,12 @@ static void spread_copies(const sts_offer_settings *offer_settings, int target, 
     }
 }
 
-static int generate(const sts_card_db *db, int character, const sts_deck *deck, const sts_rules *rules,
-                    const sts_offer_settings *settings, const uint32_t *tier_roll, sts_rng *rng, sts_offer *out,
+static int generate(const sts_offer_context *context, const uint32_t *tier_roll, sts_rng *rng, sts_offer *out,
                     int max_out)
 {
+    const sts_card_db *db = context->db;
+    int character = context->character;
+    const sts_offer_settings *settings = context->settings;
     tier_candidates tiers[STS_TIER_COUNT];
     int max_copies[STS_OFFER_MAX];
     int wau;
@@ -304,8 +308,8 @@ static int generate(const sts_card_db *db, int character, const sts_deck *deck, 
     for (tier = 0; tier < STS_TIER_COUNT; tier++)
         for (wau = 0; wau < 3; wau++)
             tiers[tier].by_type[wau].count = 0;
-    collect_candidates(db, character, &db->system, deck, rules, settings, tiers);
-    collect_candidates(db, character, &db->characters[character], deck, rules, settings, tiers);
+    collect_candidates(context, &db->system, tiers);
+    collect_candidates(context, &db->characters[character], tiers);
 
     int want = min_int(settings->offer_count, max_out);
     tier = want > 0 ? roll_tier(settings, tier_roll, rng) : -1;
@@ -334,31 +338,28 @@ static int generate(const sts_card_db *db, int character, const sts_deck *deck, 
     return wau;
 }
 
-int sts_offer_generate(const sts_card_db *db, int character, const sts_deck *deck,
-                       const sts_rules *rules, const sts_offer_settings *settings,
-                       sts_rng *rng, sts_offer *out, int max_out)
+int sts_offer_generate(const sts_offer_context *context, sts_rng *rng, sts_offer *out, int max_out)
 {
-    return generate(db, character, deck, rules, settings, NULL, rng, out, max_out);
+    return generate(context, NULL, rng, out, max_out);
 }
 
-int sts_offer_generate_rolled(const sts_card_db *db, int character, const sts_deck *deck,
-                              const sts_rules *rules, const sts_offer_settings *settings, uint32_t tier_roll,
-                              sts_rng *rng, sts_offer *out, int max_out)
+int sts_offer_generate_rolled(const sts_offer_context *context, uint32_t tier_roll, sts_rng *rng, sts_offer *out,
+                              int max_out)
 {
-    return generate(db, character, deck, rules, settings, &tier_roll, rng, out, max_out);
+    return generate(context, &tier_roll, rng, out, max_out);
 }
 
-int sts_offer_is_valid(const sts_card_db *db, int character, const sts_deck *deck,
-                       const sts_rules *rules, const sts_offer_settings *settings, const sts_offer *offer)
+int sts_offer_is_valid(const sts_offer_context *context, const sts_offer *offer)
 {
-    const sts_card *card = sts_card_db_find(db, character, offer->id);
+    const sts_offer_settings *settings = context->settings;
+    const sts_card *card = sts_card_db_find(context->db, context->character, offer->id);
 
     if (!card || !(settings->type_mask & STS_TYPE_BIT(card->type)))
         return 0;
     if (settings->rarity && settings->rarity_weights[sts_card_tier(card)] <= 0)
         return 0;
     return offer->copies >= settings->copies_min
-        && offer->copies <= max_copies_for(db, character, card, deck, rules, settings);
+        && offer->copies <= max_copies_for(context, card);
 }
 
 /* ---------- applying a taken offer ---------- */
