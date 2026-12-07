@@ -622,7 +622,8 @@ static void test_settings_rewrite(void) {
             {"draft", "show_deck"}, {"draft", "card_types"}, {"starter", "enabled"}, {"reward", "mode"},
             {"reward", "who_picks"}, {"reward", "offer_pick"}, {"reward", "card_types"}, {"reward", "replacement"},
             {"reward", "time_limit"}, {"reward", "roulette"}, {"netplay", "share_changes"},
-            {"netplay", "spectator_changes"}, {"run", "allow_rule_changes"}, {"run", "ends"}, {"run", "ends_after"},
+            {"netplay", "spectator_changes"}, {"netplay", "rule_warnings"}, {"run", "allow_rule_changes"},
+            {"run", "ends"}, {"run", "ends_after"},
             {"run", "deck"}, {"display", "rarity_effects"},
         };
 
@@ -879,7 +880,7 @@ static void test_settings_card_sounds(void) {
 
 }
 
-/* The two netplay switches only say what is shown, so neither is a rule. */
+/* The netplay switches only say what is shown, so none is a rule. */
 static void test_settings_share_changes(void) {
     sts_settings settings;
     sts_settings before;
@@ -888,13 +889,15 @@ static void test_settings_share_changes(void) {
 
     sts_settings_defaults(&settings);
     before = settings;
-    CHECK(settings.share_changes == 0 && settings.spectator_changes == 1);
-    CHECK(parse_ini("[netplay]\nshare_changes=true\nspectator_changes=false\n", &settings, &line) == STS_SETTINGS_OK
-          && settings.share_changes == 1 && settings.spectator_changes == 0);
+    CHECK(settings.share_changes == 0 && settings.spectator_changes == 1 && settings.rule_warnings == 0);
+    CHECK(parse_ini("[netplay]\nshare_changes=true\nspectator_changes=false\nrule_warnings=true\n", &settings, &line)
+          == STS_SETTINGS_OK
+          && settings.share_changes == 1 && settings.spectator_changes == 0 && settings.rule_warnings == 1);
     CHECK(sts_settings_hash(&settings) == sts_settings_hash(&before) && !sts_settings_equal(&settings, &before));
     for (int wau = 0; wau < sts_settings_rule_count(); wau++) {
         CHECK_EACH(sts_settings_rule_text(&settings, wau, text, sizeof text));
-        CHECK_EACH(strstr(text, "share_changes") == NULL && strstr(text, "spectator_changes") == NULL);
+        CHECK_EACH(strstr(text, "share_changes") == NULL && strstr(text, "spectator_changes") == NULL
+                   && strstr(text, "rule_warnings") == NULL);
     }
     CHECK_EACH_DONE();
     CHECK(sts_settings_set_rule(&settings, "netplay.share_changes=true") == STS_SETTINGS_UNKNOWN_KEY);
@@ -908,7 +911,8 @@ static void test_settings_file_matches_screen(void) {
         {"draft", "show_deck"}, {"draft", "card_types"}, {"starter", "enabled"}, {"reward", "mode"},
         {"reward", "who_picks"}, {"reward", "card_types"}, {"reward", "offer_pick"}, {"reward", "replacement"},
         {"reward", "time_limit"}, {"reward", "roulette"}, {"netplay", "share_changes"},
-        {"netplay", "spectator_changes"}, {"run", "ends"}, {"run", "ends_after"}, {"run", "seed"},
+        {"netplay", "spectator_changes"}, {"netplay", "rule_warnings"}, {"run", "ends"}, {"run", "ends_after"},
+        {"run", "seed"},
         {"run", "allow_rule_changes"}, {"run", "deck"}, {"display", "rarity_effects"},
     };
     static const char *const old_file =

@@ -121,8 +121,9 @@ If your opponent has the mod too:
 - With "Share deck changes with your opponent" on for both of you (off by default), you both see
   the cards each deck gained and lost after the match. Whoever finishes first waits, with "Girls are
   now praying...", until the other is done.
-- If their version of the mod, their rules, or their set seed differ from yours, character select
-  says so at the bottom left. It does not stop you playing, and shows nothing when they match.
+- If their version of the mod differs from yours, character select says so at the bottom left. With
+  "Warn about different rules" on (off by default), it also says when their rules or set seed differ.
+  It does not stop you playing, and shows nothing when they match.
 
 A spectator with the mod sees each player's deck changes while the next match loads, on the same
 Deck changes screen the players see: it opens by itself as soon as either player takes their reward,
