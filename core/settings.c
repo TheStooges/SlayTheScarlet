@@ -486,8 +486,8 @@ static sts_settings_status parse_line(char *line, char *section, size_t section_
     if (!equals)
         return STS_SETTINGS_BAD_LINE;
     *equals = 0;
-    char *key = trim(line);
-    char *value = trim(equals + 1);
+    const char *key = trim(line);
+    const char *value = trim(equals + 1);
     if (!*section)
         return STS_SETTINGS_UNKNOWN_KEY;   /* a key before any section */
     /* The file has only what the screen has: any other setting is unknown to it. */

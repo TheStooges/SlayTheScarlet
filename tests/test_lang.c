@@ -70,7 +70,7 @@ static int next_tr_literal(const char **cursor, char *out, size_t size) {
     out[end - start] = 0;
     /* The translation file holds the text itself, where the source writes a quote as \". */
     {
-        char *from = out;
+        const char *from = out;
         char *to = out;
 
         for (; *from; from++) {

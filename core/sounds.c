@@ -105,7 +105,7 @@ static sts_sounds_status parse_plays(const char *text, sts_sound_row *row, sts_s
 
 static sts_sounds_status parse_line(char *line, sts_sound_table *table) {
     char *first_comma = strchr(line, ',');
-    char *second_comma = first_comma ? strchr(first_comma + 1, ',') : NULL;
+    const char *second_comma = first_comma ? strchr(first_comma + 1, ',') : NULL;
     int owner;
     int id;
 

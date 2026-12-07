@@ -104,7 +104,7 @@ size_t sts_state_serialize(const sts_state *state, char *buf, size_t cap) {
 /* One line of cards found: the owner, then its card IDs. Returns where the next line starts, or NULL
  * if the line is damaged. */
 static char *parse_found_line(char *cursor, sts_state *out) {
-    char *line_end = strchr(cursor, '\n');
+    const char *line_end = strchr(cursor, '\n');
     char *number_end;
 
     if (!line_end)
