@@ -20,13 +20,11 @@ const char *sts_sound_folder_name(int folder)
 
 static int folder_of(const char *text, size_t length, int *out)
 {
-    int wau;
-
     if (length == 6 && memcmp(text, "common", 6) == 0) {
         *out = STS_SOUND_COMMON;
         return 1;
     }
-    for (wau = 0; wau < STS_NUM_CHARACTERS; wau++) {
+    for (int wau = 0; wau < STS_NUM_CHARACTERS; wau++) {
         if (strlen(g_folders[wau]) == length && memcmp(text, g_folders[wau], length) == 0) {
             *out = wau;
             return 1;
@@ -37,13 +35,11 @@ static int folder_of(const char *text, size_t length, int *out)
 
 static int owner_of(const char *text, int *out)
 {
-    int wau;
-
     if (strcmp(text, "system") == 0) {
         *out = STS_SOUND_SYSTEM;
         return 1;
     }
-    for (wau = 0; wau < STS_NUM_CHARACTERS; wau++) {
+    for (int wau = 0; wau < STS_NUM_CHARACTERS; wau++) {
         if (strcmp(text, sts_character_name(wau)) == 0) {
             *out = wau;
             return 1;
@@ -72,9 +68,7 @@ static sts_sounds_status parse_line(char *line, sts_sound_table *table)
 {
     char *first_comma = strchr(line, ',');
     char *second_comma = first_comma ? strchr(first_comma + 1, ',') : NULL;
-    char *text, *end;
     int owner, id;
-    sts_sound_row *row;
 
     if (!second_comma || strchr(second_comma + 1, ','))
         return STS_SOUNDS_BAD_LINE;
@@ -85,18 +79,16 @@ static sts_sounds_status parse_line(char *line, sts_sound_table *table)
         return STS_SOUNDS_DUPLICATE;
     if (table->row_count >= STS_SOUNDS_MAX_ROWS)
         return STS_SOUNDS_OVERFLOW;
-    row = &table->rows[table->row_count];
+    sts_sound_row *row = &table->rows[table->row_count];
     memset(row, 0, sizeof *row);
     row->owner = (int8_t)owner;
     row->id = (uint16_t)id;
     row->outcomes = 1;
     row->first[0] = (uint16_t)table->play_count;
 
-    text = second_comma + 1;
-    end = text + strlen(text);
+    char *text = second_comma + 1;
+    char *end = text + strlen(text);
     while (text < end) {
-        char *play_end;
-
         while (text < end && *text == ' ')
             text++;
         if (text >= end)
@@ -112,7 +104,7 @@ static sts_sounds_status parse_line(char *line, sts_sound_table *table)
             text++;
             continue;
         }
-        play_end = text;
+        char *play_end = text;
         while (play_end < end && *play_end != ' ' && *play_end != '>')
             play_end++;
         if (table->play_count >= STS_SOUNDS_MAX_PLAYS)
@@ -174,9 +166,7 @@ const char *sts_sounds_status_str(sts_sounds_status status)
 
 const sts_sound_row *sts_sounds_find(const sts_sound_table *table, int owner, uint16_t id)
 {
-    int wau;
-
-    for (wau = 0; wau < table->row_count; wau++)
+    for (int wau = 0; wau < table->row_count; wau++)
         if (table->rows[wau].owner == owner && table->rows[wau].id == id)
             return &table->rows[wau];
     return NULL;

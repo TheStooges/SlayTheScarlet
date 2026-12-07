@@ -15,14 +15,13 @@ static sts_sounds_status parse_text(const char *text, int *err_line)
 
 void test_sounds_parse(void)
 {
-    const sts_sound_row *row;
     int err = 0;
 
     /* Comments, blank lines, CRLF endings, extra spaces and a missing final newline are all fine. */
     CHECK(parse_text("# comment\n\r\nsystem,0,common/54@0\r\nReimu,200,reimu/6@13  common/23@0 reimu/6@13\n"
                      "Reisen,110,udonge/18@13", &err) == STS_SOUNDS_OK);
     CHECK(g_sounds.row_count == 3 && g_sounds.play_count == 5);
-    row = sts_sounds_find(&g_sounds, STS_SOUND_SYSTEM, 0);
+    const sts_sound_row *row = sts_sounds_find(&g_sounds, STS_SOUND_SYSTEM, 0);
     CHECK(row && row->outcomes == 1 && row->count[0] == 1 && g_sounds.plays[row->first[0]].folder == STS_SOUND_COMMON
           && g_sounds.plays[row->first[0]].number == 54 && g_sounds.plays[row->first[0]].frame == 0);
     /* A sound played twice is kept twice, in the file's order. */
@@ -71,14 +70,14 @@ void test_sounds_file(void)
 {
     size_t size = 0;
     char *text = sts_read_file(STS_CARD_SOUNDS_PATH, &size);
-    int err = 0, wau, character, unknown = 0, missing = 0;
+    int err = 0, unknown = 0, missing = 0;
 
     CHECK(text != NULL);
     if (!text)
         return;
     CHECK(sts_sounds_parse(text, size, &g_sounds, &err) == STS_SOUNDS_OK);
     free(text);
-    for (wau = 0; wau < g_sounds.row_count; wau++) {
+    for (int wau = 0; wau < g_sounds.row_count; wau++) {
         const sts_sound_row *row = &g_sounds.rows[wau];
         const sts_card *card = sts_card_db_find(&g_db, row->owner == STS_SOUND_SYSTEM ? 0 : row->owner, row->id);
 
@@ -88,10 +87,10 @@ void test_sounds_file(void)
         }
     }
     CHECK(unknown == 0);
-    for (wau = 0; wau < g_db.system.count; wau++)
+    for (int wau = 0; wau < g_db.system.count; wau++)
         missing += !sts_sounds_find(&g_sounds, STS_SOUND_SYSTEM, g_db.system.cards[wau].id);
-    for (character = 0; character < STS_NUM_CHARACTERS; character++)
-        for (wau = 0; wau < g_db.characters[character].count; wau++)
+    for (int character = 0; character < STS_NUM_CHARACTERS; character++)
+        for (int wau = 0; wau < g_db.characters[character].count; wau++)
             missing += !sts_sounds_find(&g_sounds, character, g_db.characters[character].cards[wau].id);
     CHECK(missing == 0);
 }

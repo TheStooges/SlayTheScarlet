@@ -60,8 +60,6 @@ cmake-build-*/
 out/
 *.pdb
 *.ilk
-*.obj
-*.o
 *.exp
 
 # IDE and OS files

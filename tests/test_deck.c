@@ -6,7 +6,6 @@ void test_rules_and_validation(void)
     sts_rules rules = sts_rules_vanilla();
     sts_deck deck;
     uint16_t bad = 0xFFFF;
-    int wau;
 
     CHECK(rules.deck_min == 20 && rules.deck_max == 20 && rules.copy_limit == 4);
 
@@ -21,12 +20,12 @@ void test_rules_and_validation(void)
 
     /* 4 copies is fine, 5 is not (the game drops the 5th and then rejects the deck). */
     sts_deck_clear(&deck);
-    for (wau = 0; wau < 4; wau++) sts_deck_add(&deck, 7);
-    for (wau = 0; wau < 16; wau++) sts_deck_add(&deck, (uint16_t)(100 + wau));
+    for (int wau = 0; wau < 4; wau++) sts_deck_add(&deck, 7);
+    for (int wau = 0; wau < 16; wau++) sts_deck_add(&deck, (uint16_t)(100 + wau));
     CHECK(sts_deck_validate(&deck, &rules, &bad) == STS_DECK_OK);
     sts_deck_clear(&deck);
-    for (wau = 0; wau < 5; wau++) sts_deck_add(&deck, 7);
-    for (wau = 0; wau < 15; wau++) sts_deck_add(&deck, (uint16_t)(100 + wau));
+    for (int wau = 0; wau < 5; wau++) sts_deck_add(&deck, 7);
+    for (int wau = 0; wau < 15; wau++) sts_deck_add(&deck, (uint16_t)(100 + wau));
     CHECK(sts_deck_validate(&deck, &rules, &bad) == STS_DECK_COPY_LIMIT && bad == 7);
 
     /* Rules are settings: other sizes and copy limits are honoured. */
@@ -42,7 +41,6 @@ void test_rules_and_validation(void)
 void test_deck_helpers(void)
 {
     sts_deck deck;
-    int wau;
     sts_deck_clear(&deck);
     sts_deck_add(&deck, 205); sts_deck_add(&deck, 3); sts_deck_add(&deck, 101); sts_deck_add(&deck, 3);
     CHECK(sts_deck_count_of(&deck, 3) == 2 && sts_deck_count_of(&deck, 4) == 0);
@@ -50,7 +48,7 @@ void test_deck_helpers(void)
     CHECK(deck.ids[0] == 3 && deck.ids[1] == 3 && deck.ids[2] == 101 && deck.ids[3] == 205);
 
     sts_deck_clear(&deck);
-    for (wau = 0; wau < STS_MAX_DECK; wau++) CHECK(sts_deck_add(&deck, 1) == 0);
+    for (int wau = 0; wau < STS_MAX_DECK; wau++) CHECK(sts_deck_add(&deck, 1) == 0);
     CHECK(sts_deck_add(&deck, 1) == -1 && deck.count == STS_MAX_DECK);
 
     /* Removing takes one copy, and nothing from a deck without the card. */
@@ -64,10 +62,8 @@ void test_deck_helpers(void)
 
 static void deck_from(sts_deck *deck, const uint16_t *ids, int count)
 {
-    int wau;
-
     sts_deck_clear(deck);
-    for (wau = 0; wau < count; wau++)
+    for (int wau = 0; wau < count; wau++)
         sts_deck_add(deck, ids[wau]);
 }
 

@@ -15,8 +15,8 @@ int sts_deck_add(sts_deck *deck, uint16_t id)
 
 int sts_deck_count_of(const sts_deck *deck, uint16_t id)
 {
-    int wau, count = 0;
-    for (wau = 0; wau < deck->count; wau++)
+    int count = 0;
+    for (int wau = 0; wau < deck->count; wau++)
         if (deck->ids[wau] == id)
             count++;
     return count;
@@ -24,9 +24,7 @@ int sts_deck_count_of(const sts_deck *deck, uint16_t id)
 
 int sts_deck_remove_one(sts_deck *deck, uint16_t id)
 {
-    int wau;
-
-    for (wau = 0; wau < deck->count; wau++) {
+    for (int wau = 0; wau < deck->count; wau++) {
         if (deck->ids[wau] == id) {
             deck->ids[wau] = deck->ids[--deck->count];
             return 1;
@@ -37,9 +35,9 @@ int sts_deck_remove_one(sts_deck *deck, uint16_t id)
 
 void sts_deck_sort(sts_deck *deck)
 {
-    int wau, j;
-    for (wau = 1; wau < deck->count; wau++) {
+    for (int wau = 1; wau < deck->count; wau++) {
         uint16_t key = deck->ids[wau];
+        int j;
         for (j = wau - 1; j >= 0 && deck->ids[j] > key; j--)
             deck->ids[j + 1] = deck->ids[j];
         deck->ids[j + 1] = key;
@@ -48,12 +46,11 @@ void sts_deck_sort(sts_deck *deck)
 
 sts_deck_status sts_deck_validate(const sts_deck *deck, const sts_rules *rules, uint16_t *bad_id)
 {
-    int wau;
     if (deck->count < rules->deck_min)
         return STS_DECK_TOO_FEW;
     if (deck->count > rules->deck_max)
         return STS_DECK_TOO_MANY;
-    for (wau = 0; wau < deck->count; wau++) {
+    for (int wau = 0; wau < deck->count; wau++) {
         if (sts_deck_count_of(deck, deck->ids[wau]) > rules->copy_limit) {
             if (bad_id)
                 *bad_id = deck->ids[wau];

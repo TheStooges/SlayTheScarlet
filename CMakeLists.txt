@@ -1,7 +1,8 @@
-cmake_minimum_required(VERSION 3.15)
+# 3.21 is the first CMake that knows C17 (CMAKE_C_STANDARD 17, /std:c17 on MSVC).
+cmake_minimum_required(VERSION 3.21)
 project(SlayTheScarlet C)
 
-set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 

@@ -47,9 +47,9 @@ static void roll_offers(sts_run *run, const sts_card_db *db, const sts_rules *ru
 
 static int copies_in(const sts_deck *deck, uint16_t id)
 {
-    int wau, count = 0;
+    int count = 0;
 
-    for (wau = 0; wau < deck->count; wau++)
+    for (int wau = 0; wau < deck->count; wau++)
         count += deck->ids[wau] == id;
     return count;
 }
@@ -57,18 +57,18 @@ static int copies_in(const sts_deck *deck, uint16_t id)
 /* Lists, in out, each card with more copies in the deck `more` than in `fewer`, once per extra copy. */
 static int cards_gained(const sts_deck *more, const sts_deck *fewer, uint16_t *out)
 {
-    int wau, earlier, count = 0;
+    int count = 0;
 
-    for (wau = 0; wau < more->count; wau++) {
+    for (int wau = 0; wau < more->count; wau++) {
         uint16_t id = more->ids[wau];
-        int extra;
+        int earlier;
 
         for (earlier = 0; earlier < wau; earlier++)
             if (more->ids[earlier] == id)
                 break;
         if (earlier < wau)
             continue;   /* counted already */
-        for (extra = copies_in(more, id) - copies_in(fewer, id); extra > 0 && count < STS_RUN_CHANGE_MAX; extra--)
+        for (int extra = copies_in(more, id) - copies_in(fewer, id); extra > 0 && count < STS_RUN_CHANGE_MAX; extra--)
             out[count++] = id;
     }
     return count;
@@ -82,8 +82,6 @@ static int clamp_rounds(int rounds)
 /* A match is played: it joins the totals and the history. */
 static void record_match(sts_run *run, const sts_match_result *result)
 {
-    sts_match_record *record;
-
     run->matches_played++;
     run->matches_won += result->won != 0;
     run->rounds_won += clamp_rounds(result->rounds_won);
@@ -94,7 +92,7 @@ static void record_match(sts_run *run, const sts_match_result *result)
         run->history_count--;
         run->history_forgotten++;
     }
-    record = &run->history[run->history_count++];
+    sts_match_record *record = &run->history[run->history_count++];
     memset(record, 0, sizeof *record);
     record->won = (uint8_t)(result->won != 0);
     record->rounds_won = (uint8_t)clamp_rounds(result->rounds_won);
@@ -107,9 +105,7 @@ static void record_match(sts_run *run, const sts_match_result *result)
  * settled oldest first, so it belongs to the oldest match still pending. */
 static void settle_reward(sts_run *run, const sts_deck *before)
 {
-    int wau;
-
-    for (wau = 0; wau < run->history_count; wau++) {
+    for (int wau = 0; wau < run->history_count; wau++) {
         sts_match_record *record = &run->history[wau];
 
         if (record->pending) {
@@ -125,19 +121,16 @@ static void settle_reward(sts_run *run, const sts_deck *before)
 static int drafted_rares(const sts_run *run, const sts_card_db *db, const sts_settings *settings)
 {
     sts_deck starter;
-    int wau, j, count = 0;
+    int count = 0;
 
     sts_settings_starter(settings, run->character, &starter);
-    for (wau = 0; wau < run->deck.count; wau++) {
+    for (int wau = 0; wau < run->deck.count; wau++) {
         const sts_card *card = sts_card_db_find(db, run->character, run->deck.ids[wau]);
 
         if (!card || sts_card_tier(card) != STS_RARITY_RARE)
             continue;
-        for (j = 0; j < starter.count && starter.ids[j] != card->id; j++) {}
-        if (j < starter.count)
-            starter.ids[j] = starter.ids[--starter.count];   /* a starter copy: not drafted */
-        else
-            count++;
+        if (!sts_deck_remove_one(&starter, card->id))
+            count++;   /* not a starter copy: drafted */
     }
     return count;
 }
@@ -203,9 +196,8 @@ uint64_t sts_run_seed(const sts_settings *settings, uint64_t random_seed)
 const char *sts_run_check_starters(const sts_card_db *db, const sts_settings *settings)
 {
     static char message[96];
-    int character;
 
-    for (character = 0; character < STS_NUM_CHARACTERS; character++) {
+    for (int character = 0; character < STS_NUM_CHARACTERS; character++) {
         sts_deck starter;
         uint16_t bad_id;
 
@@ -337,9 +329,9 @@ static int run_has_ended(const sts_settings *settings, int count)
 /* The matches owed come after the one whose reward is next, so leaving them out counts up to it. */
 int sts_run_progress(const sts_run *run, const sts_settings *settings)
 {
-    int wau, owed_won = 0;
+    int owed_won = 0;
 
-    for (wau = 0; wau < run->owed_count; wau++)
+    for (int wau = 0; wau < run->owed_count; wau++)
         owed_won += run->owed_won[wau] != 0;
     return count_towards_end(settings, run->matches_played - run->owed_count, run->matches_won - owed_won);
 }
@@ -375,11 +367,10 @@ static void reward_for_match(sts_run *run, const sts_card_db *db, const sts_sett
 /* From READY: starts owed rewards, oldest first, until one gives offers or none are left. */
 static void start_owed_rewards(sts_run *run, const sts_card_db *db, const sts_settings *settings)
 {
-    sts_reward_outcome outcome;
-
     while (run->phase == STS_PHASE_READY && run->owed_count > 0) {
         int won = run->owed_won[0];
         uint32_t tier_roll = run->owed_roll[0];
+        sts_reward_outcome outcome;
 
         run->owed_count--;
         memmove(run->owed_won, run->owed_won + 1, (size_t)run->owed_count);
@@ -435,29 +426,24 @@ sts_run_status sts_run_reward_pick(sts_run *run, const sts_card_db *db, const st
 sts_run_status sts_run_reward_time_out(sts_run *run, const sts_card_db *db, const sts_settings *settings,
                                        int index, const uint16_t *chosen_ids, int chosen_count, int type)
 {
-    const sts_offer *offer;
-    sts_replace_choice choice;
-    uint16_t remove_ids[STS_MAX_DECK];
-    int candidates[STS_MAX_DECK];
-    int candidate_count = 0, wau, j;
-
     if (run->phase != STS_PHASE_REWARD || run->offer_count <= 0)
         return STS_RUN_WRONG_PHASE;
     if (index < 0)
         index = (int)sts_rng_below(&run->rng, (uint32_t)run->offer_count);
     if (index >= run->offer_count)
         return STS_RUN_BAD_INDEX;
-    offer = &run->offers[index];
+    const sts_offer *offer = &run->offers[index];
     if (settings->reward.mode != STS_REWARD_REPLACE || settings->reward.replace == STS_REPLACE_RANDOM)
         return sts_run_reward_pick(run, db, settings, index, NULL);
 
+    sts_replace_choice choice;
     memset(&choice, 0, sizeof choice);
     if (settings->reward.replace == STS_REPLACE_BY_TYPE) {
         unsigned mask = sts_replace_types_available(db, run->character, &run->deck, offer->id, offer->copies);
         int types[3], type_count = 0;
 
         if (type < 0 || !(mask & STS_TYPE_BIT(type))) {
-            for (wau = 0; wau < 3; wau++)
+            for (int wau = 0; wau < 3; wau++)
                 if (mask & STS_TYPE_BIT(wau))
                     types[type_count++] = wau;
             if (type_count == 0)
@@ -472,10 +458,14 @@ sts_run_status sts_run_reward_time_out(sts_run *run, const sts_card_db *db, cons
      * copy already chosen). */
     if (chosen_count < 0 || chosen_count > offer->copies)
         return STS_RUN_BAD_CHOICE;
-    for (wau = 0; wau < run->deck.count; wau++)
+    uint16_t remove_ids[STS_MAX_DECK];
+    int candidates[STS_MAX_DECK];
+    int candidate_count = 0;
+    for (int wau = 0; wau < run->deck.count; wau++)
         if (run->deck.ids[wau] != offer->id)
             candidates[candidate_count++] = wau;
-    for (wau = 0; wau < chosen_count; wau++) {
+    for (int wau = 0; wau < chosen_count; wau++) {
+        int j;
         for (j = 0; j < candidate_count; j++)
             if (run->deck.ids[candidates[j]] == chosen_ids[wau])
                 break;
@@ -484,10 +474,10 @@ sts_run_status sts_run_reward_time_out(sts_run *run, const sts_card_db *db, cons
         remove_ids[wau] = chosen_ids[wau];
         candidates[j] = candidates[--candidate_count];
     }
-    for (wau = chosen_count; wau < offer->copies; wau++) {
+    for (int wau = chosen_count; wau < offer->copies; wau++) {
         if (candidate_count == 0)
             return STS_RUN_BAD_CHOICE;
-        j = (int)sts_rng_below(&run->rng, (uint32_t)candidate_count);
+        int j = (int)sts_rng_below(&run->rng, (uint32_t)candidate_count);
         remove_ids[wau] = run->deck.ids[candidates[j]];
         candidates[j] = candidates[--candidate_count];
     }
@@ -512,8 +502,6 @@ static const char *phase_name(sts_run_phase phase)
 size_t sts_run_serialize(const sts_run *run, char *buf, size_t cap)
 {
     size_t offset = 0;
-    uint32_t check;
-    int wau;
 
 #define PUT(...) do { if (!sts_append(buf, cap, &offset, __VA_ARGS__)) return 0; } while (0)
 
@@ -529,15 +517,15 @@ size_t sts_run_serialize(const sts_run *run, char *buf, size_t cap)
         (unsigned)(run->rng.state >> 32), (unsigned)(run->rng.state & 0xFFFFFFFFu),
         (unsigned)(run->rng.inc >> 32), (unsigned)(run->rng.inc & 0xFFFFFFFFu));
     PUT("deck %d", run->deck.count);
-    for (wau = 0; wau < run->deck.count; wau++)
+    for (int wau = 0; wau < run->deck.count; wau++)
         PUT(" %u", (unsigned)run->deck.ids[wau]);
     PUT("\n");
     PUT("offers %d", run->offer_count);
-    for (wau = 0; wau < run->offer_count; wau++)
+    for (int wau = 0; wau < run->offer_count; wau++)
         PUT(" %u %u %d", (unsigned)run->offers[wau].id, (unsigned)run->offers[wau].type, run->offers[wau].copies);
     PUT("\n");
     PUT("owed %d", run->owed_count);
-    for (wau = 0; wau < run->owed_count; wau++)
+    for (int wau = 0; wau < run->owed_count; wau++)
         PUT(" %d %08x", (int)run->owed_won[wau], (unsigned)run->owed_roll[wau]);
     PUT("\n");
     PUT("seed %08x %08x\n", (unsigned)(run->seed >> 32), (unsigned)(run->seed & 0xFFFFFFFFu));
@@ -547,7 +535,7 @@ size_t sts_run_serialize(const sts_run *run, char *buf, size_t cap)
         int count = sts_settings_rule_count();
 
         PUT("rules %d", count);
-        for (wau = 0; wau < count; wau++) {
+        for (int wau = 0; wau < count; wau++) {
             char rule[MAX_TOKEN];
 
             if (!sts_settings_rule_text(&run->rules, wau, rule, sizeof rule))
@@ -561,20 +549,19 @@ size_t sts_run_serialize(const sts_run *run, char *buf, size_t cap)
     /* One line per match: won, rounds won and lost, opponent + 1 (0 if not known), pending, then
      * the cards that came in and the cards that left, each as a count and the IDs. */
     PUT("history %d %d\n", run->history_count, run->history_forgotten);
-    for (wau = 0; wau < run->history_count; wau++) {
+    for (int wau = 0; wau < run->history_count; wau++) {
         const sts_match_record *record = &run->history[wau];
-        int card;
 
         PUT("match %d %d %d %d %d %d", (int)record->won, (int)record->rounds_won, (int)record->rounds_lost,
             record->opponent + 1, (int)record->pending, (int)record->added_count);
-        for (card = 0; card < record->added_count; card++)
+        for (int card = 0; card < record->added_count; card++)
             PUT(" %u", (unsigned)record->added[card]);
         PUT(" %d", (int)record->removed_count);
-        for (card = 0; card < record->removed_count; card++)
+        for (int card = 0; card < record->removed_count; card++)
             PUT(" %u", (unsigned)record->removed[card]);
         PUT("\n");
     }
-    check = sts_fnv1a(STS_FNV_START, buf, offset);
+    uint32_t check = sts_fnv1a(STS_FNV_START, buf, offset);
     PUT("check %08x\n", (unsigned)check);
 #undef PUT
     return offset;
@@ -611,11 +598,10 @@ static int read_int(reader *stream, int max, int *out)
 {
     char token[MAX_TOKEN];
     char *stop;
-    unsigned long value;
 
     if (!next_token(stream, token) || token[0] < '0' || token[0] > '9')
         return 0;
-    value = strtoul(token, &stop, 10);
+    unsigned long value = strtoul(token, &stop, 10);
     if (*stop || value > (unsigned long)max)
         return 0;
     *out = (int)value;
@@ -655,11 +641,12 @@ static int read_phase(reader *stream, sts_run_phase *out)
 /* A count and that many card IDs. */
 static int read_cards(reader *stream, uint16_t *ids, uint8_t *count)
 {
-    int number, wau, value;
+    int number;
 
     if (!read_int(stream, STS_RUN_CHANGE_MAX, &number))
         return 0;
-    for (wau = 0; wau < number; wau++) {
+    for (int wau = 0; wau < number; wau++) {
+        int value;
         if (!read_int(stream, 0xFFFF, &value))
             return 0;
         ids[wau] = (uint16_t)value;
@@ -673,7 +660,7 @@ static int read_cards(reader *stream, uint16_t *ids, uint8_t *count)
 static int parse_run_details(reader *stream, sts_run *out)
 {
     uint32_t seed_high, seed_low;
-    int count, wau, value;
+    int count, value;
 
     if (!expect(stream, "seed") || !read_hex32(stream, &seed_high) || !read_hex32(stream, &seed_low)
         || !expect(stream, "restarts") || !read_int(stream, 1000000000, &out->restarts)
@@ -684,7 +671,7 @@ static int parse_run_details(reader *stream, sts_run *out)
 
     sts_settings_defaults(&out->rules);
     out->has_rules = count > 0;
-    for (wau = 0; wau < count; wau++) {
+    for (int wau = 0; wau < count; wau++) {
         char rule[MAX_TOKEN];
 
         if (!next_token(stream, rule))
@@ -698,7 +685,7 @@ static int parse_run_details(reader *stream, sts_run *out)
     if (!expect(stream, "history") || !read_int(stream, STS_RUN_HISTORY_MAX, &out->history_count)
         || !read_int(stream, 1000000000, &out->history_forgotten))
         return 0;
-    for (wau = 0; wau < out->history_count; wau++) {
+    for (int wau = 0; wau < out->history_count; wau++) {
         sts_match_record *record = &out->history[wau];
 
         if (!expect(stream, "match") || !read_int(stream, 1, &value))
@@ -728,13 +715,12 @@ sts_run_status sts_run_parse(const char *text, size_t len, sts_run *out)
     char line[CHECK_LINE_SIZE + 1];
     reader stream;
     uint32_t stored, state_high, state_low, inc_high, inc_low;
-    int version, count, wau, value;
-    size_t body;
+    int version, count, value;
 
     /* The checksum goes first: nothing below can then be trusted to be merely damaged. */
     if (len < CHECK_LINE_SIZE)
         return STS_RUN_DAMAGED;
-    body = len - CHECK_LINE_SIZE;
+    size_t body = len - CHECK_LINE_SIZE;
     memcpy(line, text + body, CHECK_LINE_SIZE);
     line[CHECK_LINE_SIZE] = 0;
     stream.cursor = line;
@@ -767,7 +753,7 @@ sts_run_status sts_run_parse(const char *text, size_t len, sts_run *out)
 
     if (!expect(&stream, "deck") || !read_int(&stream, STS_MAX_DECK, &count))
         return STS_RUN_DAMAGED;
-    for (wau = 0; wau < count; wau++) {
+    for (int wau = 0; wau < count; wau++) {
         if (!read_int(&stream, 0xFFFF, &value))
             return STS_RUN_DAMAGED;
         out->deck.ids[wau] = (uint16_t)value;
@@ -776,7 +762,7 @@ sts_run_status sts_run_parse(const char *text, size_t len, sts_run *out)
 
     if (!expect(&stream, "offers") || !read_int(&stream, STS_OFFER_MAX, &count))
         return STS_RUN_DAMAGED;
-    for (wau = 0; wau < count; wau++) {
+    for (int wau = 0; wau < count; wau++) {
         int type;
         if (!read_int(&stream, 0xFFFF, &value) || !read_int(&stream, STS_CARD_SPELL, &type)
             || !read_int(&stream, STS_MAX_DECK, &out->offers[wau].copies))
@@ -788,7 +774,7 @@ sts_run_status sts_run_parse(const char *text, size_t len, sts_run *out)
 
     if (!expect(&stream, "owed") || !read_int(&stream, STS_RUN_OWED_MAX, &count))
         return STS_RUN_DAMAGED;
-    for (wau = 0; wau < count; wau++) {
+    for (int wau = 0; wau < count; wau++) {
         if (!read_int(&stream, 1, &value) || !read_hex32(&stream, &out->owed_roll[wau]))
             return STS_RUN_DAMAGED;
         out->owed_won[wau] = (uint8_t)value;
@@ -804,16 +790,14 @@ sts_run_status sts_run_save(const char *path, const sts_run *run)
     char text[STS_RUN_TEXT_MAX];
     char tmp[1024];
     size_t count = sts_run_serialize(run, text, sizeof text);
-    FILE *file;
-    int ok;
 
     if (count == 0 || strlen(path) + 5 > sizeof tmp)
         return STS_RUN_IO;
     snprintf(tmp, sizeof tmp, "%s.tmp", path);
-    file = fopen(tmp, "wb");
+    FILE *file = fopen(tmp, "wb");
     if (!file)
         return STS_RUN_IO;
-    ok = fwrite(text, 1, count, file) == count;
+    int ok = fwrite(text, 1, count, file) == count;
     ok = fflush(file) == 0 && ok;
     ok = fclose(file) == 0 && ok;
     if (!ok) {
@@ -834,11 +818,10 @@ static sts_run_status load_one(const char *path, sts_run *out)
 {
     size_t len = 0;
     char *text = sts_read_file(path, &len);
-    sts_run_status status;
 
     if (!text)
         return STS_RUN_IO;
-    status = sts_run_parse(text, len, out);
+    sts_run_status status = sts_run_parse(text, len, out);
     free(text);
     return status;
 }
@@ -859,7 +842,6 @@ sts_run_status sts_run_validate(const sts_run *run, const sts_card_db *db, const
 {
     const sts_rules *rules = &settings->rules;
     sts_rules partial = *rules;
-    int wau, owed_won;
 
     if (run->settings_hash != sts_settings_hash(settings))
         return STS_RUN_SETTINGS_CHANGED;
@@ -887,13 +869,13 @@ sts_run_status sts_run_validate(const sts_run *run, const sts_card_db *db, const
         || (run->owed_count > 0 && run->phase != STS_PHASE_REWARD))
         return STS_RUN_ILLEGAL;
     /* The owed matches are among those played, with their wins and losses. */
-    owed_won = 0;
-    for (wau = 0; wau < run->owed_count; wau++)
+    int owed_won = 0;
+    for (int wau = 0; wau < run->owed_count; wau++)
         owed_won += run->owed_won[wau] != 0;
     if (run->matches_won < owed_won || run->matches_played - run->matches_won < run->owed_count - owed_won
         || run->rounds_won < 0 || run->rounds_lost < 0)
         return STS_RUN_ILLEGAL;
-    for (wau = 0; wau < run->offer_count; wau++) {
+    for (int wau = 0; wau < run->offer_count; wau++) {
         const sts_card *card = sts_card_db_find(db, run->character, run->offers[wau].id);
         if (!card || card->type != run->offers[wau].type || run->offers[wau].copies < 1)
             return STS_RUN_ILLEGAL;
@@ -906,17 +888,16 @@ sts_run_status sts_run_adopt_rules(sts_run *run, const sts_card_db *db, const st
     sts_offer_settings draft_cfg = draft_offers(run, db, settings);
     const sts_offer_settings *cfg = run->phase == STS_PHASE_DRAFT ? &draft_cfg : &settings->reward;
     sts_run updated = *run;
-    sts_run_status status;
-    int wau, offers_valid = 1;
 
     updated.settings_hash = sts_settings_hash(settings);
     updated.has_rules = 1;
     updated.rules = *settings;
-    status = sts_run_validate(&updated, db, settings);
+    sts_run_status status = sts_run_validate(&updated, db, settings);
     if (status != STS_RUN_OK)
         return status;
 
-    for (wau = 0; wau < updated.offer_count; wau++)
+    int offers_valid = 1;
+    for (int wau = 0; wau < updated.offer_count; wau++)
         if (!sts_offer_is_valid(db, updated.character, &updated.deck, &settings->rules, cfg, &updated.offers[wau]))
             offers_valid = 0;
 
@@ -956,18 +937,16 @@ int sts_run_rules_restorable(const sts_run *run)
 
 int sts_run_deck_after(const sts_run *run, int index, sts_deck *out)
 {
-    int match, card;
-
     *out = run->deck;
     if (index < -1 || index >= run->history_count)
         return 0;
-    for (match = run->history_count - 1; match > index; match--) {
+    for (int match = run->history_count - 1; match > index; match--) {
         const sts_match_record *record = &run->history[match];
 
-        for (card = 0; card < record->added_count; card++)
+        for (int card = 0; card < record->added_count; card++)
             if (!sts_deck_remove_one(out, record->added[card]))
                 return 0;
-        for (card = 0; card < record->removed_count; card++)
+        for (int card = 0; card < record->removed_count; card++)
             if (sts_deck_add(out, record->removed[card]) != 0)
                 return 0;
     }
@@ -980,6 +959,6 @@ uint32_t sts_match_tier_roll(uint32_t match_seed)
     sts_rng rng;
 
     /* Its own stream, so the roll says nothing about the match's other uses of the seed. */
-    sts_rng_seed(&rng, match_seed, 0x7469657255ull);
+    sts_rng_seed(&rng, match_seed, 0x7469657255uLL);
     return sts_rng_next(&rng);
 }

@@ -8,9 +8,8 @@ static char g_text[8 * 1024];
 static size_t minimal_db_text(char *out, size_t size)
 {
     size_t count = 0;
-    int character;
     count += (size_t)snprintf(out + count, size - count, "system,0,system,1\n");
-    for (character = 0; character < STS_NUM_CHARACTERS; character++)
+    for (int character = 0; character < STS_NUM_CHARACTERS; character++)
         count += (size_t)snprintf(out + count, size - count, "%s,200,spell,3\n", sts_character_name(character));
     return count;
 }
@@ -25,11 +24,10 @@ static sts_db_status parse_with_extra(const char *extra, int *err_line)
 
 void test_card_db_parse(void)
 {
-    int err = 0, wau;
-    size_t count;
+    int err = 0;
 
     /* Comments, blank lines, CRLF endings and a missing final newline are all fine. */
-    count = minimal_db_text(g_text, sizeof g_text);
+    size_t count = minimal_db_text(g_text, sizeof g_text);
     count += (size_t)snprintf(g_text + count, sizeof g_text - count, "# comment\n\r\n\nReimu,100,skill,2\r\nCirno,213,spell,5");
     CHECK(sts_card_db_parse(g_text, count, &g_db2, &err) == STS_DB_OK);
     CHECK(g_db2.system.count == 1 && g_db2.characters[0].count == 2 && g_db2.characters[16].count == 2);
@@ -57,7 +55,7 @@ void test_card_db_parse(void)
 
     /* Too many cards for one owner. */
     count = minimal_db_text(g_text, sizeof g_text);
-    for (wau = 0; wau < STS_POOL_MAX_CARDS; wau++)
+    for (int wau = 0; wau < STS_POOL_MAX_CARDS; wau++)
         count += (size_t)snprintf(g_text + count, sizeof g_text - count, "Reimu,%d,spell,1\n", 300 + wau);
     CHECK(sts_card_db_parse(g_text, count, &g_db2, &err) == STS_DB_OVERFLOW);
 
@@ -72,8 +70,8 @@ void test_card_db_parse(void)
 
 static int count_type(const sts_card_list *list, int type)
 {
-    int wau, count = 0;
-    for (wau = 0; wau < list->count; wau++)
+    int count = 0;
+    for (int wau = 0; wau < list->count; wau++)
         if (list->cards[wau].type == type) count++;
     return count;
 }
@@ -81,7 +79,7 @@ static int count_type(const sts_card_list *list, int type)
 /* Checks data/cards.csv against what was read from the game. */
 void test_card_db_file(void)
 {
-    int err = 0, character, total = 0;
+    int err = 0, total = 0;
     sts_db_status status = sts_card_db_load(STS_CARDS_PATH, &g_db, &err);
     sts_deck deck;
     uint16_t bad = 0;
@@ -94,7 +92,7 @@ void test_card_db_file(void)
     CHECK(g_db.system.count == 21);
     CHECK(count_type(&g_db.system, STS_CARD_SYSTEM) == 21);
     total = g_db.system.count;
-    for (character = 0; character < STS_NUM_CHARACTERS; character++) {
+    for (int character = 0; character < STS_NUM_CHARACTERS; character++) {
         const sts_card_list *list = &g_db.characters[character];
         total += list->count;
         CHECK(count_type(list, STS_CARD_SYSTEM) == 0);
@@ -125,20 +123,18 @@ void test_card_db_file(void)
             {12, 100, "d236"},  /* Komachi: Spirits of the Firm */
         };
         char label[STS_SKILL_LABEL_SIZE];
-        size_t k;
-        int wau;
 
-        for (k = 0; k < sizeof known / sizeof known[0]; k++) {
+        for (size_t k = 0; k < sizeof known / sizeof known[0]; k++) {
             CHECK(sts_skill_label(&g_db, known[k].character, known[k].id, label) == 1);
             CHECK(strcmp(label, known[k].label) == 0);
         }
 
         /* Every skill has a label. Each character has one default per input, and as many
          * alternates per default as the game gives (two). */
-        for (character = 0; character < STS_NUM_CHARACTERS; character++) {
+        for (int character = 0; character < STS_NUM_CHARACTERS; character++) {
             const sts_card_list *list = &g_db.characters[character];
             int defaults = 0, alternates = 0;
-            for (wau = 0; wau < list->count; wau++) {
+            for (int wau = 0; wau < list->count; wau++) {
                 if (list->cards[wau].type != STS_CARD_SKILL) continue;
                 CHECK(sts_skill_label(&g_db, character, list->cards[wau].id, label) == 1);
                 if (label[0] == 'd') defaults++;
@@ -172,10 +168,9 @@ void test_card_db_file(void)
 static size_t minimal_rarity_text(char *out, size_t size, const char *reimu)
 {
     size_t count = 0;
-    int character;
 
     count += (size_t)snprintf(out + count, size - count, "# owner,id,rarity,name\nsystem,0,starter,Spiritual Strike Talisman\n");
-    for (character = 0; character < STS_NUM_CHARACTERS; character++) {
+    for (int character = 0; character < STS_NUM_CHARACTERS; character++) {
         if (character == 0)
             count += (size_t)snprintf(out + count, size - count, "%s", reimu);
         else
@@ -189,11 +184,10 @@ static sts_db_status parse_rarity_with(const char *reimu, int *err_line)
 {
     static char rarity[4096];
     size_t count = minimal_db_text(g_text, sizeof g_text);
-    size_t rarity_count;
 
     if (sts_card_db_parse(g_text, count, &g_db2, NULL) != STS_DB_OK)
         return STS_DB_IO;
-    rarity_count = minimal_rarity_text(rarity, sizeof rarity, reimu);
+    size_t rarity_count = minimal_rarity_text(rarity, sizeof rarity, reimu);
     return sts_rarity_parse(rarity, rarity_count, &g_db2, err_line);
 }
 
@@ -236,7 +230,7 @@ void test_rarity_file(void)
 {
     sts_settings defaults;
     sts_deck starter;
-    int err = 0, character, wau;
+    int err = 0;
     sts_db_status status = sts_rarity_load(STS_RARITY_PATH, &g_db, &err);
 
     if (status != STS_DB_OK)
@@ -252,16 +246,16 @@ void test_rarity_file(void)
     /* The cards marked starter are exactly the built-in starting deck's. */
     sts_settings_defaults(&defaults);
     defaults.starter_enabled = 1;
-    for (character = 0; character < STS_NUM_CHARACTERS; character++) {
+    for (int character = 0; character < STS_NUM_CHARACTERS; character++) {
         const sts_card_list *lists[2];
-        int list_index, tiers[STS_TIER_COUNT];
+        int tiers[STS_TIER_COUNT];
 
         lists[0] = &g_db.system;
         lists[1] = &g_db.characters[character];
         sts_settings_starter(&defaults, character, &starter);
         memset(tiers, 0, sizeof tiers);
-        for (list_index = 0; list_index < 2; list_index++) {
-            for (wau = 0; wau < lists[list_index]->count; wau++) {
+        for (int list_index = 0; list_index < 2; list_index++) {
+            for (int wau = 0; wau < lists[list_index]->count; wau++) {
                 const sts_card *card = &lists[list_index]->cards[wau];
 
                 CHECK_EACH((card->rarity == STS_RARITY_STARTER) == (sts_deck_count_of(&starter, card->id) > 0));
@@ -269,7 +263,7 @@ void test_rarity_file(void)
             }
         }
         /* Every tier has enough cards for a pick of 3 without falling back. */
-        for (wau = 0; wau < STS_TIER_COUNT; wau++)
+        for (int wau = 0; wau < STS_TIER_COUNT; wau++)
             CHECK_EACH(tiers[wau] >= 3);
     }
     CHECK_EACH_DONE();

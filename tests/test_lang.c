@@ -60,7 +60,6 @@ static void test_lang_parse(void)
 static int next_tr_literal(const char **cursor, char *out, size_t size)
 {
     const char *start = strstr(*cursor, "tr(\"");
-    const char *end;
 
     /* tr( preceded by a letter or '_' is a longer name, such as sts_lang_status_str( */
     while (start && start > *cursor && (isalnum((unsigned char)start[-1]) || start[-1] == '_'))
@@ -68,7 +67,7 @@ static int next_tr_literal(const char **cursor, char *out, size_t size)
     if (!start)
         return 0;
     start += 4;
-    end = strstr(start, "\")");
+    const char *end = strstr(start, "\")");
     if (!end || (size_t)(end - start) >= size)
         return 0;
     memcpy(out, start, (size_t)(end - start));
@@ -95,24 +94,23 @@ static void test_lang_shipped(void)
     char *text = sts_read_file(STS_LANG_JA_PATH, &length);
     static char sources[8192];   /* every path under mod/, joined by | */
     char *path, *next_path;
-    int line = 0, character, found = 0, wau;
-    int *used;
+    int line = 0, found = 0;
 
     CHECK(text != NULL);
     if (!text)
         return;
     CHECK(sts_lang_parse(text, length, "ja", &lang, &line) == STS_LANG_OK);
     free(text);
-    used = (int *)calloc((size_t)lang.count + 1, sizeof *used);
+    int *used = calloc((size_t)lang.count + 1, sizeof *used);
     CHECK(used != NULL);
     if (!used)
         return;
 
     /* Every character has a name. */
-    for (character = 0; character < STS_NUM_CHARACTERS; character++) {
+    for (int character = 0; character < STS_NUM_CHARACTERS; character++) {
         const char *name = sts_character_name(character);
         CHECK(sts_lang_find(&lang, name) != NULL);
-        for (wau = 0; wau < lang.count; wau++)
+        for (int wau = 0; wau < lang.count; wau++)
             if (strcmp(lang.from[wau], name) == 0)
                 used[wau] = 1;
     }
@@ -122,14 +120,11 @@ static void test_lang_shipped(void)
     snprintf(sources, sizeof sources, "%s", STS_MOD_SOURCES);
     /* The paths are separated by '|'. */
     for (path = sources; path && *path; path = next_path) {
-        char *source;
-        const char *cursor;
-
         next_path = strchr(path, '|');
         if (next_path)
             *next_path++ = 0;
-        source = sts_read_file(path, &length);
-        cursor = source;
+        char *source = sts_read_file(path, &length);
+        const char *cursor = source;
         char literal[256];
 
         CHECK(source != NULL);
@@ -138,7 +133,7 @@ static void test_lang_shipped(void)
         while (next_tr_literal(&cursor, literal, sizeof literal)) {
             int known = 0;
             found++;
-            for (wau = 0; wau < lang.count; wau++) {
+            for (int wau = 0; wau < lang.count; wau++) {
                 if (strcmp(lang.from[wau], literal) == 0) {
                     used[wau] = 1;
                     known = 1;
@@ -151,7 +146,7 @@ static void test_lang_shipped(void)
         free(source);
     }
     CHECK(found > 50);
-    for (wau = 0; wau < lang.count; wau++) {
+    for (int wau = 0; wau < lang.count; wau++) {
         if (!used[wau])
             printf("ja.txt translates \"%s\", which the mod no longer uses\n", lang.from[wau]);
         CHECK(used[wau]);

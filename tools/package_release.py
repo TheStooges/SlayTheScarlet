@@ -9,7 +9,7 @@ for reading crash dumps, and a note of the commit it was built from. Keep that f
 publish it. release/ is gitignored.
 
 The zip is read back afterwards: every file is compared with its source, and every file is searched
-for the builder's Windows user name and local paths, which must never be published."""
+for the builder's Windows username and local paths, which must never be published."""
 import argparse, hashlib, io, os, re, shutil, subprocess, sys, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

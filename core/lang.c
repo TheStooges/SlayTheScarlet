@@ -9,8 +9,6 @@ static size_t next_conversion(const char **cursor)
     const char *text = *cursor;
 
     for (;;) {
-        size_t length;
-
         text = strchr(text, '%');
         if (!text) {
             *cursor = NULL;
@@ -20,7 +18,7 @@ static size_t next_conversion(const char **cursor)
             text += 2;
             continue;
         }
-        length = 1;
+        size_t length = 1;
         while (text[length] && strchr("-+ #0123456789.*hlLzjt", text[length]))
             length++;
         if (text[length])
@@ -50,8 +48,8 @@ int sts_lang_formats_match(const char *first, const char *second)
 void sts_lang_free(sts_lang *lang)
 {
     free(lang->text);
-    free((void *)lang->from);
-    free((void *)lang->to);
+    free(lang->from);
+    free(lang->to);
     memset(lang, 0, sizeof *lang);
 }
 
@@ -68,7 +66,7 @@ static const char *value_of(const char *line, const char *key)
 sts_lang_status sts_lang_parse(const char *text, size_t len, const char *code, sts_lang *out, int *err_line)
 {
     sts_lang lang;
-    size_t pos = 0, lines = 1, wau;
+    size_t pos = 0, lines = 1;
     const char *pending = NULL;
     int line_no = 0;
     sts_lang_status status = STS_LANG_OK;
@@ -77,12 +75,12 @@ sts_lang_status sts_lang_parse(const char *text, size_t len, const char *code, s
     memset(&lang, 0, sizeof lang);
     if (err_line)
         *err_line = 0;
-    for (wau = 0; wau < len; wau++)
+    for (size_t wau = 0; wau < len; wau++)
         lines += text[wau] == '\n';
 
-    lang.text = (char *)malloc(len + 1);
-    lang.from = (const char **)malloc(lines * sizeof *lang.from);
-    lang.to = (const char **)malloc(lines * sizeof *lang.to);
+    lang.text = malloc(len + 1);
+    lang.from = malloc(lines * sizeof *lang.from);
+    lang.to = malloc(lines * sizeof *lang.to);
     if (!lang.text || !lang.from || !lang.to) {
         sts_lang_free(&lang);
         return STS_LANG_NO_MEMORY;
@@ -145,9 +143,7 @@ sts_lang_status sts_lang_parse(const char *text, size_t len, const char *code, s
 
 const char *sts_lang_find(const sts_lang *lang, const char *english)
 {
-    int wau;
-
-    for (wau = 0; wau < lang->count; wau++)
+    for (int wau = 0; wau < lang->count; wau++)
         if (strcmp(lang->from[wau], english) == 0)
             return lang->to[wau];
     return NULL;

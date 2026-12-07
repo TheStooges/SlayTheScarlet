@@ -8,16 +8,14 @@ sts_card_db g_db;
 
 void fill_legal_deck(sts_deck *deck, int base)
 {
-    int wau;
     sts_deck_clear(deck);
-    for (wau = 0; wau < 20; wau++)        /* 20 distinct cards, 1 copy each */
+    for (int wau = 0; wau < 20; wau++)        /* 20 distinct cards, 1 copy each */
         sts_deck_add(deck, (uint16_t)(base + wau));
 }
 
 void add_copies(sts_deck *deck, uint16_t id, int count)
 {
-    int wau;
-    for (wau = 0; wau < count; wau++)
+    for (int wau = 0; wau < count; wau++)
         sts_deck_add(deck, id);
 }
 
@@ -28,8 +26,8 @@ int decks_equal(const sts_deck *first, const sts_deck *second)
 
 int count_type_in_deck(const sts_deck *deck, int character, int type)
 {
-    int wau, count = 0;
-    for (wau = 0; wau < deck->count; wau++) {
+    int count = 0;
+    for (int wau = 0; wau < deck->count; wau++) {
         const sts_card *card = sts_card_db_find(&g_db, character, deck->ids[wau]);
         if (card && card->type == type) count++;
     }
@@ -78,7 +76,7 @@ void test_util(void)
     static const char digits[] = "123", zero[] = "0", bad[] = "12x", negative[] = "-1", large[] = "1000",
                       pair[] = "42,7";
     char buf[8];
-    size_t pos = 0, length, start, offset = 0;
+    size_t pos = 0, length, offset = 0;
     int value = -1;
 
     CHECK(sts_parse_digits(digits, digits + 3, 999, &value) && value == 123);
@@ -91,7 +89,7 @@ void test_util(void)
     CHECK(sts_parse_digits(pair, pair + 2, 99, &value) && value == 42);
 
     /* Each line without its newline or carriage return, the last one without a newline. */
-    start = sts_next_line(lines, sizeof lines - 1, &pos, &length);
+    size_t start = sts_next_line(lines, sizeof lines - 1, &pos, &length);
     CHECK(start == 0 && length == 5 && pos == 7);
     start = sts_next_line(lines, sizeof lines - 1, &pos, &length);
     CHECK(start == 7 && length == 0 && pos == 8);

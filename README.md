@@ -170,7 +170,7 @@ times that character's run was started over, for a screenshot.
 
 **Rule changes:** a run made under other rules can go back to its own rules, which puts them back
 in `settings.ini`. It first lists each setting that would change, and any other characters that
-would then need the same. Otherwise it can only start over, unless "Continue after rule changes" is
+would then need the same. Otherwise, it can only start over, unless "Continue after rule changes" is
 on and the deck is still legal.
 
 ## Reporting problems

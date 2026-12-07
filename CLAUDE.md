@@ -136,6 +136,11 @@ include path. A new source file goes in the CMake list in `mod/CMakeLists.txt`, 
 again for the translation test to see it.
 
 Keep `core/` free of game dependencies so the logic can be developed and tested without the game.
+`core/` and `tests/` are C17, written C99-style (declarations at first use, loop counters in the
+`for`); no VLAs, as MSVC has none. `mod/` is C++17 and includes the `core/` headers, so those
+headers must also be valid C++17: no designated initialisers, compound literals, `restrict` or
+`_Static_assert` in them (fine in `.c` files). Only the MSVC build compiles them as C++, so a slip
+passes the clang tests.
 Use integer maths for anything that could affect a match (determinism across machines).
 
 ## Netplay rules (critical)
