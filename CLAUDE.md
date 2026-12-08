@@ -62,7 +62,8 @@ the copy limit or deck bounds), rather than rerolling on failure.
   setting or feature dropped by decision leaves the code; a module does its own work behind its
   functions rather than others reading and changing its globals.
 - **Readable names:** no one-letter names or cryptic abbreviations for variables, parameters or struct
-  fields. The first loop index is `wau` (not `i`); `j` and `k` are fine as nested ones, and `id`, `db` and `ok` are fine as words.
+  fields. The first loop index is `wau` (not `i`); `j` and `k` are fine as nested ones, and `id`, `db`
+  and `ok` are fine as words.
 - **Layout:** an opening brace goes on the same line as what it opens, a function's declaration
   included (`int f(void) {`). Lines are at most 120 characters; wrap code before `&&`/`||` or between
   arguments, with continuation lines aligned after the opening parenthesis, and wrap comments at about
@@ -82,30 +83,18 @@ the copy limit or deck bounds), rather than rerolling on failure.
 
 ## Build and run (Windows)
 
-Verified working: ModTemplate builds and loads in the game through SWRSToys (it opens a "Hello
-world" console window). Run everything from the **x86 Native Tools Command Prompt for VS 20XX**; a
-normal terminal or the x64 prompt fails (`nmake`/`cl` not found). Check with `where cl`.
+Full steps, memory checks and making a release are in `docs/building.md`. In short: build from the
+**x86 Native Tools Command Prompt** (a normal or x64 prompt fails; check with `where cl`), after
+`git submodule update --init`:
 
 ```
-git submodule init && git submodule update      (once, pulls in SokuLib)
 mkdir build && cd build
 cmake .. -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Debug
 cmake --build . --target <TargetName>
 ```
 
-- Release builds: `-DCMAKE_BUILD_TYPE=Release`. They keep a separate PDB for reading crash dumps; keep
-  the one matching each release. Finished releases go in the gitignored `release/` folder.
-- Making a release: set `STS_MOD_VERSION` in `mod/version.h` (the package script checks it), then
-  `tools\build_release.bat` (tests, Release DLL, checks on its imports), then
-  `python tools\package_release.py <version>` (zip and debug files in `release/`, refused with
-  uncommitted changes, scanned for local paths and the user name). Attach only the zip to the GitHub
-  release, as a pre-release while it is a test.
-- If CMake was configured in the wrong prompt, delete `build/` and reconfigure; the compiler
-  choice is cached.
-- Register the DLL in the game's `SWRSToys.ini` with an absolute, forward-slash path:
-  `<Name>=C:/path/to/repo/build/<TargetName>.dll`. Rebuilds are picked up on the next launch.
-- If the DLL does not load, check the `;` comment mark, the path, and that the exe is v1.10a
-  (`CheckVersion` declines silently on any other hash).
+If CMake was configured in the wrong prompt, delete `build/` and reconfigure (the compiler is cached).
+A release sets `STS_MOD_VERSION` in `mod/version.h` first; finished releases go in `release/`.
 
 ## Repository layout
 
@@ -130,7 +119,7 @@ mod/           Windows-only DLL, built only when MSVC is available. At the top: 
 data/          Data files: cards.csv (the card table, no text), rarity.csv, card_sounds.csv,
                settings.ini (every setting and its default), lang/ (translations of the mod's
                text, UTF-8).
-docs/          design.md, findings.md, roadmap.md, building.md, and the README's images.
+docs/          design.md, findings.md, roadmap.md, building.md, code_map.md, and the README's images.
 tools/         Release scripts (build_release.bat, package_release.py).
 lib/           SokuLib, as a git submodule. Run: git submodule update --init
 ```
@@ -198,3 +187,10 @@ Read these when the task needs them; they are not loaded automatically.
 - `docs/roadmap.md`: the roadmap, its agreed order, what each item built and decided, and the open
   questions.
 - `docs/building.md`: building, installing for testing, and making a release.
+- `docs/code_map.md`: a map of the source: each file's blocks of functions, and flows following what
+  a player does. Read it to find where something lives.
+
+**Keep `docs/code_map.md` current.** Any change that adds, removes, renames or moves a function, file,
+setting, screen, save format or flow updates the map in the same commit: the function in its file's
+table (helpers too, as "with ..."), the flow or bullet that describes the behaviour, and the "as of"
+date at the top. Every name in backticks must exist in the source; check for stale ones after a change.

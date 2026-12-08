@@ -56,7 +56,8 @@ version, and the package script refuses a version that differs from it. Then run
 `tools\build_release.bat` from the same prompt (tests, a Release DLL, and checks on its imports),
 then `python tools\package_release.py <version>`. The zip and the debug files go in `release/`. The
 script refuses to run with uncommitted changes, and scans the zip for local paths and the user name.
-Keep the PDB of each release, to read crash dumps. Attach only the zip to the GitHub release.
+Keep the PDB of each release, to read crash dumps. Attach only the zip to the GitHub release, as a
+pre-release while it is a test.
 
 ## Where things are
 

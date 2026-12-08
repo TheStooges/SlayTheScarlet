@@ -1,8 +1,8 @@
 # Slay the Scarlet: code map
 
-A map of the source as of v0.8.2 (2026-12-03): what each file and each block of code is for, and how
-they call each other. Section 3 follows the code through what a player does; sections 4 and 5 go file
-by file. Function names are as in the source, so Ctrl+Shift+F finds them.
+A map of the source as of 2026-12-08 (v0.8.2 and the changes after it): what each file and each block
+of code is for, and how they call each other. Section 3 follows the code through what a player does;
+sections 4 and 5 go file by file. Function names are as in the source, so Ctrl+Shift+F finds them.
 
 Viewing: VS Code's Markdown preview (Ctrl+Shift+V) shows the text and tables. The diagrams need the
 "Markdown Preview Mermaid Support" extension; without it they show as code, which still reads top to
@@ -299,7 +299,7 @@ flowchart LR
     VAL -->|"other problem"| ERR["set_error"]
     VAL -->|"ok"| EP
 
-    NEW --> START["sts_run_start(seed)<br/>starter deck, first offers"]
+    NEW --> START["sts_run_start: seed word (set or random),<br/>starter deck, first offers"]
     START --> DISC["discard_run: count the old run as started over,<br/>stop its run deck"]
     DISC --> NOTE["note_found_deck: starter cards count as found"]
     NOTE --> SAVE1["save_run"]
@@ -321,6 +321,10 @@ flowchart LR
 - Offers are rolled in core (`sts_offer_generate` in `offer.c`), from the card pool filtered first
   by type, copy limit, deck size, and rarity tier. Nothing is rerolled.
 - The run's random state is saved with it, so reopening a draft shows the same offers.
+- Every run has a seed word: the set seed (`[run] seed`), or a random one such as `K7Q2-MX9P`
+  (`random_seed_word` in core/run.c). The seed is made from the word (`seed_from_word`), so typing a
+  random run's word in as the set seed gives its draft again. `rebuild_deck` shows it under the card
+  count; a run saved before format 6 has none.
 - On the deck screen, Dash toggles the run deck in use (`activate_run_deck` or `deactivate_run_deck`),
   and Strong Shot twice starts the run over (`alt_twice`, then `start_new_run`).
 - From the character menu, Dash does the same without opening the run (`toggle_from_chooser`), and
@@ -494,7 +498,8 @@ sequenceDiagram
   other. A change from the host reaches the client, whose mod passes it on to its spectators
   (`start_flight` with `from_peer`).
 - **Warnings.** `screen_render_peer_warnings` (`screen_draw.cpp`), called from the online select
-  render hooks, shows "version differs", "rules differ", or "seed differs" from what the hellos said.
+  render hooks, shows "version differs" from what the hellos said, always. "Rules differ" and "seed
+  differs" show only with `[netplay] rule_warnings` on (off by default; not a rule).
 - **The log.** `netlog.cpp` logs packet kinds and the decks in `GAME_MATCH`, never addresses.
 
 ---
@@ -566,7 +571,7 @@ All beside the DLL, in `modules/SlayTheScarlet/`:
 | File | Written by | Read by | Holds |
 |---|---|---|---|
 | `settings.ini` | `write_settings_file`, `restore_rules` (settings_screen.cpp), through `sts_settings_rewrite` | `load_data` through `sts_settings_load` | Every setting the screen offers |
-| `runs/<profile>/run_NN.sav` | `save_run` through `sts_run_save` (temporary file, then rename) | `sts_run_load` (prefers a valid `.tmp`) | One character's run: deck, offers, random state, history, rules. ASCII with a checksum |
+| `runs/<profile>/run_NN.sav` | `save_run` through `sts_run_save` (temporary file, then rename) | `sts_run_load` (prefers a valid `.tmp`) | One character's run: deck, offers, random state, seed word, history, rules. ASCII with a checksum. Format 6; format 5 still loads, without a seed word |
 | `runs/<profile>/state.txt` | `write_state_file` (run_deck.cpp) through `sts_state_serialize` | `load_state_file` | Which run is in use, restart counts per rules fingerprint |
 | `runs/state.txt` | `write_gallery_state` | `load_gallery_state` | Cards found for the gallery, and whether it is unlocked |
 | `sts.log` | `slog` (log.cpp) | You | One launch's log. No addresses or player names |
@@ -586,8 +591,10 @@ through `show_deck_cards` until `stop_viewing_past_deck` puts the run's own back
 from `describe_match` (`history.cpp`).
 
 **Gallery** (`gallery.cpp`). `open_gallery`, then kinds, characters, and cards. A card shows face up
-if `card_found` (state.txt) or the gallery is unlocked. Cards are found when offered:
-`save_run` calls `note_found_offers`, and `start_new_run` calls `note_found_deck`.
+(`gallery_card_shown`) if `card_found` (state.txt) or the gallery is unlocked. Only a card found in a
+run (`gallery_card_found`) gets its rarity's outline, so after Unlock the gallery the cards not found
+yet show their art with no outline, and a thin starter-grey box under the cursor. Cards are found when
+offered: `save_run` calls `note_found_offers`, and `start_new_run` calls `note_found_deck`.
 `note_found_from_saves` counts runs saved before cards were recorded.
 
 **Card sounds** (`card_sounds.cpp`). `card_sounds_start` queues a card's plays from
@@ -635,10 +642,10 @@ Portable C, no game or Windows headers, built as the `sts_core` library and test
 ### core/run.c / run.h: a run
 | Block | Functions | Purpose |
 |---|---|---|
-| Draft | `sts_run_start`, `sts_run_seed`, `sts_run_check_starters`, `sts_run_draft_pick` (internally `advance_draft`, `draft_offers`, `drafted_rares`) | Starter deck, then one card per pick until `size_min` |
-| After a match | `sts_run_begin_reward`, `sts_run_reward_pick`, `sts_run_random_offer`, `sts_run_reward_time_out`, `sts_run_progress` (internally `record_match`, `settle_reward`, `start_owed_rewards`, `keep_one_offer_at_random`, `finish_run`, `run_has_ended`) | Records the match, rolls the reward or makes it automatically, queues owed rewards, ends the run |
+| Draft | `sts_run_start` (with `random_seed_word`, `seed_from_word`), `sts_run_check_starters`, `sts_run_draft_pick` (internally `advance_draft`, `draft_offers`, `drafted_rares`) | The seed word (set or random) and the seed made from it; starter deck, then one card per pick until `size_min` |
+| After a match | `sts_run_begin_reward`, `sts_run_reward_pick`, `sts_run_random_offer`, `sts_run_reward_time_out`, `sts_run_progress` (internally `record_match`, `settle_reward`, `start_owed_rewards`, `keep_one_offer_at_random`, `finish_run`, `run_has_ended`, `random_type_of`, `removals_on_time_out`) | Records the match, rolls the reward or makes it automatically, queues owed rewards, ends the run |
 | Tier roll | `sts_match_tier_roll` | A match's rarity roll from its shared seed |
-| Save format | `sts_run_serialize`, `sts_run_parse`, `sts_run_save`, `sts_run_load` (internally `parse_run_details`, `read_cards`, `read_int` and the like) | ASCII text with a checksum; atomic save through a `.tmp` file |
+| Save format | `sts_run_serialize`, `sts_run_parse`, `sts_run_save`, `sts_run_load` (internally `checksum_matches`, `parse_run_cards`, `parse_run_details`, `read_seed_word`, `read_cards`, `read_int` and the like) | ASCII text with a checksum; atomic save through a `.tmp` file. Format 6 (`RUN_FORMAT_VERSION`); format 5 (`RUN_FORMAT_OLDEST`) loads without a seed word |
 | Checking and rules | `sts_run_validate`, `sts_run_adopt_rules`, `sts_run_rules_restorable` | Can a loaded run continue; move it onto new rules |
 | History | `sts_run_deck_after` | The deck at any point of the run, worked out backwards |
 
@@ -646,14 +653,14 @@ Portable C, no game or Windows headers, built as the `sts_core` library and test
 | Block | Functions | Purpose |
 |---|---|---|
 | Defaults | `sts_settings_defaults` (with `default_starter`, `default_offer_style`) | Every setting's default and the built-in starter lists |
-| The setting table | `find_named`, `setting_index`, `find_setting`, `set_from_text`, `format_value` | One table of every setting by section and key, used by parsing, the screen, and saving |
+| The setting table | `find_named`, `setting_index`, `find_setting`, `find_setting_to_change`, `set_from_text`, `format_value` | One table of every setting by section and key, used by parsing, the screen, and saving |
 | Parsing | `sts_settings_parse`, `sts_settings_parse_all`, `sts_settings_load` (with `parse_line`, `parse_text`) | Reads the ini. `_all` also takes code-only settings, for tests |
 | What the file may hold | `sts_settings_in_file`, `sts_settings_value_offered` | Keeps settings.ini 1-to-1 with the settings screen |
 | Checking | `sts_settings_check`, `sts_settings_validate`, `sts_settings_starter`, `sts_settings_draft_length`, `sts_settings_force_compatible` | Why settings cannot work; the compatible-mode rules |
 | Fingerprint | `sts_settings_hash`, `sts_settings_equal` | Rules compared across saves and machines |
-| For the screen | `sts_settings_get`, `sts_settings_set`, `sts_settings_step` | One setting by name: read, set, next or previous value |
+| For the screen | `sts_settings_get`, `sts_settings_set`, `sts_settings_step` (with `step_number`, `step_named`, `name_count`, `step_card_types`) | One setting by name: read, set, next or previous value |
 | Saving a run's rules | `sts_settings_rule_count`, `sts_settings_rule_text`, `sts_settings_set_rule` | Rules one by one as `section.key=value` |
-| Rewriting the file | `sts_settings_rewrite` (with `classify_line`, `put_line_with_value`) | Changes only the values that differ, keeping comments and layout |
+| Rewriting the file | `sts_settings_rewrite` (with `find_present_settings`, `copy_line`, `value_changed`, `put_missing_after`, `put_missing_sections`, `classify_line`, `put_line_with_value`) | Changes only the values that differ, keeping comments and layout |
 
 ### core/state.c / state.h: what lasts between runs
 `sts_state_init`, `sts_state_restarts`, `sts_state_add_restart` count runs started over per character
@@ -662,13 +669,13 @@ and rules fingerprint. `sts_state_found`, `sts_state_add_found` keep a bit per c
 
 ### core/sounds.c / sounds.h: the card sounds table
 `sts_sounds_parse` reads `card_sounds.csv`: each card's plays (folder, file number, frame), with
-outcomes separated by `>` for cards whose sounds vary. `sts_sounds_find` looks a card up.
-`sts_sound_folder_name` gives the game's folder name.
+outcomes separated by `>` for cards whose sounds vary (`parse_plays`, `next_outcome`).
+`sts_sounds_find` looks a card up. `sts_sound_folder_name` gives the game's folder name.
 
 ### core/lang.c / lang.h: translations
-`sts_lang_parse` reads `en=` and `ja=` line pairs and refuses a translation whose `%` blanks differ
-from the English (`sts_lang_formats_match`), as that could crash the game. `sts_lang_find` looks a
-line up; `sts_lang_free` frees the table.
+`sts_lang_parse` reads `en=` and `ja=` line pairs (`copy_text`, `cut_line`, `read_line`) and refuses a
+translation whose `%` blanks differ from the English (`sts_lang_formats_match`), as that could crash
+the game. `sts_lang_find` looks a line up; `sts_lang_free` frees the table.
 
 ### core/pf.c / pf.h: game profiles
 `sts_pf_parse`, `sts_pf_serialize`, `sts_pf_load`, `sts_pf_size` read and write the game's `.pf`
@@ -680,7 +687,7 @@ PCG32: `sts_rng_seed`, `sts_rng_next`, `sts_rng_below`, `sts_rng_below64`. The s
 same numbers on every machine.
 
 ### core/util.c / util.h: shared helpers
-`sts_read_file` (whole file into memory), `sts_parse_digits` (strict number parsing),
+`sts_read_file` (whole file into memory, with `file_size`), `sts_parse_digits` (strict number parsing),
 `sts_next_line`, `sts_append` (bounded formatted append for the save formats), `sts_fnv1a` (hashing).
 
 ---
@@ -720,7 +727,7 @@ writes formatted text. Text that does not fit is cut short.
 ### mod/text.cpp
 | Block | Functions | Purpose |
 |---|---|---|
-| Language | `game_text_is_japanese`, `to_game_encoding`, `load_language` | Picks Japanese when the game's own card names are, converting ja.txt from UTF-8 |
+| Language | `game_text_is_japanese` (with `has_non_ascii`), `to_game_encoding`, `load_language` | Picks Japanese when the game's own card names are, converting ja.txt from UTF-8 |
 | Lookups | `tr`, `game_is_japanese`, `character_label` | Every on-screen line; character names |
 
 ### mod/card_text.cpp
@@ -747,7 +754,7 @@ Owns `g_dir`, `g_data_ok`, `g_db`, `g_settings`, `g_run`. `load_data` (3.1), `sa
 | Other mods | `blocking_mod` | Deck mods that cannot run beside a run deck |
 | The real deck | `remember_real_deck`, `restore_real_deck` | Backup and restore of the player's own deck |
 | state.txt | `write_state_into`, `read_state_from`, `write_state_file`, `load_state_file`, `save_active_file`, `restart_count`, `count_restart` | Which run is in use; restart counts |
-| Gallery state | `gallery_folder`, `write_gallery_state`, `load_gallery_state`, `found_set`, `add_offers_found`, `add_run_offers_found`, `add_deck_found`, `note_found_deck`, `note_found_offers`, `note_found_from_saves`, `card_found`, `gallery_unlocked`, `unlock_gallery` | Cards found, shared by both players |
+| Gallery state | `gallery_folder`, `write_gallery_state`, `load_gallery_state`, `found_set`, `add_offers_found`, `add_run_offers_found`, `add_deck_found`, `note_found_deck`, `note_found_offers`, `note_found_from_saves` (with `note_found_in_runs`), `card_found`, `gallery_unlocked`, `unlock_gallery` | Cards found, shared by both players |
 | Using the run deck | `activate_run_deck`, `deactivate_run_deck`, `run_deck_in_use`, `run_deck_character`, `run_deck_cards`, `keep_run_deck_in_place`, `note_slot_change`, `move_run_decks_to_setting` | 3.5 |
 | Rules changes | `resume_active_run`, `suspend_run_deck_for_rules`, `rules_changed_character`, `forget_rules_changed` | A run whose rules changed waits rather than playing |
 | Two players | `profile_key`, `player_key`, `player_available`, `player_profile_name`, `player_runs_folder`, `put_away`, `bring_back`, `select_player`, `forget_player`, `players_on_title_frame` | Swapping the selected player's values (section 2); profile changes |
@@ -781,7 +788,7 @@ Owns `g_state`, `g_cursor`, `g_alt_armed`, `g_dirty`, `g_error`, `g_status`.
 | Cards | `load_card_sprite`, `add_card_kind`, `add_card_details`, `load_skill_input_images`, `add_skill_input`, `rarity_border` | A card's image, type line, input icons, and description |
 | Boxes | `draw_box`, `draw_thick_box`, `draw_box_around`, `draw_cursor_box`, `draw_scrollbar` | Outlines, cursor, scrollbars |
 | Frame | `rebuild`, `draw_screen_parts`, `screen_render`, `load_full_screen`, `draw_background` | 3.2 |
-| Outside the screen | `screen_render_title_hint` (with `make_hint_line`, `hint_state`), `screen_render_peer_warnings` (with `draw_warning`) | The title's hint line; online warnings |
+| Outside the screen | `screen_render_title_hint` (with `make_hint_line`, `hint_state`), `screen_render_peer_warnings` (with `draw_warning`) | The title's hint line; online warnings (rules and seed only with `rule_warnings`) |
 
 ### mod/screens/choose_screen.cpp: the character menu
 | Block | Functions | Purpose |
@@ -789,9 +796,9 @@ Owns `g_state`, `g_cursor`, `g_alt_armed`, `g_dirty`, `g_error`, `g_status`.
 | Saved runs | `scan_saves`, `saved_run_follows` | What each character's run is doing, for the menu and for settings |
 | Opening | `open_character`, `go_to_chooser_at`, `go_to_chooser`, `open_character_from_menu` | 3.4 |
 | Toggle and delete | `choose_toggle_for`, `toggle_from_chooser`, `delete_run` | Dash and Strong Shot on a character |
-| Moving | `on_last_choose_row`, `last_row_index`, `choose_row`, `move_choose_vertically`, `switch_player` | The grid, the player row, and the bottom row |
+| Moving | `on_last_choose_row`, `on_last_row_event`, `on_player_switch_event`, `last_row_index`, `choose_row`, `move_choose_vertically`, `switch_player` | The grid, the player row, and the bottom row |
 | Random character | `choose_roulette_running`, `random_other_character`, `choose_random_character`, `choose_tick`, `on_choose_roulette_event` | The cursor spins and lands |
-| Input and drawing | `on_choose_event`, `run_status`, `choose_rebuild`, `choose_draw` | |
+| Input and drawing | `on_choose_event`, `confirm_choice`, `run_status`, `choose_rebuild`, `choose_draw` | |
 
 ### mod/screens/run_screen.cpp: the run's screens and the reward flow
 | Block | Functions | Purpose |
@@ -805,14 +812,14 @@ Owns `g_state`, `g_cursor`, `g_alt_armed`, `g_dirty`, `g_error`, `g_status`.
 | Runs | `on_run_finished`, `discard_run`, `start_new_run`, `leave_deck_screen` | |
 | Input | `move_offer_cursor`, `move_grid_cursor`, `take_draft_offer`, `on_draft_event`, `on_deck_event`, `on_reward_event`, `on_reward_type_event`, `on_reward_remove_event`, `on_reward_confirm_event`, `on_run_event` | One per state, dispatched by `on_run_event` |
 | Shown deck | `show_deck_cards`, `mark_deck_card` | For the score screen and the sweep |
-| Building the text | `add_reward_notice`, `add_run_progress`, `add_offers_heading`, `add_offer_card`, `rebuild_draft`, `add_change_section`, `add_change_list`, `rebuild_reward_remove`, `rebuild_sweep`, `rebuild_reward_type`, `rebuild_deck`, `run_rebuild` | |
-| Drawing | `load_art`, `load_deck_art`, `offer_x`, `draft_deck_shown`, `shown_offers`, `draw_card_box`, `draw_draft_deck`, `offers_signature`, `draw_offers`, `draw_deck_grid`, `run_draw` | Card images, offers with rarity effects, the deck grid |
+| Building the text | `add_reward_notice`, `add_run_progress`, `add_offers_heading`, `add_offer_card`, `rebuild_draft`, `add_change_section`, `add_change_list`, `rebuild_reward_remove`, `rebuild_sweep`, `rebuild_reward_type`, `rebuild_deck`, `run_rebuild` | `rebuild_deck` also shows the run's seed word |
+| Drawing | `load_art`, `load_deck_art`, `offer_x`, `draft_deck_shown`, `shown_offers`, `draw_card_box`, `draw_draft_deck`, `offers_signature`, `offers_are_new`, `highest_tier`, `draw_offer`, `draw_offers`, `draw_type_outline`, `deck_card_blocked`, `draw_deck_grid`, `run_draw` | Card images, offers with rarity effects, the deck grid |
 
 ### mod/screens/animations.cpp / animations.h
 | Block | Functions | Purpose |
 |---|---|---|
 | Roulette | `roulette_gap`, `roulette_start`, `roulette_tick`, `roulette_skip`, `roulette_target`, `roulette_offers` | The cursor runs through offers to land on a pick already made |
-| Sweep | `sweep_gap`, `begin_sweep_segment`, `sweep_prepare`, `sweep_waiting`, `sweep_forget`, `sweep_start`, `end_sweep`, `sweep_tick`, `sweep_skip`, `sweep_card_could_leave` | The cursor runs over the deck to each card that left at random |
+| Sweep | `sweep_gap`, `begin_sweep_segment`, `sweep_prepare`, `sweep_waiting`, `sweep_forget`, `sweep_start`, `end_sweep`, `sweep_tick`, `sweep_skip`, `sweep_card_could_leave`, `list_sweep_candidates`, `find_sweep_targets` | The cursor runs over the deck to each card that left at random |
 
 ### mod/screens/offer_effects.cpp
 `load_image`, `load_images`, `draw_image`, `fade`, `draw_flames`, `draw_burst`, `draw_offer_effect`,
@@ -846,7 +853,7 @@ screen.
 | The file | `settings_path`, `read_settings_file`, `write_settings_file`, `file_with_rules` | |
 | Moving and changing | `open_settings`, `scroll_to_cursor`, `rebuild_rows_keeping_cursor`, `move_settings_cursor`, `change_setting`, `reset_setting`, `open_menu`, `close_menu`, `leave_settings` | |
 | Saving | `offers_off_screen`, `reason_not_to_save`, `list_affected_runs`, `save_settings`, `apply_rules_to_player_run`, `apply_rules_to_active_run` | 3.10 |
-| Rule changes table | `runs_following_other_rules`, `settings_affected_runs`, `rule_table_line_count`, `already_listed`, `add_rule_change`, `describe_rule_changes`, `restore_rules`, `add_rule_change_table` | Also used by the rules screen |
+| Rule changes table | `runs_following_other_rules`, `settings_affected_runs`, `rule_table_line_count`, `already_listed`, `add_rule_change`, `add_menu_changes`, `describe_rule_changes`, `restore_rules`, `add_rule_change_table` | Also used by the rules screen |
 | Text box | `text_entry_key`, `key_down`, `open_text_entry`, `key_pressed`, `typing_number`, `add_typed_letter`, `text_entry_update`, `settings_typed_row` | Typing the seed or Run ends after |
 | Input | `on_settings_event`, `on_settings_confirm_event` | |
 | Drawing | `settings_menu_y`, `is_deck_slot_row`, `add_settings_list`, `add_settings_confirm`, `add_settings_error`, `add_text_entry`, `add_setting_help`, `settings_rebuild`, `draw_deck_slot_icon`, `draw_settings_cursor`, `settings_draw` | |
@@ -854,7 +861,7 @@ screen.
 ### mod/screens/gallery.cpp
 | Block | Functions | Purpose |
 |---|---|---|
-| Cards shown | `card_under_cursor`, `gallery_all_found`, `gallery_unlock_offered`, `gallery_third_row_beside`, `gallery_card_shown`, `input_order`, `compare_gallery_cards`, `open_cards` | Which cards, in which order, face up or down |
+| Cards shown | `card_under_cursor`, `gallery_all_found`, `gallery_unlock_offered`, `gallery_third_row_beside`, `gallery_card_found`, `gallery_card_shown`, `input_order`, `compare_gallery_cards`, `open_cards` | Which cards, in which order, face up or down, outlined or not |
 | Navigation | `open_kinds`, `open_gallery`, `on_kinds_event`, `on_characters_event`, `on_cards_event`, `on_gallery_event`, `gallery_character` | |
 | Sounds | `play_card_under_cursor` | |
 | Drawing | `load_gallery_art`, `found_of_kind`, `gallery_kind_name`, `count_of_kind`, `rebuild_gallery_kinds`, `rebuild_gallery_characters`, `rebuild_gallery_cards`, `gallery_rebuild`, `draw_gallery_cards`, `gallery_draw` | The 21 system cards fit with the third row beside the details |
@@ -864,13 +871,13 @@ screen.
 |---|---|---|
 | Players (`ST_OPPONENT`) | `screen_open_opponent`, `opponent_seconds_left`, `opponent_tick`, `on_opponent_event` | Waits for the opponent, then shows both changes |
 | Spectators (`ST_WATCH`) | `screen_watch_render`, `screen_watch_close`, `watch_change` | Opens itself when a change arrives; closes at the battle |
-| Drawing | `load_share_cards`, `add_share_section`, `rebuild_opponent`, `rebuild_watch`, `changes_rebuild`, `changes_draw` | Host on top, client below; cards in on the left, out on the right |
+| Drawing | `load_share_cards`, `add_share_section`, `draw_share_card`, `rebuild_opponent`, `rebuild_watch`, `changes_rebuild`, `changes_draw` | Host on top, client below; cards in on the left, out on the right |
 
 ### mod/net/netlog.cpp / netlog.h
 | Block | Functions | Purpose |
 |---|---|---|
 | Hooks | `netlog_install`, `hook_sendto`, `hook_recvfrom` | Swaps the game's import table entries; hides the mod's own packets |
-| Reading packets | `analyze`, `log_match_player`, `find_in_profile`, `profile_text`, `compare_ids`, `hash_bytes`, `log_replay_request` | Logs packet kinds and `GAME_MATCH` decks; passes `GAME_MATCH` to spectator.cpp |
+| Reading packets | `analyze`, `log_first_of_kind`, `log_match_packet`, `log_match_player`, `find_in_profile`, `profile_text`, `compare_ids`, `hash_bytes`, `log_replay_request` | Logs packet kinds and `GAME_MATCH` decks; passes `GAME_MATCH` to spectator.cpp |
 | For others | `netlog_match_seed`, `netlog_scene` | The shared match seed; scene names in the log |
 
 ### mod/net/peers.cpp / peers.h
@@ -930,7 +937,7 @@ MSVC, `mod/` as `SlayTheScarlet.dll`. A new mod file goes in the list in `mod/CM
 | What counts as a match for a reward | `deck_on_battle_frame`, `finish_match` (match.cpp) |
 | When an offer is given, and what it does | `sts_run_begin_reward`, `sts_run_reward_pick` (core/run.c) |
 | Which cards are offered | `sts_offer_generate` (core/offer.c) |
-| A new setting | `core/settings.c` (the table, defaults, hash), `data/settings.ini`, `build_menu_rows` (settings_screen.cpp), ja.txt |
+| A new setting | `core/settings.c` (the table, defaults, hash), `data/settings.ini`, `build_menu_rows` (settings_screen.cpp), ja.txt, and the screen lists in `tests/test_settings.c` |
 | A screen's layout | its `..._rebuild` and `..._draw` in its own file under `mod/screens/` |
 | A new screen | a state in `screen_state` (internal.h), its file with `on_..._event`, `..._rebuild`, `..._draw`, and the three switches: `handle_event` (screen.cpp), `rebuild` and `draw_screen_parts` (screen_draw.cpp) |
 | How the deck reaches the game | `activate_run_deck`, `write_active_deck`, `keep_run_deck_in_place` (run_deck.cpp) |
