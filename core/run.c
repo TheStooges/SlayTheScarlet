@@ -4,9 +4,11 @@
 #include "run.h"
 #include "util.h"
 
-/* 2 added the owed line; 3 the seed, restarts, offer time, rules and history. Versions 1 and 2 still
- * load. */
-#define RUN_FORMAT_VERSION 5
+/* 2 added the owed line; 3 the seed, restarts, offer time, rules and history; 5 the totals; 6 the seed
+ * word. Version 5 still loads, without a seed word; older versions are refused. */
+#define RUN_FORMAT_VERSION 6
+#define RUN_FORMAT_OLDEST 5
+#define SEED_WORD_GROUP 4    /* a random seed word is two groups of this many characters */
 #define CHECK_LINE_SIZE 15   /* "check " + 8 hex digits + newline */
 #define MAX_TOKEN 64         /* the longest is a rule, such as "reward.replacement=by_type" */
 
@@ -159,32 +161,50 @@ static sts_run_status advance_draft(sts_run *run, const sts_card_db *db, const s
     return STS_RUN_OK;
 }
 
+/* A random seed word, such as K7Q2-MX9P: capitals and digits that cannot be taken for one another (no 0,
+ * O, 1 or I), in two groups, so it is easy to read out and type into [run] seed. */
+static void random_seed_word(uint64_t random_bits, char word[STS_SEED_SIZE]) {
+    static const char letters[] = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+    sts_rng rng;
+    int length = 0;
+
+    sts_rng_seed(&rng, random_bits, 0x776F7264uLL);
+    for (int wau = 0; wau < 2 * SEED_WORD_GROUP; wau++) {
+        if (wau == SEED_WORD_GROUP)
+            word[length++] = '-';
+        word[length++] = letters[sts_rng_below(&rng, (uint32_t)(sizeof letters - 1))];
+    }
+    word[length] = 0;
+}
+
+/* The run's seed from its word: two different hashes of the word make the 64 bits. */
+static uint64_t seed_from_word(const char *word) {
+    size_t length = strlen(word);
+
+    return ((uint64_t)sts_fnv1a(STS_FNV_START, word, length) << 32)
+        | sts_fnv1a(STS_FNV_START ^ 0x5EED5EEDu, word, length);
+}
+
 sts_run_status sts_run_start(sts_run *run, const sts_card_db *db, const sts_settings *settings,
-                             int character, uint64_t seed) {
+                             int character, uint64_t random_bits) {
     if (character < 0 || character >= STS_NUM_CHARACTERS)
         return STS_RUN_BAD_ARGUMENT;
     memset(run, 0, sizeof *run);
     run->settings_hash = sts_settings_hash(settings);
     run->character = character;
     run->phase = STS_PHASE_DRAFT;
-    run->seed = seed;
+    if (settings->seed[0])
+        memcpy(run->seed_word, settings->seed, sizeof run->seed_word);
+    else
+        random_seed_word(random_bits, run->seed_word);
+    run->seed = seed_from_word(run->seed_word);
     run->has_rules = 1;
     run->rules = *settings;
-    sts_rng_seed(&run->rng, seed, (uint64_t)character);
+    sts_rng_seed(&run->rng, run->seed, (uint64_t)character);
     sts_settings_starter(settings, character, &run->deck);
     if (!sts_deck_cards_legal(db, character, &run->deck, NULL))
         return STS_RUN_BAD_STARTER;
     return advance_draft(run, db, settings);
-}
-
-uint64_t sts_run_seed(const sts_settings *settings, uint64_t random_seed) {
-    size_t length = strlen(settings->seed);
-
-    if (length == 0)
-        return random_seed;
-    /* Two different hashes of the word make the 64 bits. */
-    return ((uint64_t)sts_fnv1a(STS_FNV_START, settings->seed, length) << 32)
-        | sts_fnv1a(STS_FNV_START ^ 0x5EED5EEDu, settings->seed, length);
 }
 
 const char *sts_run_check_starters(const sts_card_db *db, const sts_settings *settings) {
@@ -522,6 +542,11 @@ size_t sts_run_serialize(const sts_run *run, char *buf, size_t cap) {
         PUT(" %d %08x", (int)run->owed_won[wau], (unsigned)run->owed_roll[wau]);
     PUT("\n");
     PUT("seed %08x %08x\n", (unsigned)(run->seed >> 32), (unsigned)(run->seed & 0xFFFFFFFFu));
+    /* A count first, as a run loaded from format 5 has no word. */
+    if (run->seed_word[0])
+        PUT("seed_word 1 %s\n", run->seed_word);
+    else
+        PUT("seed_word 0\n");
     PUT("restarts %d\n", run->restarts);
     PUT("offer_frames %d\n", run->offer_frames);
     if (run->has_rules) {
@@ -642,15 +667,31 @@ static int read_cards(reader *stream, uint16_t *ids, uint8_t *count) {
     return 1;
 }
 
+/* The seed word line of format 6: a count, and the word if there is one. */
+static int read_seed_word(reader *stream, char word[STS_SEED_SIZE]) {
+    char token[MAX_TOKEN];
+    int count;
+
+    if (!expect(stream, "seed_word") || !read_int(stream, 1, &count))
+        return 0;
+    if (count == 0)
+        return 1;
+    if (!next_token(stream, token) || strlen(token) >= STS_SEED_SIZE)
+        return 0;
+    memcpy(word, token, strlen(token) + 1);
+    return 1;
+}
+
 /* The lines after the owed rewards. Rules this build does not know (or values it refuses) are not
  * damage: the run just cannot put its rules back. */
-static int parse_run_details(reader *stream, sts_run *out) {
+static int parse_run_details(reader *stream, int version, sts_run *out) {
     uint32_t seed_high;
     uint32_t seed_low;
     int count;
     int value;
 
     if (!expect(stream, "seed") || !read_hex32(stream, &seed_high) || !read_hex32(stream, &seed_low)
+        || (version >= 6 && !read_seed_word(stream, out->seed_word))
         || !expect(stream, "restarts") || !read_int(stream, 1000000000, &out->restarts)
         || !expect(stream, "offer_frames") || !read_int(stream, 1000000000, &out->offer_frames)
         || !expect(stream, "rules") || !read_int(stream, 1000, &count))
@@ -772,7 +813,7 @@ sts_run_status sts_run_parse(const char *text, size_t len, sts_run *out) {
     stream.end = text + body;
     if (!expect(&stream, "sts_run") || !read_int(&stream, 1000000, &version))
         return STS_RUN_DAMAGED;
-    if (version != RUN_FORMAT_VERSION)
+    if (version < RUN_FORMAT_OLDEST || version > RUN_FORMAT_VERSION)
         return STS_RUN_BAD_VERSION;
 
     if (!expect(&stream, "settings") || !read_hex32(&stream, &out->settings_hash)
@@ -788,7 +829,7 @@ sts_run_status sts_run_parse(const char *text, size_t len, sts_run *out) {
     out->rng.state = ((uint64_t)state_high << 32) | state_low;
     out->rng.inc = ((uint64_t)inc_high << 32) | inc_low;
 
-    if (!parse_run_cards(&stream, out) || !parse_run_details(&stream, out))
+    if (!parse_run_cards(&stream, out) || !parse_run_details(&stream, version, out))
         return STS_RUN_DAMAGED;
     return STS_RUN_OK;
 }

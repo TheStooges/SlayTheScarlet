@@ -343,7 +343,10 @@ above 4; both need patches to the game's checks, and full mode online.
    is typed into a text box of the mod's own on Settings, Runs (A opens it; letters, digits, - and _
    read with GetAsyncKeyState; Enter keeps, Esc cancels; the screen's buttons are ignored meanwhile).
    SokuLib does not expose the game's own name entry box.
-   `sts_run_seed` turns it into the run's seed; the RNG's stream is already the character. Restart
+   `sts_run_start` turns it into the run's seed; the RNG's stream is already the character. Since
+   2026-12-08 a run without a set seed gets a random seed word (two groups of four capitals and
+   digits, no 0, O, 1 or I, such as K7Q2-MX9P), hashed the same way, and the deck screen shows every
+   run's word under the card count: typed in as the set seed, it gives the same draft back. Restart
    counts live in `runs/state.txt` (core `state`, which replaced `active.txt`): per character and
    per rules fingerprint of the run discarded, by starting over or deleting, so an event's count is
    its own and changing the rules and back does not reset it. A new run copies its count into the

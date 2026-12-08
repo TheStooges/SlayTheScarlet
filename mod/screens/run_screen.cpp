@@ -582,7 +582,7 @@ void start_new_run(int character) {
     g_close_after_deck = 0;   /* the new run's screens stay open */
     /* Offers are only seen by this player, so a local seed is fine, unless the rules set one. */
     QueryPerformanceCounter(&ticks);
-    status = sts_run_start(&fresh, &g_db, &g_settings, character, sts_run_seed(&g_settings, (uint64_t)ticks.QuadPart));
+    status = sts_run_start(&fresh, &g_db, &g_settings, character, (uint64_t)ticks.QuadPart);
     if (status != STS_RUN_OK) {
         set_error(tr("Could not start a run"), sts_run_status_str(status));
         return;
@@ -1163,8 +1163,14 @@ static void rebuild_deck() {
     else
         format_text(line, tr("%s: your deck"), character_label(g_run.character));
     add_label(line, big_font(), 20, 16, 500, 30, COLOR_WHITE);
+    /* The card count, and under it the run's seed word, for playing the same draft again. A run saved
+     * before the mod kept the word has none to show. */
     format_text(line, tr("%d cards"), g_run.deck.count);
-    add_label(line, small_font(), 540, 22, 90, 20, COLOR_GREY);
+    add_label_right(line, small_font(), 620, 12, 200, 20, COLOR_GREY);
+    if (g_run.seed_word[0]) {
+        format_text(line, tr("Seed: %s"), g_run.seed_word);
+        add_label_right(line, small_font(), 620, 32, 300, 20, COLOR_GREY);
+    }
 
     /* Details of the card under the cursor, below however many rows the deck needs. */
     if (rows > 2)

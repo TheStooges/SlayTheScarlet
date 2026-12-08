@@ -169,6 +169,8 @@ made are kept and the rest are made at random. The time spent is saved, so closi
 to cancel; capitals count). Everyone on the same character then gets the same draft, and starting
 over gives the same draft back. The score screen shows the seed, the rules fingerprint, and how many
 times that character's run was started over, for a screenshot.
+Every run has a seed, random ones too (such as `K7Q2-MX9P`), shown on the deck screen under the
+card count. Set it as the seed to play the same draft again, with the same character and rules.
 
 **Rule changes:** a run made under other rules can go back to its own rules, which puts them back
 in `settings.ini`. It first lists each setting that would change, and any other characters that

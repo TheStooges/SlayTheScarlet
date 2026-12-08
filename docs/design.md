@@ -138,6 +138,12 @@ a match owed behind it counts once its own reward comes up, and it is that match
 and gives no offer. No match is taken in after the one that ends the run. `ends_after` is part of the
 fingerprint only while the run ends, so changing it on an endless run changes no rules.
 
+Save format 6 adds, after the `seed` line, the run's `seed_word`: the set seed it was started with,
+or the random word made for it, which the deck screen shows so the draft can be played again (the
+seed is made from the word either way, the same hash as a set seed). The line holds a count before
+the word, as a run loaded from format 5 has none: `seed_word 1 K7Q2-MX9P` or `seed_word 0`. Format 5
+saves still load, without a word; older ones are refused.
+
 ## Player 2, in local VS (built for v0.5, not yet played in game)
 
 By decision, each profile keeps its own runs, so two players on one PC each have a run in use: player 1
