@@ -3,7 +3,7 @@
 #define STS_LOG_H
 
 /* Call once, before the first line is logged. */
-void log_init(void);
+void log_init();
 
 /* Adds a line. Safe from any thread. */
 void slog(const char *fmt, ...);

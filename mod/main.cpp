@@ -19,8 +19,7 @@ static int g_observer = 0;
 
 /* Records each change in how far the players are through character select: when a character gets
  * picked, and whether the confirm button was down at that moment. */
-static void log_select_stage(const SokuLib::Select &select)
-{
+static void log_select_stage(const SokuLib::Select &select) {
     static int last_left = -1;
     static int last_right = -1;
 
@@ -115,16 +114,14 @@ NET_LOADING_HOOK(BattleWatch, "battle, as spectator")
  * it loads, the players' Deck changes screen, as their mods send them; at the start of the battle, the
  * fallback worked out from the decks, for a player whose change did not arrive. */
 static int (SokuLib::LoadingWatch::*g_og_LoadingWatch_render)();
-static int __fastcall on_LoadingWatch_render(SokuLib::LoadingWatch *This)
-{
+static int __fastcall on_LoadingWatch_render(SokuLib::LoadingWatch *This) {
     int result = (This->*g_og_LoadingWatch_render)();
 
     screen_watch_render();
     return result;
 }
 static int (SokuLib::BattleWatch::*g_og_BattleWatch_render)();
-static int __fastcall on_BattleWatch_render(SokuLib::BattleWatch *This)
-{
+static int __fastcall on_BattleWatch_render(SokuLib::BattleWatch *This) {
     int result = (This->*g_og_BattleWatch_render)();
 
     screen_watch_close();
@@ -156,18 +153,16 @@ static int g_wait_for_release = 0;
  * the loading scene once. */
 static int g_select_stay = SokuLib::SCENE_SELECT;
 static int g_select_previous = -1;
-static int game_has_focus(void)
-{
+static int game_has_focus() {
     DWORD pid = 0;
 
     GetWindowThreadProcessId(GetForegroundWindow(), &pid);
     return pid == GetCurrentProcessId();
 }
 
-static void install_connect_hooks(void);
+static void install_connect_hooks();
 
-static int __fastcall on_title_process(SokuLib::Title *This)
-{
+static int __fastcall on_title_process(SokuLib::Title *This) {
     int f7 = (GetAsyncKeyState(VK_F7) & 0x8000) != 0;
     int pressed = f7 && !g_f7_prev;
 
@@ -217,8 +212,7 @@ static int __fastcall on_title_process(SokuLib::Title *This)
     return (This->*g_og_title_process)();
 }
 
-static int __fastcall on_title_render(SokuLib::Title *This)
-{
+static int __fastcall on_title_render(SokuLib::Title *This) {
     int result = (This->*g_og_title_render)();
 
     if (!SokuLib::menuManager.empty())
@@ -230,8 +224,7 @@ static int __fastcall on_title_render(SokuLib::Title *This)
     return result;
 }
 
-static int __fastcall on_select_process(SokuLib::Select *This)
-{
+static int __fastcall on_select_process(SokuLib::Select *This) {
     int result;
 
     g_result_closing = 0;
@@ -259,8 +252,7 @@ static int __fastcall on_select_process(SokuLib::Select *This)
     return result;
 }
 
-static int __fastcall on_select_render(SokuLib::Select *This)
-{
+static int __fastcall on_select_render(SokuLib::Select *This) {
     int result = (This->*g_og_select_render)();
 
     if (screen_is_open())
@@ -268,8 +260,7 @@ static int __fastcall on_select_render(SokuLib::Select *This)
     return result;
 }
 
-static int __fastcall on_battle_process(SokuLib::Battle *This)
-{
+static int __fastcall on_battle_process(SokuLib::Battle *This) {
     deck_on_battle_frame();
     if (SokuLib::menuManager.empty())
         g_result_closing = 0;
@@ -280,8 +271,7 @@ static int __fastcall on_battle_process(SokuLib::Battle *This)
  * takes its place. */
 /* The mod is done with the screen after a match: it closes, unless the players share their deck
  * changes. Then this player says so to the opponent and waits for theirs, once a match. */
-static void done_with_result(void)
-{
+static void done_with_result() {
     if (!g_share_shown && share_active()) {
         g_share_shown = 1;
         share_send_finished();
@@ -291,8 +281,7 @@ static void done_with_result(void)
     g_result_closing = 1;
 }
 
-static int __fastcall on_result_process(SokuLib::MenuResult *This)
-{
+static int __fastcall on_result_process(SokuLib::MenuResult *This) {
     netlog_scene("the screen after a match");
     if (!g_result_closing) {
         deck_on_result_frame();
@@ -328,8 +317,7 @@ static int __fastcall on_result_process(SokuLib::MenuResult *This)
     return (This->*g_og_result_process)();
 }
 
-static int __fastcall on_result_render(SokuLib::MenuResult *This)
-{
+static int __fastcall on_result_render(SokuLib::MenuResult *This) {
     if (screen_is_open()) {
         screen_render(1);
         return 1;
@@ -355,13 +343,11 @@ static void **const g_connect_vtable = reinterpret_cast<void **>(&SokuLib::VTabl
  * copy matches the original at every index it holds. */
 static void *g_connect_hidden_vtable[32];
 
-static void set_connect_vtable(SokuLib::MenuConnect *menu, void **vtable)
-{
+static void set_connect_vtable(SokuLib::MenuConnect *menu, void **vtable) {
     *reinterpret_cast<void ***>(menu) = vtable;
 }
 
-static int __fastcall on_connect_process(SokuLib::MenuConnect *This)
-{
+static int __fastcall on_connect_process(SokuLib::MenuConnect *This) {
     if (screen_is_open()) {
         set_connect_vtable(This, g_connect_hidden_vtable);
         screen_update(SokuLib::inputMgrs.input);
@@ -381,8 +367,7 @@ static int __fastcall on_connect_process(SokuLib::MenuConnect *This)
     return (This->*g_og_connect_process)();
 }
 
-static int __fastcall on_connect_render(SokuLib::MenuConnect *This)
-{
+static int __fastcall on_connect_render(SokuLib::MenuConnect *This) {
     if (screen_is_open()) {
         screen_render(1);
         return 1;
@@ -392,8 +377,7 @@ static int __fastcall on_connect_render(SokuLib::MenuConnect *This)
 
 /* Hooked on the first title frame, after every mod has loaded, so this hook is the outermost
  * and an open offer stops all of the others' network menu code, not just the game's. */
-static void install_connect_hooks(void)
-{
+static void install_connect_hooks() {
     static int installed = 0;
     DWORD old;
 
@@ -408,13 +392,11 @@ static void install_connect_hooks(void)
     slog("network menu hooked over %p and %p", *(void **)&g_og_connect_process, *(void **)&g_og_connect_render);
 }
 
-extern "C" __declspec(dllexport) bool CheckVersion(const BYTE hash[16])
-{
+extern "C" __declspec(dllexport) bool CheckVersion(const BYTE hash[16]) {
     return memcmp(hash, SokuLib::targetHash, sizeof(SokuLib::targetHash)) == 0;
 }
 
-extern "C" __declspec(dllexport) bool Initialize(HMODULE module, HMODULE parent)
-{
+extern "C" __declspec(dllexport) bool Initialize(HMODULE module, HMODULE parent) {
     char dir[MAX_PATH];
     char observer_path[MAX_PATH + 16];
     int observer;
@@ -462,15 +444,13 @@ extern "C" __declspec(dllexport) bool Initialize(HMODULE module, HMODULE parent)
     return true;
 }
 
-extern "C" int APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved)
-{
+extern "C" int APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
     (void)module;
     (void)reason;
     (void)reserved;
     return TRUE;
 }
 
-extern "C" __declspec(dllexport) int getPriority()
-{
+extern "C" __declspec(dllexport) int getPriority() {
     return 0;
 }

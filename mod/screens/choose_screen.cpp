@@ -20,8 +20,7 @@ static saved_run g_saved[STS_NUM_CHARACTERS];
 
 typedef enum { TOGGLE_NONE, TOGGLE_USE, TOGGLE_STOP } choose_toggle;
 
-void scan_saves(void)
-{
+void scan_saves() {
     int character;
 
     for (character = 0; character < STS_NUM_CHARACTERS; character++) {
@@ -40,14 +39,12 @@ void scan_saves(void)
     }
 }
 
-int saved_run_follows(int character, uint32_t rules_hash)
-{
+int saved_run_follows(int character, uint32_t rules_hash) {
     return g_saved[character].exists && g_saved[character].phase != STS_PHASE_FINISHED
         && g_saved[character].rules_hash == rules_hash;
 }
 
-static void open_character(int character)
-{
+static void open_character(int character) {
     char path[MAX_PATH + 96];
     sts_run_status status;
 
@@ -79,8 +76,7 @@ static void open_character(int character)
     enter_phase();
 }
 
-void go_to_chooser_at(int cursor)
-{
+void go_to_chooser_at(int cursor) {
     stop_viewing_past_deck();
     if (g_data_ok)
         scan_saves();
@@ -90,15 +86,13 @@ void go_to_chooser_at(int cursor)
     g_dirty = 1;
 }
 
-void go_to_chooser(void)
-{
+void go_to_chooser() {
     go_to_chooser_at(g_character);
 }
 
 /* What the toggle button does on the character screen for this character: stop using its run,
  * start using it, or nothing (no finished deck, rules changed, or runs are off). */
-static choose_toggle choose_toggle_for(int character)
-{
+static choose_toggle choose_toggle_for(int character) {
     if (character < 0 || character >= STS_NUM_CHARACTERS || !g_data_ok || blocking_mod())
         return TOGGLE_NONE;
     if (run_deck_character() == character)
@@ -110,8 +104,7 @@ static choose_toggle choose_toggle_for(int character)
 }
 
 /* The same as the deck screen's toggle, without opening the run. Starting one stops any other. */
-static void toggle_from_chooser(int character)
-{
+static void toggle_from_chooser(int character) {
     char path[MAX_PATH + 96];
     sts_run_status status;
     choose_toggle toggle = choose_toggle_for(character);
@@ -141,8 +134,7 @@ static void toggle_from_chooser(int character)
 /* The column the cursor had in the character grid, for coming back up from the last row. */
 static int g_choose_column = 0;
 
-static int on_last_choose_row(void)
-{
+static int on_last_choose_row() {
     return g_cursor == CHOOSE_SETTINGS || g_cursor == CHOOSE_RANDOM || g_cursor == CHOOSE_GALLERY;
 }
 
@@ -151,8 +143,7 @@ static const int g_last_row[] = {CHOOSE_SETTINGS, CHOOSE_RANDOM, CHOOSE_GALLERY}
 static const int g_last_row_column[] = {0, COLS / 2, COLS - 1};
 #define LAST_ROW_COUNT 3
 
-static int last_row_index(void)
-{
+static int last_row_index() {
     int wau;
 
     for (wau = 0; wau < LAST_ROW_COUNT; wau++)
@@ -173,13 +164,11 @@ static int g_choose_target = 0;
 static int g_choose_step = 0;
 static int g_choose_wait = 0;
 
-static int choose_roulette_running(void)
-{
+static int choose_roulette_running() {
     return g_choose_roulette;
 }
 
-static void open_character_from_menu(int character)
-{
+static void open_character_from_menu(int character) {
     g_cursor = character;
     g_choose_column = character % COLS;
     SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CONFIRM);
@@ -188,8 +177,7 @@ static void open_character_from_menu(int character)
 }
 
 /* A character for the cursor to jump to on the way: not the one it is on, nor the pick. */
-static int random_other_character(void)
-{
+static int random_other_character() {
     /* Before the first jump the cursor is on Random, not on a character, so only the pick is left out. */
     int on_grid = g_cursor >= 0 && g_cursor < STS_NUM_CHARACTERS && g_cursor != g_choose_target;
     int character = (int)sts_rng_below(&g_choose_rng, (uint32_t)(STS_NUM_CHARACTERS - 1 - on_grid));
@@ -204,8 +192,7 @@ static int random_other_character(void)
     return character;
 }
 
-static void choose_random_character(void)
-{
+static void choose_random_character() {
     LARGE_INTEGER ticks;
 
     QueryPerformanceCounter(&ticks);
@@ -231,8 +218,7 @@ static void choose_random_character(void)
     g_dirty = 1;
 }
 
-void choose_tick(void)
-{
+void choose_tick() {
     if (!g_choose_roulette || g_state != ST_CHOOSE) {
         g_choose_roulette = 0;
         return;
@@ -257,8 +243,7 @@ void choose_tick(void)
 }
 
 /* While it runs: confirm goes straight to the pick, cancel stops on the character under the cursor. */
-static void on_choose_roulette_event(screen_event event)
-{
+static void on_choose_roulette_event(screen_event event) {
     if (event == EV_CONFIRM) {
         g_choose_roulette = 0;
         open_character_from_menu(g_choose_target);
@@ -272,8 +257,7 @@ static void on_choose_roulette_event(screen_event event)
 
 /* The row the cursor is on: 0 for the player switch, then the character rows, then Settings and the
  * gallery. */
-static int choose_row(void)
-{
+static int choose_row() {
     if (g_cursor == CHOOSE_PLAYER)
         return 0;
     if (on_last_choose_row())
@@ -283,8 +267,7 @@ static int choose_row(void)
 
 /* Up and down go through the rows, wrapping round. The last row has Settings under the first column,
  * a random character under the middle one and the gallery under the last: the nearest is chosen. */
-static void move_choose_vertically(int direction)
-{
+static void move_choose_vertically(int direction) {
     int row = choose_row();
 
     if (row > 0 && row < CHOOSE_ROWS - 1)
@@ -300,8 +283,7 @@ static void move_choose_vertically(int direction)
 }
 
 /* The menu shows the other player's runs, if that player has a profile of their own. */
-static void switch_player(void)
-{
+static void switch_player() {
     int other = 1 - g_player;
 
     if (!player_available(other)) {
@@ -320,8 +302,7 @@ static void switch_player(void)
 
 /* Deletes a character's run from the character menu. Opening the character afterwards starts a new
  * draft. A run in use stops first, which puts the player's own deck back. */
-static void delete_run(int character)
-{
+static void delete_run(int character) {
     char path[MAX_PATH + 96];
 
     discard_run(character);
@@ -336,8 +317,61 @@ static void delete_run(int character)
     scan_saves();
 }
 
-void on_choose_event(screen_event event)
-{
+/* The player switch: left, right and confirm change player; the buttons for runs do nothing. Returns
+ * 1 if the event was for it. */
+static int on_player_switch_event(screen_event event) {
+    if (g_cursor != CHOOSE_PLAYER)
+        return 0;
+    if (event == EV_LEFT || event == EV_RIGHT || event == EV_CONFIRM) {
+        switch_player();
+        return 1;
+    }
+    return event == EV_ALT || event == EV_TOGGLE;
+}
+
+/* The last row has Settings, a random character and the gallery: left and right go between them,
+ * wrapping round, and the buttons for runs do nothing there. Going back up then lands on the column
+ * above the entry. Returns 1 if the event was for it. */
+static int on_last_row_event(screen_event event) {
+    if (!on_last_choose_row())
+        return 0;
+    if (event == EV_ALT || event == EV_TOGGLE)
+        return 1;
+    if (event != EV_LEFT && event != EV_RIGHT)
+        return 0;
+    int index = (last_row_index() + (event == EV_RIGHT ? 1 : LAST_ROW_COUNT - 1)) % LAST_ROW_COUNT;
+
+    g_cursor = g_last_row[index];
+    g_choose_column = g_last_row_column[index];
+    SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_MOVE);
+    g_error[0] = 0;
+    g_dirty = 1;
+    return 1;
+}
+
+/* Confirm opens what the cursor is on: an entry of the last row, or a character. */
+static void confirm_choice() {
+    if (g_cursor == CHOOSE_SETTINGS) {
+        open_settings();
+        return;
+    }
+    if (g_cursor == CHOOSE_GALLERY) {
+        open_gallery();
+        return;
+    }
+    if (g_cursor == CHOOSE_RANDOM) {
+        if (g_data_ok && !blocking_mod())
+            choose_random_character();
+        return;
+    }
+    if (g_data_ok && !blocking_mod()) {
+        SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CONFIRM);
+        open_character(g_cursor);
+    }
+    g_dirty = 1;
+}
+
+void on_choose_event(screen_event event) {
     if (g_choose_roulette) {
         on_choose_roulette_event(event);
         return;
@@ -350,28 +384,8 @@ void on_choose_event(screen_event event)
         }
         return;
     }
-    /* The player switch: left, right and confirm change player; the buttons for runs do nothing. */
-    if (g_cursor == CHOOSE_PLAYER && (event == EV_LEFT || event == EV_RIGHT || event == EV_CONFIRM)) {
-        switch_player();
+    if (on_player_switch_event(event) || on_last_row_event(event))
         return;
-    }
-    if (g_cursor == CHOOSE_PLAYER && (event == EV_ALT || event == EV_TOGGLE))
-        return;
-    /* The last row has Settings, a random character and the gallery: left and right go between them,
-     * wrapping round, and the buttons for runs do nothing there. Going back up then lands on the
-     * column above the entry. */
-    if (on_last_choose_row() && (event == EV_ALT || event == EV_TOGGLE))
-        return;
-    if (on_last_choose_row() && (event == EV_LEFT || event == EV_RIGHT)) {
-        int index = (last_row_index() + (event == EV_RIGHT ? 1 : LAST_ROW_COUNT - 1)) % LAST_ROW_COUNT;
-
-        g_cursor = g_last_row[index];
-        g_choose_column = g_last_row_column[index];
-        SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_MOVE);
-        g_error[0] = 0;
-        g_dirty = 1;
-        return;
-    }
     switch (event) {
     /* Left and right wrap around within a row, as up and down do within a column. */
     case EV_LEFT:  g_cursor = g_cursor - g_cursor % COLS + (g_cursor % COLS + COLS - 1) % COLS; break;
@@ -379,24 +393,7 @@ void on_choose_event(screen_event event)
     case EV_UP:    move_choose_vertically(-1); break;
     case EV_DOWN:  move_choose_vertically(1); break;
     case EV_CONFIRM:
-        if (g_cursor == CHOOSE_SETTINGS) {
-            open_settings();
-            return;
-        }
-        if (g_cursor == CHOOSE_GALLERY) {
-            open_gallery();
-            return;
-        }
-        if (g_cursor == CHOOSE_RANDOM) {
-            if (g_data_ok && !blocking_mod())
-                choose_random_character();
-            return;
-        }
-        if (g_data_ok && !blocking_mod()) {
-            SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CONFIRM);
-            open_character(g_cursor);
-        }
-        g_dirty = 1;
+        confirm_choice();
         return;
     case EV_CANCEL:
         SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CANCEL);
@@ -421,8 +418,7 @@ void on_choose_event(screen_event event)
 
 /* What a character's run is doing, under its name on the main menu, and the colour to show it in.
  * Empty for a character with no run. */
-static void run_status(int character, char (&out)[128], unsigned *color)
-{
+static void run_status(int character, char (&out)[128], unsigned *color) {
     out[0] = 0;
     *color = COLOR_WHITE;
     if (!g_saved[character].exists)
@@ -431,7 +427,8 @@ static void run_status(int character, char (&out)[128], unsigned *color)
         format_text(out, tr("Rules changed"));
         *color = COLOR_RED;
     } else if (g_saved[character].phase == STS_PHASE_DRAFT) {
-        format_text(out, tr("Draft %d/%d"), g_saved[character].picks, sts_settings_draft_length(&g_settings, character));
+        format_text(out, tr("Draft %d/%d"), g_saved[character].picks,
+                    sts_settings_draft_length(&g_settings, character));
         *color = COLOR_GOLD;
     } else if (g_saved[character].phase == STS_PHASE_REWARD) {
         format_text(out, tr("Reward waiting"));
@@ -448,8 +445,7 @@ static void run_status(int character, char (&out)[128], unsigned *color)
     }
 }
 
-void choose_rebuild(void)
-{
+void choose_rebuild() {
     int character;
     char line[128];
 
@@ -465,7 +461,8 @@ void choose_rebuild(void)
         return;
     }
     add_label(choose_roulette_running() ? tr("Slay the Scarlet: a choice overflowing with romance")
-                                        : tr("Slay the Scarlet: choose a character"), big_font(), 20, 16, 600, 30, COLOR_WHITE);
+                                        : tr("Slay the Scarlet: choose a character"),
+              big_font(), 20, 16, 600, 30, COLOR_WHITE);
     if (g_settings.seed[0]) {
         format_text(line, tr("Currently set seed: %s."), g_settings.seed);
         add_label(line, small_font(), 20, 396, 600, 20, COLOR_GOLD);
@@ -474,8 +471,10 @@ void choose_rebuild(void)
         add_label(tr("Starting decks are on."),
                   small_font(), 20, 396, 600, 20, COLOR_GOLD);   /* above three lines of key prompts */
     /* Whose runs these are: the selected player in gold, and their profile. */
-    add_label(tr("Player 1"), big_font(), CELL_X(0) + 6, CHOOSE_PLAYER_Y, 110, 26, g_player == 0 ? COLOR_GOLD : COLOR_GREY);
-    add_label(tr("Player 2"), big_font(), CELL_X(1) + 6, CHOOSE_PLAYER_Y, 110, 26, g_player == 1 ? COLOR_GOLD : COLOR_GREY);
+    add_label(tr("Player 1"), big_font(), CELL_X(0) + 6, CHOOSE_PLAYER_Y, 110, 26,
+              g_player == 0 ? COLOR_GOLD : COLOR_GREY);
+    add_label(tr("Player 2"), big_font(), CELL_X(1) + 6, CHOOSE_PLAYER_Y, 110, 26,
+              g_player == 1 ? COLOR_GOLD : COLOR_GREY);
     format_text(line, tr("Profile: %s"), player_profile_name(g_player));
     add_label(line, small_font(), CELL_X(2) + 6, CHOOSE_PLAYER_Y + 6, 350, 20, COLOR_GREY);
     add_label(tr("Settings"), big_font(), CHOOSE_SETTINGS_X + 6, CHOOSE_SETTINGS_Y + 4, 200, 26, COLOR_WHITE);
@@ -518,13 +517,13 @@ void choose_rebuild(void)
             format_text(line, tr("%s: open   %s: close"), BUTTON_A, BUTTON_B);
         else
             format_text(line, tr("%s: open   %s: close   %s twice: delete run"), BUTTON_A, BUTTON_B, BUTTON_C);
-        add_key_prompts(g_cursor == CHOOSE_PLAYER ? tr("Up/Down: choose   Left/Right: switch player") : tr("Arrows: choose"),
+        add_key_prompts(g_cursor == CHOOSE_PLAYER ? tr("Up/Down: choose   Left/Right: switch player")
+                                                  : tr("Arrows: choose"),
                         line, g_alt_armed ? COLOR_RED : COLOR_GREY, toggle, COLOR_GREY);
     }
 }
 
-void choose_draw(void)
-{
+void choose_draw() {
     if (blocking_mod())
         return;   /* only the warning: no cursor */
     if (g_cursor == CHOOSE_PLAYER)

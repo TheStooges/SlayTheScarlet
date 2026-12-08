@@ -73,6 +73,15 @@ typedef struct {
     int copies;
 } sts_offer;
 
+/* Whose offers and under which rules: what making or checking an offer needs. */
+typedef struct {
+    const sts_card_db *db;
+    int character;
+    const sts_deck *deck;                 /* the deck as it stands, before the offer is taken */
+    const sts_rules *rules;
+    const sts_offer_settings *settings;
+} sts_offer_context;
+
 /* Fills out with up to min(offer_count, max_out) offers for distinct cards. A card is
  * only eligible if at least copies_min of it fit; copies are then rolled between
  * copies_min and the most that fit, so a card close to a limit gets fewer copies. The
@@ -89,9 +98,7 @@ typedef struct {
  *
  * Returns the number of offers, which is less than requested when too few cards are
  * eligible and 0 when none are. Returns -1 for invalid arguments. */
-int sts_offer_generate(const sts_card_db *db, int character, const sts_deck *deck,
-                       const sts_rules *rules, const sts_offer_settings *settings,
-                       sts_rng *rng, sts_offer *out, int max_out);
+int sts_offer_generate(const sts_offer_context *context, sts_rng *rng, sts_offer *out, int max_out);
 
 /* As sts_offer_generate, for the reward after a match: the tier, and the total of copies over all
  * the offers, come from tier_roll (any number) instead of rng, so the two players of a match get the
@@ -101,15 +108,13 @@ int sts_offer_generate(const sts_card_db *db, int character, const sts_deck *dec
  * their offers, weighted by the copy odds, so 4/1/1 for one player can be 2/2/2 for the other. If a
  * player's cards cannot take that total (near the copy limit, or with fewer offers), theirs is the
  * nearest total they can take, the lower one if two are as near. Cards still come from rng. */
-int sts_offer_generate_rolled(const sts_card_db *db, int character, const sts_deck *deck,
-                              const sts_rules *rules, const sts_offer_settings *settings, uint32_t tier_roll,
-                              sts_rng *rng, sts_offer *out, int max_out);
+int sts_offer_generate_rolled(const sts_offer_context *context, uint32_t tier_roll, sts_rng *rng, sts_offer *out,
+                              int max_out);
 
 /* Returns 1 if the generator could have made this exact offer: used to check an offer made
  * earlier, such as one from a save, against the rules now. With rarity on, that includes the
  * card's tier having a weight. */
-int sts_offer_is_valid(const sts_card_db *db, int character, const sts_deck *deck,
-                       const sts_rules *rules, const sts_offer_settings *settings, const sts_offer *offer);
+int sts_offer_is_valid(const sts_offer_context *context, const sts_offer *offer);
 
 /* ---------- applying a taken offer ----------
  *

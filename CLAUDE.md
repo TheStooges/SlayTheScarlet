@@ -63,6 +63,10 @@ the copy limit or deck bounds), rather than rerolling on failure.
   functions rather than others reading and changing its globals.
 - **Readable names:** no one-letter names or cryptic abbreviations for variables, parameters or struct
   fields. The first loop index is `wau` (not `i`); `j` and `k` are fine as nested ones, and `id`, `db` and `ok` are fine as words.
+- **Layout:** an opening brace goes on the same line as what it opens, a function's declaration
+  included (`int f(void) {`). Lines are at most 120 characters; wrap code before `&&`/`||` or between
+  arguments, with continuation lines aligned after the opening parenthesis, and wrap comments at about
+  105.
 - **ASCII only** in every file (source, comments, docs, ini, CMake): no em dashes, curly quotes, arrows
   or math symbols. The developer's Japanese-locale Windows misreads UTF-8 as Shift-JIS and shows
   garbled text, and MSVC reads source files in the system code page. The one exception, by
@@ -136,6 +140,11 @@ include path. A new source file goes in the CMake list in `mod/CMakeLists.txt`, 
 again for the translation test to see it.
 
 Keep `core/` free of game dependencies so the logic can be developed and tested without the game.
+`core/` and `tests/` are C17, written C99-style (declarations at first use, loop counters in the
+`for`); no VLAs, as MSVC has none. `mod/` is C++17 and includes the `core/` headers, so those
+headers must also be valid C++17: no designated initialisers, compound literals, `restrict` or
+`_Static_assert` in them (fine in `.c` files). Only the MSVC build compiles them as C++, so a slip
+passes the clang tests.
 Use integer maths for anything that could affect a match (determinism across machines).
 
 ## Netplay rules (critical)

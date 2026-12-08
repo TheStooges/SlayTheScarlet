@@ -18,11 +18,11 @@ int roulette_gap(int step);
  * roulette is off in the settings or there is nothing to choose between. */
 int roulette_start(const sts_offer *offers, int count, int target);
 /* Once a frame while it runs. Returns 1 once it has landed and paused on the pick. */
-int roulette_tick(void);
+int roulette_tick();
 /* Confirm skips to the pick: returns 1 if the event ended it. */
 int roulette_skip(screen_event event);
 /* The offer it lands on, and the offers it runs through (which may be ones no longer on offer). */
-int roulette_target(void);
+int roulette_target();
 const sts_offer *roulette_offers(int *count);
 
 /* After a reward that took cards out at random: before is the deck as it was, the run's deck the new
@@ -30,11 +30,11 @@ const sts_offer *roulette_offers(int *count);
  * the roulette). Returns 0 if there is nothing to show, or the roulette setting is off. */
 int sweep_prepare(const sts_deck *before, const deck_change *removed, int removed_count, uint16_t incoming);
 /* 1 while a sweep is set up and has not started. */
-int sweep_waiting(void);
-void sweep_forget(void);
-void sweep_start(void);
+int sweep_waiting();
+void sweep_forget();
+void sweep_start();
 /* Once a frame while it runs. Returns 1 once it is over, with the run's new deck back in place. */
-int sweep_tick(void);
+int sweep_tick();
 /* Confirm skips to the end: returns 1 if the event ended it. */
 int sweep_skip(screen_event event);
 /* Whether the card at this place of the deck could have left: the others are drawn dimmed. */

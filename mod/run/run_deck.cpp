@@ -14,8 +14,7 @@
  * used until the player decides what to do about it. -1 if there is no such run. */
 static int g_rules_changed_character = -1;
 
-void ids_text(char *out, size_t size, SokuLib::Dequeue<unsigned short> &deque)
-{
+void ids_text(char *out, size_t size, SokuLib::Dequeue<unsigned short> &deque) {
     size_t offset = 0;
     int wau;
 
@@ -35,27 +34,24 @@ static int g_slot_differs = 0;
 static sts_deck g_real_deck;
 static int g_have_real_deck = 0;
 
-SokuLib::Profile &player_profile(int player)
-{
+SokuLib::Profile &player_profile(int player) {
     return player == 1 ? SokuLib::profile2 : SokuLib::profile1;
 }
 
-int run_deck_slot(void)
-{
+int run_deck_slot() {
     return g_settings.run_deck >= 1 && g_settings.run_deck <= 4 ? g_settings.run_deck - 1 : 0;
 }
 
 /* The slot the selected player's run deck is in: the setting when it was written. */
 static int g_active_slot = 0;
 
-static SokuLib::Dequeue<unsigned short> &active_slot(void)
-{
+static SokuLib::Dequeue<unsigned short> &active_slot() {
     return player_profile(g_player).cards[g_active_character][g_active_slot];
 }
 
-int deck_is_active(const unsigned short *ids, int count)
-{
-    static sts_deck given, expected;
+int deck_is_active(const unsigned short *ids, int count) {
+    static sts_deck given;
+    static sts_deck expected;
     int wau;
 
     if (!g_active || count != g_active_deck.count)
@@ -69,8 +65,7 @@ int deck_is_active(const unsigned short *ids, int count)
     return memcmp(given.ids, expected.ids, (size_t)count * 2) == 0;
 }
 
-static int slot_holds_active_deck(void)
-{
+static int slot_holds_active_deck() {
     auto &slot = active_slot();
     int wau;
 
@@ -83,8 +78,7 @@ static int slot_holds_active_deck(void)
 }
 
 /* Same size only: nothing is allocated, so nothing can go wrong with the game's heap. */
-static int write_active_deck(char *why, size_t why_size)
-{
+static int write_active_deck(char *why, size_t why_size) {
     auto &slot = active_slot();
     int wau;
 
@@ -106,8 +100,7 @@ static int write_active_deck(char *why, size_t why_size)
  * deck from profile memory, shows the run deck and saves it over the player's real deck in their
  * .pf. InfiniteDecks replaces the four deck slots with a list of decks, so a run deck written into
  * a slot could not be chosen. Nothing goes into memory while one of these is loaded. */
-const char *blocking_mod(void)
-{
+const char *blocking_mod() {
     static const char *const names[] = { "EasyDecks", "InfiniteDecks" };
     size_t wau;
 
@@ -121,8 +114,7 @@ const char *blocking_mod(void)
     return NULL;
 }
 
-static void remember_real_deck(void)
-{
+static void remember_real_deck() {
     auto &slot = active_slot();
     int wau;
 
@@ -133,8 +125,7 @@ static void remember_real_deck(void)
 }
 
 /* Puts the player's deck back, unless the game has already reloaded it. */
-static void restore_real_deck(void)
-{
+static void restore_real_deck() {
     auto &slot = active_slot();
     int wau;
 
@@ -158,9 +149,9 @@ static int g_gallery_state_loaded = 0;
 
 /* Writes a state into folder\state.txt, making the folders first. A new file replaces the old one in
  * one step, so a failed write cannot leave half a file. */
-static void write_state_into(const sts_state *state, const char *folder)
-{
-    char path[MAX_PATH + 96], temporary[MAX_PATH + 104];
+static void write_state_into(const sts_state *state, const char *folder) {
+    char path[MAX_PATH + 96];
+    char temporary[MAX_PATH + 104];
     static char text[STS_STATE_TEXT_MAX];
     size_t length = sts_state_serialize(state, text, sizeof text);
     FILE *file;
@@ -183,8 +174,7 @@ static void write_state_into(const sts_state *state, const char *folder)
     }
 }
 
-static void read_state_from(sts_state *state, const char *folder)
-{
+static void read_state_from(sts_state *state, const char *folder) {
     char path[MAX_PATH + 96];
     size_t length = 0;
     char *text;
@@ -199,16 +189,14 @@ static void read_state_from(sts_state *state, const char *folder)
     free(text);
 }
 
-static void write_state_file(void)
-{
+static void write_state_file() {
     char folder[MAX_PATH + 80];
 
     player_runs_folder(folder, sizeof folder);
     write_state_into(&g_saved_state, folder);
 }
 
-static void load_state_file(void)
-{
+static void load_state_file() {
     char folder[MAX_PATH + 80];
 
     if (g_saved_state_loaded)
@@ -218,21 +206,18 @@ static void load_state_file(void)
     read_state_from(&g_saved_state, folder);
 }
 
-static void gallery_folder(char *out, size_t size)
-{
+static void gallery_folder(char *out, size_t size) {
     format_bounded(out, size, "%s" RUNS_FOLDER, g_dir);
 }
 
-static void write_gallery_state(void)
-{
+static void write_gallery_state() {
     char folder[MAX_PATH + 16];
 
     gallery_folder(folder, sizeof folder);
     write_state_into(&g_gallery_state, folder);
 }
 
-static void load_gallery_state(void)
-{
+static void load_gallery_state() {
     char folder[MAX_PATH + 16];
 
     if (g_gallery_state_loaded)
@@ -243,16 +228,15 @@ static void load_gallery_state(void)
 }
 
 /* The set a card counts in: its character's, or the system cards'. */
-static int found_set(int character, uint16_t id)
-{
+static int found_set(int character, uint16_t id) {
     const sts_card *card = sts_card_db_find(&g_db, character, id);
 
     return card && card->type == STS_CARD_SYSTEM ? STS_STATE_FOUND_SYSTEM : character;
 }
 
-static int add_offers_found(int character, const sts_offer *offers, int count)
-{
-    int changed = 0, wau;
+static int add_offers_found(int character, const sts_offer *offers, int count) {
+    int changed = 0;
+    int wau;
 
     for (wau = 0; wau < count; wau++)
         changed |= sts_state_add_found(&g_gallery_state, found_set(character, offers[wau].id), offers[wau].id);
@@ -261,8 +245,7 @@ static int add_offers_found(int character, const sts_offer *offers, int count)
 
 /* The offers on screen, and with offer_pick random the ones the pick was made from, which the roulette
  * runs through. */
-static int add_run_offers_found(const sts_run *run)
-{
+static int add_run_offers_found(const sts_run *run) {
     if (run->character < 0 || run->character >= STS_NUM_CHARACTERS)
         return 0;
     return add_offers_found(run->character, run->offers, run->offer_count)
@@ -270,9 +253,9 @@ static int add_run_offers_found(const sts_run *run)
 }
 
 /* A starting deck's cards count as found too, as they are never offered. */
-static int add_deck_found(int character, const sts_deck *deck)
-{
-    int changed = 0, wau;
+static int add_deck_found(int character, const sts_deck *deck) {
+    int changed = 0;
+    int wau;
 
     if (character < 0 || character >= STS_NUM_CHARACTERS)
         return 0;
@@ -281,33 +264,25 @@ static int add_deck_found(int character, const sts_deck *deck)
     return changed;
 }
 
-void note_found_deck(int character, const sts_deck *deck)
-{
+void note_found_deck(int character, const sts_deck *deck) {
     load_gallery_state();
     if (add_deck_found(character, deck))
         write_gallery_state();
 }
 
-void note_found_offers(const sts_run *run)
-{
+void note_found_offers(const sts_run *run) {
     load_gallery_state();
     if (add_run_offers_found(run))
         write_gallery_state();
 }
 
-void note_found_from_saves(void)
-{
+/* The cards found in the selected player's saved runs. Returns 1 if any were new. */
+static int note_found_in_runs() {
     static sts_run run;
     char path[MAX_PATH + 96];
-    int character, changed = 0, player, selected = g_player;
+    int changed = 0;
 
-    load_gallery_state();
-    /* Both players' runs: whichever profile they are on. */
-    for (player = 0; player < RUN_PLAYERS; player++) {
-        if (!player_available(player))
-            continue;
-        select_player(player);
-    for (character = 0; character < STS_NUM_CHARACTERS; character++) {
+    for (int character = 0; character < STS_NUM_CHARACTERS; character++) {
         if (!run_file_exists(character))
             continue;
         run_path(path, sizeof path, character);
@@ -325,56 +300,63 @@ void note_found_from_saves(void)
                 changed |= add_deck_found(character, &deck);
         }
     }
+    return changed;
+}
+
+void note_found_from_saves() {
+    int changed = 0;
+    int selected = g_player;
+
+    load_gallery_state();
+    /* Both players' runs: whichever profile they are on. */
+    for (int player = 0; player < RUN_PLAYERS; player++) {
+        if (!player_available(player))
+            continue;
+        select_player(player);
+        changed |= note_found_in_runs();
     }
     select_player(selected);
     if (changed)
         write_gallery_state();
 }
 
-int gallery_unlocked(void)
-{
+int gallery_unlocked() {
     load_gallery_state();
     return g_gallery_state.gallery_unlocked;
 }
 
-void unlock_gallery(void)
-{
+void unlock_gallery() {
     load_gallery_state();
     g_gallery_state.gallery_unlocked = 1;
     write_gallery_state();
     slog("the gallery was unlocked");
 }
 
-int card_found(int character, uint16_t id)
-{
+int card_found(int character, uint16_t id) {
     load_gallery_state();
     if (character < 0)
         return sts_state_found(&g_gallery_state, STS_STATE_FOUND_SYSTEM, id);
     return sts_state_found(&g_gallery_state, found_set(character, id), id);
 }
 
-static void save_active_file(void)
-{
+static void save_active_file() {
     load_state_file();
     g_saved_state.active = g_active ? g_active_character : -1;
     write_state_file();
 }
 
-int restart_count(int character, uint32_t rules_hash)
-{
+int restart_count(int character, uint32_t rules_hash) {
     load_state_file();
     return sts_state_restarts(&g_saved_state, character, rules_hash);
 }
 
-void count_restart(int character, uint32_t rules_hash)
-{
+void count_restart(int character, uint32_t rules_hash) {
     load_state_file();
     sts_state_add_restart(&g_saved_state, character, rules_hash);
     write_state_file();
 }
 
-void deactivate_run_deck(void)
-{
+void deactivate_run_deck() {
     if (!g_active)
         return;
     restore_real_deck();
@@ -385,8 +367,7 @@ void deactivate_run_deck(void)
 }
 
 /* Starts using g_run's deck, or updates the deck in use after a reward. */
-int activate_run_deck(void)
-{
+int activate_run_deck() {
     char why[96] = "";
     int fresh = !g_active || g_active_character != g_run.character;
 
@@ -422,36 +403,31 @@ int activate_run_deck(void)
     }
     save_active_file();
     g_rules_changed_character = -1;
-    slog("player %d using run deck for character %d, slot %d, %d cards", g_player + 1, g_active_character, g_active_slot,
-         g_active_deck.count);
+    slog("player %d using run deck for character %d, slot %d, %d cards", g_player + 1, g_active_character,
+         g_active_slot, g_active_deck.count);
     return 1;
 }
 
-int run_deck_in_use(void)
-{
+int run_deck_in_use() {
     return g_active && g_active_character == g_run.character;
 }
 
-int run_deck_character(void)
-{
+int run_deck_character() {
     return g_active ? g_active_character : -1;
 }
 
-int run_deck_cards(sts_deck *out)
-{
+int run_deck_cards(sts_deck *out) {
     if (!g_active)
         return 0;
     *out = g_active_deck;
     return 1;
 }
 
-int rules_changed_character(void)
-{
+int rules_changed_character() {
     return g_rules_changed_character;
 }
 
-void forget_rules_changed(int character)
-{
+void forget_rules_changed(int character) {
     if (g_rules_changed_character != character)
         return;
     g_rules_changed_character = -1;
@@ -459,8 +435,7 @@ void forget_rules_changed(int character)
 }
 
 /* Goes back to the run the selected player's profile had in use last time the game was open. */
-static void resume_active_run(void)
-{
+static void resume_active_run() {
     char path[MAX_PATH + 96];
     int character = -1;
 
@@ -510,8 +485,7 @@ static void resume_active_run(void)
 
 /* New settings changed the rules of the run in use. As at start-up, the player's own deck goes back
  * and state.txt keeps naming the run, so it comes back if the rules are changed back. */
-void suspend_run_deck_for_rules(void)
-{
+void suspend_run_deck_for_rules() {
     if (!g_active)
         return;
     restore_real_deck();
@@ -521,8 +495,7 @@ void suspend_run_deck_for_rules(void)
     slog("the new settings changed the rules of the run for character %d, so it is no longer used", g_active_character);
 }
 
-void note_slot_change(const char *where)
-{
+void note_slot_change(const char *where) {
     if (!g_active)
         return;
     if (slot_holds_active_deck()) {
@@ -536,8 +509,7 @@ void note_slot_change(const char *where)
     }
 }
 
-void keep_run_deck_in_place(const char *where)
-{
+void keep_run_deck_in_place(const char *where) {
     char why[96] = "";
 
     if (!g_active)
@@ -564,10 +536,12 @@ int g_player = 0;
 static char g_profile_keys[RUN_PLAYERS][PROFILE_KEY_SIZE];
 static int g_resumed[RUN_PLAYERS];
 
-static void profile_key(int player, char *out)
-{
-    const char *file = "", *name, *character;
-    size_t length, used = 0;
+static void profile_key(int player, char *out) {
+    const char *file = "";
+    const char *name;
+    const char *character;
+    size_t length;
+    size_t used = 0;
     int replaced = 0;
 
     __try {
@@ -587,8 +561,9 @@ static void profile_key(int player, char *out)
         length -= 3;
     for (; length > 0 && used < PROFILE_KEY_SIZE - 12; name++, length--) {
         char letter = *name;
-        int allowed = (letter >= 'a' && letter <= 'z') || (letter >= 'A' && letter <= 'Z') || (letter >= '0' && letter <= '9')
-            || letter == ' ' || letter == '-' || letter == '_' || letter == '(' || letter == ')' || letter == '.';
+        int allowed = (letter >= 'a' && letter <= 'z') || (letter >= 'A' && letter <= 'Z')
+            || (letter >= '0' && letter <= '9') || letter == ' ' || letter == '-' || letter == '_' || letter == '('
+            || letter == ')' || letter == '.';
 
         out[used++] = allowed ? letter : '_';
         replaced |= !allowed;
@@ -600,25 +575,23 @@ static void profile_key(int player, char *out)
     }
     out[used] = 0;
     if (replaced || length > 0)
-        format_bounded(out + used, PROFILE_KEY_SIZE - used, "-%08x", (unsigned)sts_fnv1a(STS_FNV_START, file, strlen(file)));
+        format_bounded(out + used, PROFILE_KEY_SIZE - used, "-%08x",
+                       (unsigned)sts_fnv1a(STS_FNV_START, file, strlen(file)));
 }
 
-static const char *player_key(int player)
-{
+static const char *player_key(int player) {
     if (!g_profile_keys[player][0])
         profile_key(player, g_profile_keys[player]);
     return g_profile_keys[player];
 }
 
-int player_available(int player)
-{
+int player_available(int player) {
     if (player == 0)
         return 1;
     return player == 1 && _stricmp(player_key(0), player_key(1)) != 0;
 }
 
-const char *player_profile_name(int player)
-{
+const char *player_profile_name(int player) {
     __try {
         return (const char *)player_profile(player).name;
     }
@@ -627,22 +600,27 @@ const char *player_profile_name(int player)
     }
 }
 
-void player_runs_folder(char *out, size_t size)
-{
+void player_runs_folder(char *out, size_t size) {
     format_bounded(out, size, "%s" RUNS_FOLDER "%s\\", g_dir, player_key(g_player));
 }
 
 /* Each player's values while the other is selected. */
 typedef struct {
-    int active, active_character, active_slot, slot_differs, rules_changed_character, have_real_deck, state_loaded;
-    sts_deck active_deck, real_deck;
+    int active;
+    int active_character;
+    int active_slot;
+    int slot_differs;
+    int rules_changed_character;
+    int have_real_deck;
+    int state_loaded;
+    sts_deck active_deck;
+    sts_deck real_deck;
     sts_state state;
 } player_values;
 static player_values g_stored[RUN_PLAYERS];
 static int g_stored_ready = 0;
 
-static void put_away(player_values *values)
-{
+static void put_away(player_values *values) {
     values->active = g_active;
     values->active_character = g_active_character;
     values->active_slot = g_active_slot;
@@ -655,8 +633,7 @@ static void put_away(player_values *values)
     values->state = g_saved_state;
 }
 
-static void bring_back(const player_values *values)
-{
+static void bring_back(const player_values *values) {
     g_active = values->active;
     g_active_character = values->active_character;
     g_active_slot = values->active_slot;
@@ -669,8 +646,7 @@ static void bring_back(const player_values *values)
     g_saved_state = values->state;
 }
 
-void select_player(int player)
-{
+void select_player(int player) {
     int wau;
 
     if (player < 0 || player >= RUN_PLAYERS || player == g_player)
@@ -690,8 +666,7 @@ void select_player(int player)
 
 /* A player whose profile changed (at the profile menu) starts afresh with that profile's runs. The game
  * has loaded the new profile's decks into memory, so there is no real deck to put back. */
-static void forget_player(int player)
-{
+static void forget_player(int player) {
     select_player(player);
     if (g_active)
         slog("player %d changed profile, so their run is no longer in use", player + 1);
@@ -703,9 +678,9 @@ static void forget_player(int player)
     g_resumed[player] = 0;
 }
 
-void players_on_title_frame(void)
-{
-    int selected = g_player, player;
+void players_on_title_frame() {
+    int selected = g_player;
+    int player;
 
     for (player = 0; player < RUN_PLAYERS; player++) {
         char key[PROFILE_KEY_SIZE];
@@ -740,9 +715,9 @@ void players_on_title_frame(void)
     select_player(selected);
 }
 
-void move_run_decks_to_setting(void)
-{
-    int selected = g_player, player;
+void move_run_decks_to_setting() {
+    int selected = g_player;
+    int player;
     char why[96] = "";
 
     for (player = 0; player < RUN_PLAYERS; player++) {

@@ -2,15 +2,12 @@
 #include "test_util.h"
 #include "state.h"
 
-static int states_equal(const sts_state *first, const sts_state *second)
-{
-    int wau;
-
+static int states_equal(const sts_state *first, const sts_state *second) {
     if (first->active != second->active || first->count != second->count
         || memcmp(first->found, second->found, sizeof first->found) != 0
         || first->gallery_unlocked != second->gallery_unlocked)
         return 0;
-    for (wau = 0; wau < first->count; wau++)
+    for (int wau = 0; wau < first->count; wau++)
         if (first->counts[wau].character != second->counts[wau].character
             || first->counts[wau].rules_hash != second->counts[wau].rules_hash
             || first->counts[wau].restarts != second->counts[wau].restarts)
@@ -19,18 +16,14 @@ static int states_equal(const sts_state *first, const sts_state *second)
 }
 
 /* Text given as a C string. */
-static int parse_text(const char *text, sts_state *out)
-{
+static int parse_text(const char *text, sts_state *out) {
     return sts_state_parse(text, strlen(text), out);
 }
 
-void test_state(void)
-{
-    static sts_state state, loaded;
+void test_state(void) {
+    static sts_state state;
+    static sts_state loaded;
     static char text[STS_STATE_TEXT_MAX];
-    size_t length;
-    int wau;
-
     sts_state_init(&state);
     CHECK(state.active == -1 && state.count == 0 && sts_state_restarts(&state, 3, 0x1234) == 0);
 
@@ -45,7 +38,7 @@ void test_state(void)
 
     /* Round trip. */
     state.active = 7;
-    length = sts_state_serialize(&state, text, sizeof text);
+    size_t length = sts_state_serialize(&state, text, sizeof text);
     CHECK(length > 0 && sts_state_parse(text, length, &loaded) && states_equal(&state, &loaded));
     state.active = -1;
     length = sts_state_serialize(&state, text, sizeof text);
@@ -53,14 +46,14 @@ void test_state(void)
 
     /* Full: the least recently counted is forgotten, and the whole state still fits. */
     sts_state_init(&state);
-    for (wau = 0; wau < STS_STATE_COUNTS_MAX; wau++)
+    for (int wau = 0; wau < STS_STATE_COUNTS_MAX; wau++)
         sts_state_add_restart(&state, wau % 20, (uint32_t)wau);
     sts_state_add_restart(&state, 0, 0);   /* counted again, so now the most recent */
     sts_state_add_restart(&state, 19, 0xFFFFFFFFu);
     CHECK(state.count == STS_STATE_COUNTS_MAX);
     CHECK(sts_state_restarts(&state, 0, 0) == 2 && sts_state_restarts(&state, 1, 1) == 0);
     CHECK(sts_state_restarts(&state, 19, 0xFFFFFFFFu) == 1);
-    for (wau = 0; wau < STS_STATE_COUNTS_MAX; wau++)
+    for (int wau = 0; wau < STS_STATE_COUNTS_MAX; wau++)
         state.counts[wau].restarts = 1000000000;
     state.active = 19;
     length = sts_state_serialize(&state, text, sizeof text);
@@ -95,7 +88,7 @@ void test_state(void)
     CHECK(length > 0 && sts_state_parse(text, length, &loaded) && states_equal(&state, &loaded));
     CHECK(strstr(text, "found 3\n0 100 219\n19 255\n20 0 20\n") != NULL);
     /* Every card of every set found still fits. */
-    for (wau = 0; wau < STS_STATE_FOUND_SETS * STS_STATE_CARD_IDS; wau++)
+    for (int wau = 0; wau < STS_STATE_FOUND_SETS * STS_STATE_CARD_IDS; wau++)
         sts_state_add_found(&state, wau / STS_STATE_CARD_IDS, (unsigned)(wau % STS_STATE_CARD_IDS));
     length = sts_state_serialize(&state, text, sizeof text);
     CHECK(length > 0 && sts_state_parse(text, length, &loaded) && states_equal(&state, &loaded));

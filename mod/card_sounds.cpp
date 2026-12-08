@@ -38,8 +38,7 @@ static int g_outcome = 0;       /* which of the card's outcomes, for a card whos
 static unsigned g_turns[STS_SOUNDS_MAX_ROWS];
 static sts_sound_play g_fallback;
 
-static int load_table(void)
-{
+static int load_table() {
     size_t length = 0;
     const char *text;
     int err_line = 0;
@@ -64,11 +63,11 @@ static int load_table(void)
     return 1;
 }
 
-static int sound_handle(int folder, int number)
-{
+static int sound_handle(int folder, int number) {
     char path[64];
     const char *name = sts_sound_folder_name(folder);
-    int handle = 0, wau;
+    int handle = 0;
+    int wau;
 
     for (wau = 0; wau < g_loaded_count; wau++)
         if (g_loaded[wau].folder == folder && g_loaded[wau].number == number)
@@ -90,30 +89,25 @@ static int sound_handle(int folder, int number)
     return handle;
 }
 
-int card_sounds_on(void)
-{
+int card_sounds_on() {
     return g_settings.card_sounds != STS_CARD_SOUNDS_OFF;
 }
 
-int card_sounds_automatic(void)
-{
+int card_sounds_automatic() {
     return g_settings.card_sounds == STS_CARD_SOUNDS_AUTOMATIC;
 }
 
-static const sts_sound_row *card_sound_row(int owner, uint16_t id)
-{
+static const sts_sound_row *card_sound_row(int owner, uint16_t id) {
     if (!load_table())
         return NULL;
     return sts_sounds_find(&g_table, owner, id);
 }
 
-static const sts_sound_play *card_sound_plays(const sts_sound_row *row, int outcome)
-{
+static const sts_sound_play *card_sound_plays(const sts_sound_row *row, int outcome) {
     return &g_table.plays[row->first[outcome]];
 }
 
-void card_sounds_start(int owner, uint16_t id, int type, int delay, int outcomes_in_turn)
-{
+void card_sounds_start(int owner, uint16_t id, int type, int delay, int outcomes_in_turn) {
     const sts_sound_row *row = card_sound_row(owner, id);
     int wau;
 
@@ -145,8 +139,7 @@ void card_sounds_start(int owner, uint16_t id, int type, int delay, int outcomes
     g_elapsed = -1;
 }
 
-void card_sounds_stop(void)
-{
+void card_sounds_stop() {
     g_plays = NULL;
     g_play_count = 0;
     g_elapsed = -1;
@@ -170,13 +163,11 @@ static unsigned g_coin_last_press = 0;
 static int g_coin_quiet = 0;
 static unsigned g_coin_quiet_until = 0;
 
-static int cursor_place(void)
-{
+static int cursor_place() {
     return (int)g_state * 1000 + g_cursor;
 }
 
-int card_sounds_use_card(int owner, uint16_t id)
-{
+int card_sounds_use_card(int owner, uint16_t id) {
     if (owner != STS_SOUND_SYSTEM || id != COIN_ID)
         return 1;
     if (g_coin_quiet && g_frame < g_coin_quiet_until)
@@ -194,8 +185,7 @@ int card_sounds_use_card(int owner, uint16_t id)
     return 0;
 }
 
-void card_sounds_tick(void)
-{
+void card_sounds_tick() {
     int wau;
 
     g_frame++;
@@ -227,20 +217,21 @@ void card_sounds_tick(void)
 }
 
 /* The offer under the cursor on the draft and reward screens, so its sounds start when it changes. */
-static int g_offer_state = -1, g_offer_cursor = -1, g_offer_id = -1, g_offer_round = -1;
+static int g_offer_state = -1;
+static int g_offer_cursor = -1;
+static int g_offer_id = -1;
+static int g_offer_round = -1;
 
 /* One of the run character's cards plays after delay frames. Only the first of a card's outcomes:
  * Reisen's Elixir does not explode on an offer. */
-static void start_run_card_sounds(uint16_t id, int delay)
-{
+static void start_run_card_sounds(uint16_t id, int delay) {
     const sts_card *card = sts_card_db_find(&g_db, g_run.character, id);
 
     card_sounds_start(card && card->type == STS_CARD_SYSTEM ? STS_SOUND_SYSTEM : g_run.character, id,
                       card ? card->type : STS_CARD_SKILL, delay, 0);
 }
 
-void card_sounds_follow_offers(void)
-{
+void card_sounds_follow_offers() {
     int on_offers = card_sounds_on() && (g_state == ST_DRAFT || g_state == ST_REWARD) && g_cursor >= 0
         && g_cursor < g_run.offer_count;
     /* A new set of offers (the next pick, or the next reward) counts as a change even on the same card. */
@@ -269,16 +260,14 @@ void card_sounds_follow_offers(void)
 }
 
 /* With Use Card, as the run's card under the cursor would play, unless it is a coin pressed too often. */
-static void use_run_card(uint16_t id)
-{
+static void use_run_card(uint16_t id) {
     const sts_card *card = sts_card_db_find(&g_db, g_run.character, id);
 
     if (card_sounds_use_card(card && card->type == STS_CARD_SYSTEM ? STS_SOUND_SYSTEM : g_run.character, id))
         start_run_card_sounds(id, 0);
 }
 
-void card_sounds_play_under_cursor(void)
-{
+void card_sounds_play_under_cursor() {
     if (!card_sounds_on() || g_cursor < 0)
         return;
     if ((g_state == ST_DRAFT || g_state == ST_REWARD) && g_cursor < g_run.offer_count)
@@ -287,8 +276,7 @@ void card_sounds_play_under_cursor(void)
         use_run_card(g_run.deck.ids[g_cursor]);
 }
 
-void play_common_sound(int number)
-{
+void play_common_sound(int number) {
     int handle;
 
     handle = sound_handle(STS_SOUND_COMMON, number);
@@ -296,8 +284,7 @@ void play_common_sound(int number)
         SOUND_MANAGER->playSound(handle);
 }
 
-void card_sounds_release(void)
-{
+void card_sounds_release() {
     int wau;
 
     card_sounds_stop();

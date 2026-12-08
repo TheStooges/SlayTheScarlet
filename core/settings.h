@@ -64,8 +64,9 @@ typedef struct {
 
 typedef struct {
     sts_rules rules;
-    /* The draft adds one copy per pick until the deck holds size_min cards (rewards may grow it
-     * towards size_max later): mode is always ADD and copies always 1. Only the offers, card types and their weights can be set. */
+    /* The draft adds one copy per pick until the deck holds size_min cards (rewards may grow it towards
+     * size_max later): mode is always ADD and copies always 1. Only the offers, card types and their
+     * weights can be set. */
     sts_offer_settings draft;
     sts_offer_settings reward;
     /* The most rare cards a draft may bring in, -1 for no limit: once the deck holds this many beyond
@@ -217,10 +218,10 @@ int sts_settings_get(const sts_settings *settings, const char *section, const ch
 /* Sets a setting from text as the file would hold it. A bad value changes nothing. */
 sts_settings_status sts_settings_set(sts_settings *settings, const char *section, const char *key, const char *value);
 
-/* Moves a setting to its next value (direction 1) or previous one (-1): numbers by one within the
- * range the screen offers (fewest copies up to most copies, and most copies from fewest copies up
- * to copy_limit; random_chance by 25, onto the next multiple of 25), choices in order and wrapping round. Returns 0 for an unknown setting. Does not
- * validate. */
+/* Moves a setting to its next value (direction 1) or previous one (-1): numbers by one within the range
+ * the screen offers (fewest copies up to most copies, and most copies from fewest copies up to
+ * copy_limit; random_chance by 25, onto the next multiple of 25), choices in order and wrapping round.
+ * Returns 0 for an unknown setting. Does not validate. */
 int sts_settings_step(sts_settings *settings, const char *section, const char *key, int direction);
 
 /* The rule settings one by one, for a run to save the rules it was made under: every setting except

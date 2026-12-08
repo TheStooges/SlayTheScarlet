@@ -4,16 +4,14 @@
 static char g_text[512];
 
 /* Adds copies of a card to a starter list. */
-static void add_to_list(sts_starter_list *list, uint16_t id, int copies)
-{
+static void add_to_list(sts_starter_list *list, uint16_t id, int copies) {
     while (copies-- > 0 && list->count < STS_STARTER_MAX)
         list->ids[list->count++] = id;
 }
 
 /* Fills a starter list up to count cards, 4 copies of each new card, so no card goes over the copy
  * limit. */
-static void fill_list(sts_starter_list *list, int count)
-{
+static void fill_list(sts_starter_list *list, int count) {
     int wau;
 
     for (wau = list->count; wau < count && wau < STS_STARTER_MAX; wau++)
@@ -21,9 +19,9 @@ static void fill_list(sts_starter_list *list, int count)
     list->count = wau;
 }
 
-static void test_settings_defaults(void)
-{
-    sts_settings settings, defaults;
+static void test_settings_defaults(void) {
+    sts_settings settings;
+    sts_settings defaults;
     int line = 0;
 
     /* The defaults are legal, and the shipped file states exactly the defaults. */
@@ -43,8 +41,7 @@ static void test_settings_defaults(void)
     CHECK(settings.rules.deck_max == 30 && settings.rules.deck_min == 20);
 }
 
-static void test_settings_every_key(void)
-{
+static void test_settings_every_key(void) {
     sts_settings settings;
     int line = 0;
 
@@ -55,7 +52,8 @@ static void test_settings_every_key(void)
     CHECK(sts_settings_set(&settings, "draft", "copies_max", "2") == STS_SETTINGS_UNKNOWN_KEY);
     CHECK(sts_settings_set(&settings, "reward", "picks", "15") == STS_SETTINGS_UNKNOWN_KEY);
     CHECK(parse_ini("[reward]\npicks=15\n", &settings, &line) == STS_SETTINGS_UNKNOWN_KEY);
-    CHECK(parse_ini("[draft]\nsize_min=15\ncopies_min=2\ncopies_max=3\n", &settings, &line) == STS_SETTINGS_UNKNOWN_KEY);
+    CHECK(parse_ini("[draft]\nsize_min=15\ncopies_min=2\ncopies_max=3\n", &settings, &line)
+          == STS_SETTINGS_UNKNOWN_KEY);
 
     /* Every other setting is reachable. */
     CHECK(parse_ini("[deck]\nsize_min=15\nsize_max=25\ncopy_limit=3\n"
@@ -75,8 +73,7 @@ static void test_settings_every_key(void)
     CHECK(sts_settings_validate(&settings) == NULL);
 }
 
-static void test_settings_long_lines(void)
-{
+static void test_settings_long_lines(void) {
     sts_settings settings;
     int line = 0;
 
@@ -91,9 +88,9 @@ static void test_settings_long_lines(void)
     CHECK(parse_ini(g_text, &settings, &line) == STS_SETTINGS_BAD_LINE && line == 1);
 }
 
-static void test_settings_offer_style(void)
-{
-    sts_settings settings, defaults;
+static void test_settings_offer_style(void) {
+    sts_settings settings;
+    sts_settings defaults;
     int line = 0;
 
     sts_settings_defaults(&defaults);
@@ -120,13 +117,12 @@ static void test_settings_offer_style(void)
         static const char *const values[] = {"random", "weighted", "mostly_system", "mostly_skill", "mostly_spell",
                                              "one_of_each"};
         uint32_t hashes[6];
-        int wau, j;
 
-        for (wau = 0; wau < 6; wau++) {
+        for (int wau = 0; wau < 6; wau++) {
             sts_settings_defaults(&settings);
             CHECK(sts_settings_set(&settings, "reward", "card_types", values[wau]) == STS_SETTINGS_OK);
             hashes[wau] = sts_settings_hash(&settings);
-            for (j = 0; j < wau; j++)
+            for (int j = 0; j < wau; j++)
                 CHECK(hashes[j] != hashes[wau]);
         }
         CHECK(hashes[1] == sts_settings_hash(&defaults));
@@ -138,9 +134,9 @@ static void test_settings_offer_style(void)
     CHECK(sts_settings_set(&settings, "draft", "types", "spell") == STS_SETTINGS_UNKNOWN_KEY);
 }
 
-static void test_settings_errors(void)
-{
-    sts_settings settings, defaults;
+static void test_settings_errors(void) {
+    sts_settings settings;
+    sts_settings defaults;
     int line = 0;
 
     sts_settings_defaults(&defaults);
@@ -167,8 +163,7 @@ static void test_settings_errors(void)
     CHECK(strcmp(sts_settings_status_str(STS_SETTINGS_BAD_VALUE), "bad value") == 0);
 }
 
-static void test_settings_validation(void)
-{
+static void test_settings_validation(void) {
     sts_settings settings;
     int line = 0;
 
@@ -230,13 +225,12 @@ static void test_settings_validation(void)
     CHECK(sts_settings_validate(&settings) == NULL);
 }
 
-static void test_settings_fingerprint(void)
-{
-    sts_settings settings, defaults;
-    uint32_t base;
+static void test_settings_fingerprint(void) {
+    sts_settings settings;
+    sts_settings defaults;
 
     sts_settings_defaults(&defaults);
-    base = sts_settings_hash(&defaults);
+    uint32_t base = sts_settings_hash(&defaults);
 
     /* The fingerprint notices a change to any rule. */
 #define HASH_DIFFERS(field, value) do { \
@@ -266,9 +260,9 @@ static void test_settings_fingerprint(void)
 }
 
 /* Compatible mode always ends up legal, 20 cards, 4 copies, no items. */
-static void test_settings_compatible(void)
-{
-    sts_settings settings, defaults;
+static void test_settings_compatible(void) {
+    sts_settings settings;
+    sts_settings defaults;
     int line = 0;
     static const char *const inis[] = {
         "",
@@ -278,10 +272,9 @@ static void test_settings_compatible(void)
         "[deck]\ncopy_limit=2\n[reward]\nmode=remove\ncopies_max=2\n",
         "[deck]\nsize_min=15\nsize_max=30\n[reward]\nmode=skip\n",
     };
-    size_t wau;
 
     sts_settings_defaults(&defaults);
-    for (wau = 0; wau < sizeof inis / sizeof inis[0]; wau++) {
+    for (size_t wau = 0; wau < sizeof inis / sizeof inis[0]; wau++) {
         CHECK(parse_ini(inis[wau], &settings, &line) == STS_SETTINGS_OK);
         sts_settings_force_compatible(&settings);
         CHECK(sts_settings_validate(&settings) == NULL);
@@ -309,9 +302,9 @@ static void test_settings_compatible(void)
 }
 
 /* Showing the deck during a draft is on by default, and changing it does not end a run. */
-static void test_settings_show_deck(void)
-{
-    sts_settings settings, defaults;
+static void test_settings_show_deck(void) {
+    sts_settings settings;
+    sts_settings defaults;
     int line = 0;
 
     sts_settings_defaults(&defaults);
@@ -327,15 +320,15 @@ static void test_settings_show_deck(void)
 }
 
 /* The starter: off by default, with the lists left out of the fingerprint until it is on. */
-static void test_settings_starter(void)
-{
-    sts_settings settings, defaults;
+static void test_settings_starter(void) {
+    sts_settings settings;
+    sts_settings defaults;
     sts_deck starter;
-    int character, line = 0;
+    int line = 0;
 
     sts_settings_defaults(&defaults);
     CHECK(defaults.starter_enabled == 0 && defaults.starter_common.count == 4);
-    for (character = 0; character < STS_NUM_CHARACTERS; character++)
+    for (int character = 0; character < STS_NUM_CHARACTERS; character++)
         CHECK(defaults.starter[character].count == 4);
     CHECK(defaults.starter[1].ids[0] == 102 && defaults.starter[1].ids[2] == 212);
     CHECK(defaults.starter[18].ids[1] == 102 && defaults.starter[18].ids[3] == 208);
@@ -389,7 +382,8 @@ static void test_settings_starter(void)
     CHECK(parse_ini("[starter]\nenabled=true\n", &settings, &line) == STS_SETTINGS_OK);
     sts_settings_force_compatible(&settings);
     CHECK(settings.starter_enabled == 1);
-    CHECK(parse_ini("[deck]\nsize_min=30\nsize_max=30\n[starter]\nenabled=true\n", &settings, &line) == STS_SETTINGS_OK);
+    CHECK(parse_ini("[deck]\nsize_min=30\nsize_max=30\n[starter]\nenabled=true\n", &settings, &line)
+          == STS_SETTINGS_OK);
     fill_list(&settings.starter_common, 22);
     CHECK(sts_settings_validate(&settings) == NULL);
     sts_settings_force_compatible(&settings);
@@ -397,11 +391,10 @@ static void test_settings_starter(void)
 }
 
 /* Reading, setting and stepping one setting, as the settings screen does. */
-static void test_settings_one_value(void)
-{
-    sts_settings settings, before;
+static void test_settings_one_value(void) {
+    sts_settings settings;
+    sts_settings before;
     char value[256];
-    int wau;
 
     sts_settings_defaults(&settings);
     CHECK(sts_settings_get(&settings, "draft", "offers", value, sizeof value) && strcmp(value, "3") == 0);
@@ -423,7 +416,8 @@ static void test_settings_one_value(void)
           && settings.who_picks == STS_WHO_LOSER);
     CHECK(sts_settings_set(&settings, "draft", "card_types", "mostly_spell") == STS_SETTINGS_OK
           && settings.draft.weights[STS_CARD_SPELL] == 4);
-    CHECK(sts_settings_get(&settings, "draft", "card_types", value, sizeof value) && strcmp(value, "mostly_spell") == 0);
+    CHECK(sts_settings_get(&settings, "draft", "card_types", value, sizeof value)
+          && strcmp(value, "mostly_spell") == 0);
     before = settings;
     CHECK(sts_settings_set(&settings, "reward", "who_picks", "everyone") == STS_SETTINGS_BAD_VALUE);
     CHECK(sts_settings_set(&settings, "draft", "card_types", "dragon") == STS_SETTINGS_BAD_VALUE);
@@ -450,7 +444,7 @@ static void test_settings_one_value(void)
     CHECK(sts_settings_step(&settings, "reward", "card_types", -1) && settings.reward.style == STS_OFFER_BY_CARD);
     CHECK(sts_settings_step(&settings, "reward", "card_types", 1) && settings.reward.style == STS_OFFER_WEIGHTED
           && settings.reward.weights[STS_CARD_SYSTEM] == 1);
-    for (wau = 0; wau < 6; wau++) {
+    for (int wau = 0; wau < 6; wau++) {
         CHECK(sts_settings_step(&settings, "reward", "card_types", 1));
         CHECK(settings.reward.type_mask == STS_TYPE_ALL);
     }
@@ -476,7 +470,8 @@ static void test_settings_one_value(void)
     CHECK(sts_settings_step(&settings, "reward", "random_chance", 1) && settings.random_chance == 75);
     settings.random_chance = 60;
     CHECK(sts_settings_step(&settings, "reward", "random_chance", -1) && settings.random_chance == 50);
-    CHECK(parse_ini("[reward]\nrandom_chance=33\n", &settings, NULL) == STS_SETTINGS_OK && settings.random_chance == 33);
+    CHECK(parse_ini("[reward]\nrandom_chance=33\n", &settings, NULL) == STS_SETTINGS_OK
+          && settings.random_chance == 33);
     CHECK(sts_settings_validate(&settings) == NULL);
     CHECK(parse_ini("[reward]\nrandom_chance=101\n", &settings, NULL) == STS_SETTINGS_OK);
     CHECK(sts_settings_check(&settings, NULL) == STS_PROBLEM_RANDOM_CHANCE && sts_settings_validate(&settings) != NULL);
@@ -502,7 +497,8 @@ static void test_settings_one_value(void)
     CHECK(sts_settings_step(&settings, "reward", "copies_min", 1) && settings.reward.copies_min == 2);
     CHECK(sts_settings_step(&settings, "reward", "copies_min", 1) && settings.reward.copies_min == 1);
     settings.reward.copies_min = 2;
-    CHECK(sts_settings_step(&settings, "reward", "copies_max", -1) && settings.reward.copies_max == STS_GAME_COPY_LIMIT);
+    CHECK(sts_settings_step(&settings, "reward", "copies_max", -1)
+          && settings.reward.copies_max == STS_GAME_COPY_LIMIT);
     CHECK(sts_settings_step(&settings, "reward", "copies_max", 1) && settings.reward.copies_max == 2);
     settings.reward.copies_min = 3;   /* upside down, from the file */
     settings.reward.copies_max = 2;
@@ -517,8 +513,7 @@ static void test_settings_one_value(void)
 }
 
 /* Rewrites text with changed settings, checking the result parses back to them. */
-static char *rewrite_checked(const char *text, const sts_settings *settings)
-{
+static char *rewrite_checked(const char *text, const sts_settings *settings) {
     sts_settings parsed;
     size_t length = 0;
     char *result = sts_settings_rewrite(text, text ? strlen(text) : 0, settings, &length);
@@ -532,20 +527,17 @@ static char *rewrite_checked(const char *text, const sts_settings *settings)
     return result;
 }
 
-static void test_settings_rewrite(void)
-{
+static void test_settings_rewrite(void) {
     sts_settings settings;
     size_t length = 0;
     char *shipped = sts_read_file(STS_SETTINGS_PATH, &length);
-    char *result;
-    int wau;
 
     /* Unchanged settings give back the file exactly. */
     CHECK(shipped != NULL);
     if (!shipped)
         return;
     sts_settings_defaults(&settings);
-    result = rewrite_checked(shipped, &settings);
+    char *result = rewrite_checked(shipped, &settings);
     CHECK(result && strcmp(result, shipped) == 0);
     free(result);
 
@@ -555,7 +547,8 @@ static void test_settings_rewrite(void)
     CHECK(sts_settings_set(&settings, "reward", "who_picks", "winner") == STS_SETTINGS_OK);
     result = rewrite_checked(shipped, &settings);
     if (result) {
-        CHECK(strstr(result, "\nends=wins\n") && strstr(result, "\nenabled=true\n") && strstr(result, "\nwho_picks=winner\n"));
+        CHECK(strstr(result, "\nends=wins\n") && strstr(result, "\nenabled=true\n")
+              && strstr(result, "\nwho_picks=winner\n"));
         CHECK(strstr(result, "\nwho_picks=both\n") == NULL);
         /* endless to wins is three shorter, false to true one shorter, both to winner two longer. */
         CHECK(strlen(result) == strlen(shipped) - 3 - 1 + 2);
@@ -624,7 +617,7 @@ static void test_settings_rewrite(void)
 
     /* Every steppable setting, changed at once, survives a rewrite of the shipped file. */
     sts_settings_defaults(&settings);
-    for (wau = 0; wau < 2; wau++) {
+    for (int wau = 0; wau < 2; wau++) {
         static const char *const keys[][2] = {
             {"draft", "show_deck"}, {"draft", "card_types"}, {"starter", "enabled"}, {"reward", "mode"},
             {"reward", "who_picks"}, {"reward", "offer_pick"}, {"reward", "card_types"}, {"reward", "replacement"},
@@ -632,10 +625,9 @@ static void test_settings_rewrite(void)
             {"netplay", "spectator_changes"}, {"run", "allow_rule_changes"}, {"run", "ends"}, {"run", "ends_after"},
             {"run", "deck"}, {"display", "rarity_effects"},
         };
-        int key;
 
         /* Each onto a value the screen offers, as the screen steps. */
-        for (key = 0; key < (int)(sizeof keys / sizeof keys[0]); key++) {
+        for (int key = 0; key < (int)(sizeof keys / sizeof keys[0]); key++) {
             CHECK(sts_settings_step(&settings, keys[key][0], keys[key][1], wau == 0 ? -1 : 1));
             while (!sts_settings_value_offered(&settings, keys[key][0], keys[key][1]))
                 sts_settings_step(&settings, keys[key][0], keys[key][1], wau == 0 ? -1 : 1);
@@ -648,18 +640,20 @@ static void test_settings_rewrite(void)
 
 /* The rules a run saves: each written as section.key=value and read back, the settings that are
  * not rules left out, and the fingerprint the same afterwards. */
-static void test_settings_rules_text(void)
-{
-    sts_settings settings, copy;
+static void test_settings_rules_text(void) {
+    sts_settings settings;
+    sts_settings copy;
     char text[64];
-    int wau, line = 0, count = sts_settings_rule_count();
+    int line = 0;
+    int count = sts_settings_rule_count();
 
     CHECK(count >= 8);
     CHECK(parse_ini("[draft]\nshow_deck=false\ncard_types=one_of_each\n[reward]\nwho_picks=winner\n"
                     "replacement=by_type\noffer_pick=random\n[starter]\nenabled=true\n"
-                    "[run]\nallow_rule_changes=true\nends=losses\nends_after=7\n", &settings, &line) == STS_SETTINGS_OK);
+                    "[run]\nallow_rule_changes=true\nends=losses\nends_after=7\n", &settings, &line)
+          == STS_SETTINGS_OK);
     sts_settings_defaults(&copy);
-    for (wau = 0; wau < count; wau++) {
+    for (int wau = 0; wau < count; wau++) {
         CHECK(sts_settings_rule_text(&settings, wau, text, sizeof text));
         CHECK(strchr(text, '.') != NULL && strchr(text, '=') != NULL);
         CHECK(strncmp(text, "draft.show_deck=", 16) != 0 && strncmp(text, "run.allow_rule_changes=", 23) != 0);
@@ -684,13 +678,13 @@ static void test_settings_rules_text(void)
 
 /* When a run ends: endless by default; its number only in the fingerprint, and only checked, while the
  * run ends; the number from 1 to 20. */
-static void test_settings_run_ends(void)
-{
+static void test_settings_run_ends(void) {
     static const char *const ends[] = {"endless", "matches", "wins", "losses"};
-    sts_settings settings, before;
+    sts_settings settings;
+    sts_settings before;
     uint32_t hashes[4];
     char value[16];
-    int line = 0, wau;
+    int line = 0;
 
     sts_settings_defaults(&settings);
     before = settings;
@@ -698,23 +692,27 @@ static void test_settings_run_ends(void)
     CHECK(parse_ini("[run]\nends=endless\nends_after=15\n", &settings, &line) == STS_SETTINGS_OK);
     CHECK(sts_settings_hash(&settings) == sts_settings_hash(&before));
     /* Each way to end is a different rule, and so is each number. */
-    for (wau = 0; wau < 4; wau++) {
-        CHECK(sts_settings_set(&settings, "run", "ends", ends[wau]) == STS_SETTINGS_OK && (int)settings.run_ends == wau);
+    for (int wau = 0; wau < 4; wau++) {
+        CHECK(sts_settings_set(&settings, "run", "ends", ends[wau]) == STS_SETTINGS_OK
+              && (int)settings.run_ends == wau);
         CHECK(sts_settings_get(&settings, "run", "ends", value, sizeof value) && strcmp(value, ends[wau]) == 0);
         hashes[wau] = sts_settings_hash(&settings);
         CHECK(wau == 0 || (hashes[wau] != hashes[wau - 1] && hashes[wau] != hashes[0]));
     }
     CHECK(parse_ini("[run]\nends=wins\nends_after=16\n", &settings, &line) == STS_SETTINGS_OK);
-    CHECK(settings.run_ends == STS_RUN_ENDS_WINS && settings.run_ends_after == 16 && sts_settings_hash(&settings) != hashes[2]);
+    CHECK(settings.run_ends == STS_RUN_ENDS_WINS && settings.run_ends_after == 16
+          && sts_settings_hash(&settings) != hashes[2]);
     CHECK(sts_settings_validate(&settings) == NULL);
     CHECK(parse_ini("[run]\nends=losses\nends_after=20\n", &settings, &line) == STS_SETTINGS_OK
           && sts_settings_validate(&settings) == NULL);
     CHECK(parse_ini("[run]\nends=matches\nends_after=21\n", &settings, &line) == STS_SETTINGS_OK);
-    CHECK(sts_settings_check(&settings, NULL) == STS_PROBLEM_RUN_ENDS_AFTER && sts_settings_validate(&settings) != NULL);
+    CHECK(sts_settings_check(&settings, NULL) == STS_PROBLEM_RUN_ENDS_AFTER
+          && sts_settings_validate(&settings) != NULL);
     CHECK(parse_ini("[run]\nends=matches\nends_after=0\n", &settings, &line) == STS_SETTINGS_OK);
     CHECK(sts_settings_check(&settings, NULL) == STS_PROBLEM_RUN_ENDS_AFTER);
     /* An endless run does not use the number, so it is not checked. */
-    CHECK(parse_ini("[run]\nends_after=0\n", &settings, &line) == STS_SETTINGS_OK && sts_settings_validate(&settings) == NULL);
+    CHECK(parse_ini("[run]\nends_after=0\n", &settings, &line) == STS_SETTINGS_OK
+          && sts_settings_validate(&settings) == NULL);
     CHECK(parse_ini("[run]\nends_after=-1\n", &settings, &line) == STS_SETTINGS_BAD_VALUE);
     CHECK(parse_ini("[run]\nends=sets\n", &settings, &line) == STS_SETTINGS_BAD_VALUE);
     /* The old setting is gone. */
@@ -732,11 +730,12 @@ static void test_settings_run_ends(void)
 
 /* The set seed: blank by default, a word of plain characters, part of the fingerprint only when set,
  * only changed in the file, and saved with a run's rules. */
-static void test_settings_seed(void)
-{
-    sts_settings settings, before, copy;
+static void test_settings_seed(void) {
+    sts_settings settings;
+    sts_settings before;
+    sts_settings copy;
     char text[64];
-    int line = 0, wau;
+    int line = 0;
 
     sts_settings_defaults(&settings);
     before = settings;
@@ -765,7 +764,7 @@ static void test_settings_seed(void)
 
     /* A run saves it with its rules, including no seed at all. */
     sts_settings_defaults(&copy);
-    for (wau = 0; wau < sts_settings_rule_count(); wau++) {
+    for (int wau = 0; wau < sts_settings_rule_count(); wau++) {
         CHECK(sts_settings_rule_text(&settings, wau, text, sizeof text));
         CHECK(sts_settings_set_rule(&copy, text) == STS_SETTINGS_OK);
     }
@@ -775,9 +774,9 @@ static void test_settings_seed(void)
 
 /* The reward's time limit: off by default, in the fingerprint only when on. The setting is off or on (30
  * seconds); code may set other lengths, up to 90. */
-static void test_settings_time_limit(void)
-{
-    sts_settings settings, before;
+static void test_settings_time_limit(void) {
+    sts_settings settings;
+    sts_settings before;
     int line = 0;
 
     sts_settings_defaults(&settings);
@@ -803,18 +802,19 @@ static void test_settings_time_limit(void)
 }
 
 /* The roulette is only for show: on by default, and neither in the fingerprint nor in a run's rules. */
-static void test_settings_roulette(void)
-{
-    sts_settings settings, before;
+static void test_settings_roulette(void) {
+    sts_settings settings;
+    sts_settings before;
     char text[64];
-    int line = 0, wau;
+    int line = 0;
 
     sts_settings_defaults(&settings);
     before = settings;
     CHECK(settings.reward_roulette == 1);
-    CHECK(parse_ini("[reward]\nroulette=false\n", &settings, &line) == STS_SETTINGS_OK && settings.reward_roulette == 0);
+    CHECK(parse_ini("[reward]\nroulette=false\n", &settings, &line) == STS_SETTINGS_OK
+          && settings.reward_roulette == 0);
     CHECK(sts_settings_hash(&settings) == sts_settings_hash(&before) && !sts_settings_equal(&settings, &before));
-    for (wau = 0; wau < sts_settings_rule_count(); wau++) {
+    for (int wau = 0; wau < sts_settings_rule_count(); wau++) {
         CHECK(sts_settings_rule_text(&settings, wau, text, sizeof text));
         CHECK(strncmp(text, "reward.roulette=", 16) != 0);
     }
@@ -823,11 +823,11 @@ static void test_settings_roulette(void)
 
 /* The rarity effects are only for show too: on by default, and neither in the fingerprint nor in a
  * run's rules. */
-static void test_settings_rarity_effects(void)
-{
-    sts_settings settings, before;
+static void test_settings_rarity_effects(void) {
+    sts_settings settings;
+    sts_settings before;
     char text[64];
-    int line = 0, wau;
+    int line = 0;
 
     sts_settings_defaults(&settings);
     before = settings;
@@ -835,7 +835,7 @@ static void test_settings_rarity_effects(void)
     CHECK(parse_ini("[display]\nrarity_effects=false\n", &settings, &line) == STS_SETTINGS_OK
           && settings.rarity_effects == 0);
     CHECK(sts_settings_hash(&settings) == sts_settings_hash(&before) && !sts_settings_equal(&settings, &before));
-    for (wau = 0; wau < sts_settings_rule_count(); wau++) {
+    for (int wau = 0; wau < sts_settings_rule_count(); wau++) {
         CHECK(sts_settings_rule_text(&settings, wau, text, sizeof text));
         CHECK(strncmp(text, "display.", 8) != 0);
     }
@@ -843,20 +843,21 @@ static void test_settings_rarity_effects(void)
 }
 
 /* Card sounds are only for show too: on by default, and neither in the fingerprint nor in a run's rules. */
-static void test_settings_card_sounds(void)
-{
-    sts_settings settings, before;
+static void test_settings_card_sounds(void) {
+    sts_settings settings;
+    sts_settings before;
     char text[64];
-    int line = 0, wau;
+    int line = 0;
 
     sts_settings_defaults(&settings);
     before = settings;
     CHECK(settings.card_sounds == STS_CARD_SOUNDS_USE_CARD);
     CHECK(parse_ini("[sound]\ncard_sounds=automatic\n", &settings, &line) == STS_SETTINGS_OK
           && settings.card_sounds == STS_CARD_SOUNDS_AUTOMATIC);
-    CHECK(parse_ini("[sound]\ncard_sounds=off\n", &settings, &line) == STS_SETTINGS_OK && settings.card_sounds == STS_CARD_SOUNDS_OFF);
+    CHECK(parse_ini("[sound]\ncard_sounds=off\n", &settings, &line) == STS_SETTINGS_OK
+          && settings.card_sounds == STS_CARD_SOUNDS_OFF);
     CHECK(sts_settings_hash(&settings) == sts_settings_hash(&before) && !sts_settings_equal(&settings, &before));
-    for (wau = 0; wau < sts_settings_rule_count(); wau++) {
+    for (int wau = 0; wau < sts_settings_rule_count(); wau++) {
         CHECK_EACH(sts_settings_rule_text(&settings, wau, text, sizeof text));
         CHECK_EACH(strncmp(text, "sound.", 6) != 0);
     }
@@ -879,11 +880,11 @@ static void test_settings_card_sounds(void)
 }
 
 /* The two netplay switches only say what is shown, so neither is a rule. */
-static void test_settings_share_changes(void)
-{
-    sts_settings settings, before;
+static void test_settings_share_changes(void) {
+    sts_settings settings;
+    sts_settings before;
     char text[64];
-    int line = 0, wau;
+    int line = 0;
 
     sts_settings_defaults(&settings);
     before = settings;
@@ -891,7 +892,7 @@ static void test_settings_share_changes(void)
     CHECK(parse_ini("[netplay]\nshare_changes=true\nspectator_changes=false\n", &settings, &line) == STS_SETTINGS_OK
           && settings.share_changes == 1 && settings.spectator_changes == 0);
     CHECK(sts_settings_hash(&settings) == sts_settings_hash(&before) && !sts_settings_equal(&settings, &before));
-    for (wau = 0; wau < sts_settings_rule_count(); wau++) {
+    for (int wau = 0; wau < sts_settings_rule_count(); wau++) {
         CHECK_EACH(sts_settings_rule_text(&settings, wau, text, sizeof text));
         CHECK_EACH(strstr(text, "share_changes") == NULL && strstr(text, "spectator_changes") == NULL);
     }
@@ -902,8 +903,7 @@ static void test_settings_share_changes(void)
 
 /* settings.ini has what the settings screen has, no more: any other setting, or a value the screen does not
  * offer, is refused. */
-static void test_settings_file_matches_screen(void)
-{
+static void test_settings_file_matches_screen(void) {
     static const char *const screen[][2] = {
         {"draft", "show_deck"}, {"draft", "card_types"}, {"starter", "enabled"}, {"reward", "mode"},
         {"reward", "who_picks"}, {"reward", "card_types"}, {"reward", "offer_pick"}, {"reward", "replacement"},
@@ -916,10 +916,12 @@ static void test_settings_file_matches_screen(void)
         "[reward]\nmode=add\nwho_picks=random\nrandom_chance=10\noffers=2\ncopies_min=2\ncopies_max=3\n"
         "copy_odds=even\ncard_types=mostly_spell\nrarity=false\n"
         "[sound]\ncard_sounds=off\n";
-    sts_settings defaults, settings;
+    sts_settings defaults;
+    sts_settings settings;
     size_t length = 0;
     char *shipped = sts_read_file(STS_SETTINGS_PATH, &length);
-    int line = 0, wau, settings_in_file = 0;
+    int line = 0;
+    int settings_in_file = 0;
 
     sts_settings_defaults(&defaults);
     /* The file refuses them, as it does a typo, and values the screen does not offer. */
@@ -938,7 +940,7 @@ static void test_settings_file_matches_screen(void)
     CHECK(settings.rules.copy_limit == 2 && settings.reward.mode == STS_REWARD_ADD
           && settings.card_sounds == STS_CARD_SOUNDS_OFF);
 
-    for (wau = 0; wau < (int)(sizeof screen / sizeof screen[0]); wau++)
+    for (int wau = 0; wau < (int)(sizeof screen / sizeof screen[0]); wau++)
         CHECK_EACH(sts_settings_in_file(screen[wau][0], screen[wau][1]));
     CHECK_EACH_DONE();
     CHECK(!sts_settings_in_file("deck", "size_min") && !sts_settings_in_file("reward", "copy_odds")
@@ -954,7 +956,6 @@ static void test_settings_file_matches_screen(void)
 
         while (*cursor) {
             char *end = strchr(cursor, '\n');
-            char *equals;
 
             if (end)
                 *end = 0;
@@ -964,10 +965,14 @@ static void test_settings_file_matches_screen(void)
                     memcpy(section, cursor + 1, count - 2);
                     section[count - 2] = 0;
                 }
-            } else if (cursor[0] != '#' && (equals = strchr(cursor, '=')) != NULL) {
-                *equals = 0;
-                CHECK_EACH(sts_settings_in_file(section, cursor));
-                settings_in_file++;
+            } else if (cursor[0] != '#') {
+                char *equals = strchr(cursor, '=');
+
+                if (equals) {
+                    *equals = 0;
+                    CHECK_EACH(sts_settings_in_file(section, cursor));
+                    settings_in_file++;
+                }
             }
             if (!end)
                 break;
@@ -979,19 +984,21 @@ static void test_settings_file_matches_screen(void)
     free(shipped);
 }
 
-static void test_settings_rarity(void)
-{
-    sts_settings defaults, settings;
+static void test_settings_rarity(void) {
+    sts_settings defaults;
+    sts_settings settings;
     sts_settings_problem_info info;
     char text[64];
-    int line = 0, wau, found;
+    int line = 0;
 
     /* Defaults: rarity on for both, with at most one rare card in the draft; each extra copy less likely in rewards. */
     sts_settings_defaults(&defaults);
     CHECK(defaults.draft.rarity == 1 && defaults.reward.rarity == 1);
-    CHECK(defaults.draft.rarity_weights[STS_RARITY_COMMON] == 70 && defaults.draft.rarity_weights[STS_RARITY_UNCOMMON] == 25
+    CHECK(defaults.draft.rarity_weights[STS_RARITY_COMMON] == 70
+          && defaults.draft.rarity_weights[STS_RARITY_UNCOMMON] == 25
           && defaults.draft.rarity_weights[STS_RARITY_RARE] == 5 && defaults.draft_rare_max == 1);
-    CHECK(defaults.reward.rarity_weights[STS_RARITY_COMMON] == 60 && defaults.reward.rarity_weights[STS_RARITY_UNCOMMON] == 30
+    CHECK(defaults.reward.rarity_weights[STS_RARITY_COMMON] == 60
+          && defaults.reward.rarity_weights[STS_RARITY_UNCOMMON] == 30
           && defaults.reward.rarity_weights[STS_RARITY_RARE] == 10);
     CHECK(defaults.reward.copy_odds == STS_COPY_ODDS_TAPERING);
 
@@ -1000,8 +1007,10 @@ static void test_settings_rarity(void)
                     "uncommon_weight=2\nrare_weight=3\n", &settings, &line) == STS_SETTINGS_OK);
     CHECK(settings.draft.rarity == 0 && settings.draft.rarity_weights[STS_RARITY_RARE] == 5);
     CHECK(settings.reward.copy_odds == STS_COPY_ODDS_FALLING && settings.reward.rarity_weights[STS_RARITY_COMMON] == 1
-          && settings.reward.rarity_weights[STS_RARITY_UNCOMMON] == 2 && settings.reward.rarity_weights[STS_RARITY_RARE] == 3);
-    CHECK(parse_ini("[reward]\ncopy_odds=even\n", &settings, &line) == STS_SETTINGS_OK && settings.reward.copy_odds == STS_COPY_ODDS_EVEN);
+          && settings.reward.rarity_weights[STS_RARITY_UNCOMMON] == 2
+          && settings.reward.rarity_weights[STS_RARITY_RARE] == 3);
+    CHECK(parse_ini("[reward]\ncopy_odds=even\n", &settings, &line) == STS_SETTINGS_OK
+          && settings.reward.copy_odds == STS_COPY_ODDS_EVEN);
     CHECK(parse_ini("[reward]\ncopy_odds=steep\n", &settings, &line) == STS_SETTINGS_BAD_VALUE);
     CHECK(parse_ini("[reward]\nrare_weight=-1\n", &settings, &line) == STS_SETTINGS_BAD_VALUE);
     CHECK(parse_ini("[draft]\ncopy_odds=even\n", &settings, &line) == STS_SETTINGS_UNKNOWN_KEY);
@@ -1010,13 +1019,17 @@ static void test_settings_rarity(void)
 
     /* With rarity on, some tier needs a weight; with it off the weights do not matter. */
     settings = defaults;
-    settings.reward.rarity_weights[0] = settings.reward.rarity_weights[1] = settings.reward.rarity_weights[2] = 0;
+    settings.reward.rarity_weights[0] = 0;
+    settings.reward.rarity_weights[1] = 0;
+    settings.reward.rarity_weights[2] = 0;
     CHECK(sts_settings_check(&settings, &info) == STS_PROBLEM_REWARD_RARITY);
     CHECK(sts_settings_validate(&settings) != NULL);
     settings.reward.rarity = 0;
     CHECK(sts_settings_check(&settings, &info) == STS_PROBLEM_NONE);
     settings = defaults;
-    settings.draft.rarity_weights[0] = settings.draft.rarity_weights[1] = settings.draft.rarity_weights[2] = 0;
+    settings.draft.rarity_weights[0] = 0;
+    settings.draft.rarity_weights[1] = 0;
+    settings.draft.rarity_weights[2] = 0;
     CHECK(sts_settings_check(&settings, &info) == STS_PROBLEM_DRAFT_RARITY);
 
     /* Each one is a rule: it changes the fingerprint, and runs save it. */
@@ -1033,16 +1046,15 @@ static void test_settings_rarity(void)
     settings.draft_rare_max = -1;
     CHECK(sts_settings_hash(&settings) != sts_settings_hash(&defaults));
     /* Only code sets them, so runs do not save them either. */
-    found = 0;
-    for (wau = 0; wau < sts_settings_rule_count(); wau++)
+    int found = 0;
+    for (int wau = 0; wau < sts_settings_rule_count(); wau++)
         if (sts_settings_rule_text(&defaults, wau, text, sizeof text)
             && (strstr(text, "copy_odds") || strstr(text, "_weight=") || strstr(text, ".rarity=")))
             found++;
     CHECK(found == 0);
 }
 
-void test_settings(void)
-{
+void test_settings(void) {
     test_settings_defaults();
     test_settings_show_deck();
     test_settings_every_key();

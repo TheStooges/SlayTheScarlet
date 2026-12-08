@@ -22,34 +22,29 @@ static int g_score_cursor = 0;           /* the entry to come back to from the d
 static sts_deck g_final_deck;            /* the run's own deck, while g_run.deck shows an earlier one */
 
 /* The entries: the starting deck (if no match was forgotten), then each match. */
-static int score_entry_count(void)
-{
+static int score_entry_count() {
     return g_run.history_count + (g_run.history_forgotten == 0);
 }
 
 /* An entry's index in the history, or -1 for the draft. */
-static int score_entry_match(int entry)
-{
+static int score_entry_match(int entry) {
     return g_run.history_forgotten == 0 ? entry - 1 : entry;
 }
 
-void open_score(void)
-{
+void open_score() {
     g_state = ST_SCORE;
     g_cursor = 0;
     g_score_top = 0;
     g_score_cursor = 0;
 }
 
-int score_viewed_match(void)
-{
+int score_viewed_match() {
     return g_viewed_match;
 }
 
 /* Puts the run's own deck back after the deck screen showed an earlier one. Nothing saves the run
  * while it shows one, but going back to the chooser or the score always comes through here. */
-void stop_viewing_past_deck(void)
-{
+void stop_viewing_past_deck() {
     if (g_viewed_match == SCORE_FINAL_DECK)
         return;
     show_deck_cards(&g_final_deck);
@@ -58,9 +53,9 @@ void stop_viewing_past_deck(void)
 
 /* The deck screen, showing the deck as it was after a match (or the draft), with what that match
  * changed listed beside it. */
-static void view_deck_at(int match)
-{
-    sts_deck deck, before;
+static void view_deck_at(int match) {
+    sts_deck deck;
+    sts_deck before;
 
     if (!sts_run_deck_after(&g_run, match, &deck))
         return;
@@ -85,8 +80,7 @@ static void view_deck_at(int match)
 }
 
 /* A finished run's deck can only be looked at, and leads back to the score. */
-void on_finished_deck_event(screen_event event)
-{
+void on_finished_deck_event(screen_event event) {
     switch (event) {
     case EV_LEFT:
     case EV_RIGHT:
@@ -109,13 +103,14 @@ void on_finished_deck_event(screen_event event)
 }
 
 /* Up and down choose a point in the run, and the deck above shows the deck at that point. */
-void on_score_event(screen_event event)
-{
+void on_score_event(screen_event event) {
     switch (event) {
     case EV_UP:
     case EV_DOWN: {
         int count = score_entry_count();
 
+        if (count <= 0)
+            break;
         /* Wraps round, from the top entry to the bottom one and back. */
         g_cursor = (g_cursor + (event == EV_UP ? count - 1 : 1)) % count;
         if (g_cursor < g_score_top)
@@ -150,8 +145,7 @@ void on_score_event(screen_event event)
 
 /* The run's results, and for events the seed and rules it was played under and how often it was
  * started over, so a screenshot of this screen shows them. */
-static void add_score_summary(void)
-{
+static void add_score_summary() {
     char line[192];
 
     format_text(line, tr("%s: the run is over"), character_label(g_run.character));
@@ -170,10 +164,11 @@ static void add_score_summary(void)
 
 /* The draft and each match, in two lines each, from the first one shown: the result, and what the
  * match's reward changed. */
-static void add_score_entries(void)
-{
-    char result[192], change[640];
-    int entry, match;
+static void add_score_entries() {
+    char result[192];
+    char change[640];
+    int entry;
+    int match;
 
     for (entry = g_score_top; entry < score_entry_count() && entry < g_score_top + SCORE_VISIBLE; entry++) {
         int pos_y = SCORE_LIST_Y + (entry - g_score_top) * SCORE_ENTRY_H;
@@ -190,8 +185,7 @@ static void add_score_entries(void)
     }
 }
 
-void score_rebuild(void)
-{
+void score_rebuild() {
     char line[192];
     int match;
     sts_deck deck;
@@ -227,8 +221,7 @@ static int g_score_art_loaded[SCORE_ART_MAX];
 static int g_score_art_count = 0;
 static int g_score_art_character = -1;
 
-static Sprite *score_art(uint16_t id)
-{
+static Sprite *score_art(uint16_t id) {
     int wau;
 
     if (g_score_art_character != g_run.character) {
@@ -241,17 +234,19 @@ static Sprite *score_art(uint16_t id)
     if (g_score_art_count == SCORE_ART_MAX)
         return NULL;
     g_score_art_id[g_score_art_count] = id;
-    g_score_art_loaded[g_score_art_count] = load_card_sprite(&g_score_art[g_score_art_count], g_run.character, id, 0, 0, 1);
+    g_score_art_loaded[g_score_art_count] = load_card_sprite(&g_score_art[g_score_art_count], g_run.character, id,
+                                                             0, 0, 1);
     g_score_art_count++;
     return g_score_art_loaded[g_score_art_count - 1] ? &g_score_art[g_score_art_count - 1] : NULL;
 }
 
 /* The deck after the chosen match, small, with the cards that match brought in outlined. */
-static void draw_score_deck(void)
-{
+static void draw_score_deck() {
     int match = score_entry_match(g_cursor);
     uint16_t brought_in[STS_RUN_CHANGE_MAX];
-    int brought_in_count = 0, wau, card;
+    int brought_in_count = 0;
+    int wau;
+    int card;
     sts_deck deck;
 
     if (!sts_run_deck_after(&g_run, match, &deck))
@@ -300,8 +295,7 @@ static void draw_score_deck(void)
     }
 }
 
-void score_draw(void)
-{
+void score_draw() {
     draw_cursor_box(36, SCORE_LIST_Y - 3 + (g_cursor - g_score_top) * SCORE_ENTRY_H, 568, SCORE_ENTRY_H - 2);
     draw_scrollbar(SCORE_LIST_Y, SCORE_VISIBLE * SCORE_ENTRY_H, SCORE_VISIBLE, score_entry_count(), g_score_top);
     draw_score_deck();

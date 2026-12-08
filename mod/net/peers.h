@@ -19,7 +19,8 @@ typedef struct {
     int serial;            /* counts up with each change the sender makes, 0-255 */
     int opponent_may_see;  /* the sender lets the other player see it */
     int finished;          /* the sender is done with the screen after the match: this is the whole change */
-    sts_deck added, removed;
+    sts_deck added;
+    sts_deck removed;
 } peer_deck_change;
 
 /* The relation of a peer to this machine, as the game's own packets show it. */
@@ -48,13 +49,13 @@ void peers_set_settings(uint32_t hash, uint32_t rules_hash, uint32_t seed_hash, 
  * Version: the opponent has another build of the mod (another version, or a build of its own), or one
  * older than 0.7, which does not say. Rules and seed are only compared on the same build: rules
  * leave out the set seed, and the seed is for events, where everyone uses the same one. */
-int peers_opponent_version_differs(void);
-int peers_opponent_rules_differ(void);
-int peers_opponent_seed_differs(void);
+int peers_opponent_version_differs();
+int peers_opponent_rules_differ();
+int peers_opponent_seed_differs();
 
 /* 1 if this machine is a player and its opponent has the mod and shares deck changes. Stops being 1
  * when the opponent leaves. */
-int peers_opponent_shares(void);
+int peers_opponent_shares();
 
 /* Delivers this machine's own deck change to every peer with the mod. A newer change of the same side
  * replaces the one being delivered. Called by the game's thread. */
@@ -65,6 +66,6 @@ void peers_send_change(const peer_deck_change *change);
 void changes_on_received(const peer_deck_change *change);
 
 /* The connection is over (no peer left). Called with the peers' lock held: it must not call into peers. */
-void changes_on_connection_end(void);
+void changes_on_connection_end();
 
 #endif

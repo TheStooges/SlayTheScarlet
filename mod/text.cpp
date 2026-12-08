@@ -15,29 +15,29 @@ static sts_lang g_lang;
 static int g_lang_loaded = 0;
 static int g_japanese = 0;
 
+static int has_non_ascii(const char *text) {
+    for (const unsigned char *letter = (const unsigned char *)text; *letter; letter++)
+        if (*letter >= 0x80)
+            return 1;
+    return 0;
+}
+
 /* 1 if any card name in the game's shared card table is not plain ASCII. */
-static int game_text_is_japanese(void)
-{
+static int game_text_is_japanese() {
     SokuLib::CSVParser parser("data/csv/common/spellcard.csv");
 
     for (auto &line : parser.data) {
         int column = 0;
 
-        for (auto &cell : line) {
-            if (column++ == 1) {
-                const unsigned char *name = (const unsigned char *)(const char *)cell;
-                for (; *name; name++)
-                    if (*name >= 0x80)
-                        return 1;
-            }
-        }
+        for (auto &cell : line)
+            if (column++ == 1 && has_non_ascii((const char *)cell))
+                return 1;
     }
     return 0;
 }
 
 /* UTF-8 to the game's code page. Returns a malloc'd, NUL-terminated buffer, or NULL. */
-static char *to_game_encoding(const char *text, size_t length, size_t *out_length)
-{
+static char *to_game_encoding(const char *text, size_t length, size_t *out_length) {
     int wide_length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text, (int)length, NULL, 0);
     wchar_t *wide;
     char *out;
@@ -60,10 +60,10 @@ static char *to_game_encoding(const char *text, size_t length, size_t *out_lengt
     return out;
 }
 
-static void load_language(void)
-{
+static void load_language() {
     const char *code = "ja";
-    size_t length = 0, converted_length = 0;
+    size_t length = 0;
+    size_t converted_length = 0;
     const char *text;
     char *converted;
     sts_lang_status status;
@@ -93,8 +93,7 @@ static void load_language(void)
         slog("using lang\\%s.txt, %d lines", code, g_lang.count);
 }
 
-const char *tr(const char *english)
-{
+const char *tr(const char *english) {
     const char *found;
 
     if (!g_lang_loaded)
@@ -103,14 +102,12 @@ const char *tr(const char *english)
     return found ? found : english;
 }
 
-int game_is_japanese(void)
-{
+int game_is_japanese() {
     if (!g_lang_loaded)
         load_language();
     return g_japanese;
 }
 
-const char *character_label(int character)
-{
+const char *character_label(int character) {
     return tr(sts_character_name(character));
 }

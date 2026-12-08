@@ -17,8 +17,9 @@
  *
  * Changes are acknowledged hop by hop, as the game does with GAME_MATCH: sent once to each peer with
  * the mod, sent again only while that peer has not acknowledged it, at a growing gap, and no more once
- * a GAME_MATCH goes by (the next match is starting, and its decks carry the change). A change is passed on to every peer with the mod except the one it
- * came from, so the host's reaches the client and the client sends it on to its spectators. */
+ * a GAME_MATCH goes by (the next match is starting, and its decks carry the change). A change is passed
+ * on to every peer with the mod except the one it came from, so the host's reaches the client and the
+ * client sends it on to its spectators. */
 #include <SokuLib.hpp>
 #include <windows.h>
 #include <string.h>
@@ -117,16 +118,15 @@ static change_in_flight g_flights[2];
 static int g_seen[2];
 static int g_seen_serial[2];
 
-static void on_change(peer *from, const unsigned char *packet, int len);
-static void on_change_ack(peer *from, const unsigned char *packet, int len);
+static void on_change(const peer *from, const unsigned char *packet, int len);
+static void on_change_ack(const peer *from, const unsigned char *packet, int len);
 static int is_game_match(const unsigned char *packet, int len);
-static void stop_changes(void);
+static void stop_changes();
 static void pump_changes(DWORD now);
 static void write_header(unsigned char *packet, int kind);
 
 /* A peer slot is starting over (a new peer, or the same one again): it has had none of the changes. */
-static void forget_peer_in_flights(int index)
-{
+static void forget_peer_in_flights(int index) {
     int side;
 
     for (side = 0; side < 2; side++) {
@@ -138,8 +138,7 @@ static void forget_peer_in_flights(int index)
     }
 }
 
-static const char *relation_name(peer_relation relation)
-{
+static const char *relation_name(peer_relation relation) {
     if (relation == PEER_PARENT)
         return "parent";
     if (relation == PEER_CHILD)
@@ -148,13 +147,11 @@ static const char *relation_name(peer_relation relation)
 }
 
 /* An IPv4 address: the family, port, and address are its first 8 bytes. */
-static int same_address(const peer *known, const void *address, int length)
-{
+static int same_address(const peer *known, const void *address, int length) {
     return length >= 8 && known->address_length >= 8 && memcmp(known->address, address, 8) == 0;
 }
 
-static peer *find_peer(const void *address, int length, int create)
-{
+static peer *find_peer(const void *address, int length, int create) {
     int wau;
     peer *free_slot = NULL;
 
@@ -178,8 +175,7 @@ static peer *find_peer(const void *address, int length, int create)
 }
 
 /* Logs a peer with the mod once its relation is known: a hello can come before the game's packets. */
-static void maybe_announce(peer *known)
-{
+static void maybe_announce(peer *known) {
     const char *rules;
 
     if (!known->heard_from || known->announced || known->relation == PEER_UNKNOWN)
@@ -206,13 +202,12 @@ static void maybe_announce(peer *known)
              known->seed_hash == (uint32_t)g_own_seed_hash ? "the same" : "another");
 }
 
-static void stop_changes(void);
+static void stop_changes();
 
 /* No peer left: the connection is over. A change still being sent belongs to it, and so does the newest
  * serial seen of each side; the next connection starts afresh (seen 2026-11-24: an undelivered change
  * went to the next opponent on arrival). */
-static void end_connection(void)
-{
+static void end_connection() {
     int wau;
 
     for (wau = 0; wau < MAX_PEERS; wau++)
@@ -223,16 +218,14 @@ static void end_connection(void)
     changes_on_connection_end();
 }
 
-static void forget_peer(peer *gone, const char *why)
-{
+static void forget_peer(peer *gone, const char *why) {
     if (gone->heard_from)
         slog("peers: the %s with the mod %s", relation_name(gone->relation), why);
     gone->used = 0;
     end_connection();
 }
 
-static void forget_quiet_peers(DWORD now)
-{
+static void forget_quiet_peers(DWORD now) {
     int wau;
 
     for (wau = 0; wau < MAX_PEERS; wau++)
@@ -240,21 +233,18 @@ static void forget_quiet_peers(DWORD now)
             forget_peer(&g_peers[wau], "has gone quiet");
 }
 
-static void put_u32(unsigned char *out, uint32_t value)
-{
+static void put_u32(unsigned char *out, uint32_t value) {
     out[0] = (unsigned char)value;
     out[1] = (unsigned char)(value >> 8);
     out[2] = (unsigned char)(value >> 16);
     out[3] = (unsigned char)(value >> 24);
 }
 
-static uint32_t get_u32(const unsigned char *in)
-{
+static uint32_t get_u32(const unsigned char *in) {
     return (uint32_t)in[0] | (uint32_t)in[1] << 8 | (uint32_t)in[2] << 16 | (uint32_t)in[3] << 24;
 }
 
-static void send_hello(peer *to)
-{
+static void send_hello(peer *to) {
     unsigned char hello[HELLO_FULL_LENGTH + HELLO_VERSION_MAX];
     uint32_t hash = (uint32_t)g_own_hash;
     size_t version_length = strlen(STS_MOD_VERSION);
@@ -281,8 +271,7 @@ static void send_hello(peer *to)
 }
 
 /* Sends a hello if this peer still needs one: it has not answered yet, or has not said it heard us. */
-static void maybe_send_hello(peer *to, DWORD now)
-{
+static void maybe_send_hello(peer *to, DWORD now) {
     if (g_send_nothing || to->relation == PEER_UNKNOWN || to->gave_up)
         return;
     if (to->heard_from && to->heard_us)
@@ -300,8 +289,7 @@ static void maybe_send_hello(peer *to, DWORD now)
 
 /* A hash of this DLL's file: the same for two copies of one release, and different for any other build.
  * 0 if the file cannot be read, which then matches no one. */
-static uint32_t build_hash(void)
-{
+static uint32_t build_hash() {
     char path[MAX_PATH];
     HMODULE module = NULL;
     HANDLE file;
@@ -322,8 +310,7 @@ static uint32_t build_hash(void)
     return hash;
 }
 
-void peers_install(int send_nothing, void *original_sendto)
-{
+void peers_install(int send_nothing, void *original_sendto) {
     InitializeCriticalSection(&g_lock);
     g_send_nothing = send_nothing;
     g_send = (sendto_fn)original_sendto;
@@ -331,8 +318,7 @@ void peers_install(int send_nothing, void *original_sendto)
     slog("peers: version %s, build %08x", STS_MOD_VERSION, (unsigned)g_own_build_hash);
 }
 
-void peers_on_send(UINT_PTR socket_handle, const unsigned char *packet, int len, const void *to, int tolen)
-{
+void peers_on_send(UINT_PTR socket_handle, const unsigned char *packet, int len, const void *to, int tolen) {
     DWORD now = GetTickCount();
     peer *known;
     int type;
@@ -363,8 +349,7 @@ void peers_on_send(UINT_PTR socket_handle, const unsigned char *packet, int len,
     LeaveCriticalSection(&g_lock);
 }
 
-static void on_hello(UINT_PTR socket_handle, peer *from, const unsigned char *packet, int len)
-{
+static void on_hello(UINT_PTR socket_handle, peer *from, const unsigned char *packet, int len) {
     uint32_t hash;
     int wau;
 
@@ -399,11 +384,11 @@ static void on_hello(UINT_PTR socket_handle, peer *from, const unsigned char *pa
         send_hello(from);
 }
 
-int peers_on_receive(UINT_PTR socket_handle, const unsigned char *packet, int len, const void *from, int fromlen)
-{
+int peers_on_receive(UINT_PTR socket_handle, const unsigned char *packet, int len, const void *from, int fromlen) {
     DWORD now = GetTickCount();
     peer *known;
-    int type, own;
+    int type;
+    int own;
 
     if (len < 1 || !g_send)
         return 0;
@@ -437,8 +422,7 @@ int peers_on_receive(UINT_PTR socket_handle, const unsigned char *packet, int le
     return own;
 }
 
-void peers_set_settings(uint32_t hash, uint32_t rules_hash, uint32_t seed_hash, int known, int shares)
-{
+void peers_set_settings(uint32_t hash, uint32_t rules_hash, uint32_t seed_hash, int known, int shares) {
     InterlockedExchange(&g_own_rules_hash, (LONG)rules_hash);
     InterlockedExchange(&g_own_seed_hash, (LONG)seed_hash);
     InterlockedExchange(&g_own_hash, (LONG)hash);
@@ -448,8 +432,7 @@ void peers_set_settings(uint32_t hash, uint32_t rules_hash, uint32_t seed_hash, 
 
 /* The opponent: the client for the host (its child that is not a spectator), the host for the client.
  * Returns the peer, or NULL. Call with the lock held. */
-static peer *opponent_peer(void)
-{
+static peer *opponent_peer() {
     peer_relation relation;
     int wau;
 
@@ -466,8 +449,7 @@ static peer *opponent_peer(void)
     return NULL;
 }
 
-int peers_opponent_version_differs(void)
-{
+int peers_opponent_version_differs() {
     peer *opponent;
     int differ;
 
@@ -480,8 +462,7 @@ int peers_opponent_version_differs(void)
 
 /* Rules and seeds are only compared between the same builds: another build may count them otherwise.
  * Compares the opponent's rules (seed 0) or seed (seed 1) with ours. */
-static int opponent_settings_differ(int seed)
-{
+static int opponent_settings_differ(int seed) {
     peer *opponent;
     int differ;
 
@@ -489,23 +470,21 @@ static int opponent_settings_differ(int seed)
     opponent = opponent_peer();
     differ = opponent && opponent->full_hello && opponent->build_hash == g_own_build_hash
         && opponent->settings_known && g_own_hash_known
-        && (seed ? opponent->seed_hash != (uint32_t)g_own_seed_hash : opponent->rules_hash != (uint32_t)g_own_rules_hash);
+        && (seed ? opponent->seed_hash != (uint32_t)g_own_seed_hash
+                 : opponent->rules_hash != (uint32_t)g_own_rules_hash);
     LeaveCriticalSection(&g_lock);
     return differ;
 }
 
-int peers_opponent_rules_differ(void)
-{
+int peers_opponent_rules_differ() {
     return opponent_settings_differ(0);
 }
 
-int peers_opponent_seed_differs(void)
-{
+int peers_opponent_seed_differs() {
     return opponent_settings_differ(1);
 }
 
-int peers_opponent_shares(void)
-{
+int peers_opponent_shares() {
     peer *opponent;
     int found;
 
@@ -516,8 +495,7 @@ int peers_opponent_shares(void)
     return found;
 }
 
-static void write_header(unsigned char *packet, int kind)
-{
+static void write_header(unsigned char *packet, int kind) {
     packet[0] = MOD_PACKET_TYPE;
     packet[1] = 'S';
     packet[2] = 'T';
@@ -526,9 +504,9 @@ static void write_header(unsigned char *packet, int kind)
     packet[5] = (unsigned char)kind;
 }
 
-static int write_cards(unsigned char *packet, int offset, const sts_deck *cards)
-{
-    int count = cards->count < CHANGE_MAX_CARDS ? cards->count : CHANGE_MAX_CARDS, wau;
+static int write_cards(unsigned char *packet, int offset, const sts_deck *cards) {
+    int count = cards->count < CHANGE_MAX_CARDS ? cards->count : CHANGE_MAX_CARDS;
+    int wau;
 
     packet[offset++] = (unsigned char)count;
     for (wau = 0; wau < count; wau++) {
@@ -539,9 +517,9 @@ static int write_cards(unsigned char *packet, int offset, const sts_deck *cards)
 }
 
 /* Returns the offset after the cards, or -1 if they do not fit. */
-static int read_cards(const unsigned char *packet, int len, int offset, sts_deck *cards)
-{
-    int count, wau;
+static int read_cards(const unsigned char *packet, int len, int offset, sts_deck *cards) {
+    int count;
+    int wau;
 
     if (offset >= len)
         return -1;
@@ -554,15 +532,14 @@ static int read_cards(const unsigned char *packet, int len, int offset, sts_deck
     return offset + count * 2;
 }
 
-static int may_hear_changes(const peer *known)
-{
+static int may_hear_changes(const peer *known) {
     return known->used && known->heard_from && known->same_protocol && !g_send_nothing;
 }
 
 /* Sends each change to each peer that still needs it, once its gap has passed. */
-static void pump_changes(DWORD now)
-{
-    int side, wau;
+static void pump_changes(DWORD now) {
+    int side;
+    int wau;
 
     for (side = 0; side < 2; side++) {
         change_in_flight *flight = &g_flights[side];
@@ -592,8 +569,7 @@ static void pump_changes(DWORD now)
 }
 
 /* Starts delivering a change, from this machine (from_peer -1) or from that peer. */
-static void start_flight(const peer_deck_change *change, int from_peer)
-{
+static void start_flight(const peer_deck_change *change, int from_peer) {
     change_in_flight *flight = &g_flights[change->side];
     int offset;
 
@@ -614,8 +590,7 @@ static void start_flight(const peer_deck_change *change, int from_peer)
     pump_changes(GetTickCount());
 }
 
-void peers_send_change(const peer_deck_change *change)
-{
+void peers_send_change(const peer_deck_change *change) {
     if (!g_send || g_send_nothing || change->side < 0 || change->side > 1)
         return;
     EnterCriticalSection(&g_lock);
@@ -623,11 +598,11 @@ void peers_send_change(const peer_deck_change *change)
     LeaveCriticalSection(&g_lock);
 }
 
-static void on_change(peer *from, const unsigned char *packet, int len)
-{
+static void on_change(const peer *from, const unsigned char *packet, int len) {
     unsigned char ack[CHANGE_ACK_LENGTH];
     peer_deck_change change;
-    int offset, side;
+    int offset;
+    int side;
 
     if (len < 12 || !from->same_protocol)
         return;
@@ -658,8 +633,7 @@ static void on_change(peer *from, const unsigned char *packet, int len)
     changes_on_received(&change);
 }
 
-static void on_change_ack(peer *from, const unsigned char *packet, int len)
-{
+static void on_change_ack(const peer *from, const unsigned char *packet, int len) {
     change_in_flight *flight;
 
     if (len < CHANGE_ACK_LENGTH)
@@ -673,16 +647,14 @@ static void on_change_ack(peer *from, const unsigned char *packet, int len)
     }
 }
 
-static int is_game_match(const unsigned char *packet, int len)
-{
+static int is_game_match(const unsigned char *packet, int len) {
     return len >= 2 && (packet[0] == SokuLib::HOST_GAME || packet[0] == SokuLib::CLIENT_GAME)
         && packet[1] == SokuLib::GAME_MATCH;
 }
 
 /* A change is made after a match ends, so the next GAME_MATCH is the next match starting: its decks
  * carry the change, and delivery stops. */
-static void stop_changes(void)
-{
+static void stop_changes() {
     g_flights[0].used = 0;
     g_flights[1].used = 0;
 }

@@ -32,8 +32,8 @@
 #define SMALL_CARD_IMAGE_OFFSET_X (-1)
 
 /* The game's font for titles and for the rest. */
-SokuLib::SWRFont &big_font(void);
-SokuLib::SWRFont &small_font(void);
+SokuLib::SWRFont &big_font();
+SokuLib::SWRFont &small_font();
 
 /* A line of text on the screen being rebuilt, cut to width by height. */
 void add_label(const char *text, SokuLib::SWRFont &font, int pos_x, int pos_y, int width, int height, unsigned color);
@@ -61,7 +61,7 @@ void add_card_details(int character, uint16_t id, int pos_y);
 /* The card's type line. Skills also show their input and button, as the game's deck screen does. */
 void add_card_kind(const sts_card *card, int character, int pos_x, int pos_y, int width);
 /* How many bytes a row of a card's description takes. */
-int description_row_bytes(void);
+int description_row_bytes();
 
 /* A button by what it does in a match, and the key or pad button it is on for the selected player
  * (player 2 works their own screens): "Melee (Z)". Keeps a few buffers, so one line of text can name

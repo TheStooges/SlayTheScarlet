@@ -16,7 +16,7 @@ void sts_rng_seed(sts_rng *rng, uint64_t seed, uint64_t seq);
 
 uint32_t sts_rng_next(sts_rng *rng);
 
-/* Uniform value in [0, bound), without modulo bias. bound must be at least 1. */
+/* Uniform value in [0, bound), without modulo bias. A bound of 0 gives 0 and leaves the state as it was. */
 uint32_t sts_rng_below(sts_rng *rng, uint32_t bound);
 
 /* As sts_rng_below, for a bound past 32 bits. */

@@ -1,12 +1,10 @@
 /* Tests: Deck model and validation. */
 #include "test_util.h"
 
-void test_rules_and_validation(void)
-{
+void test_rules_and_validation(void) {
     sts_rules rules = sts_rules_vanilla();
     sts_deck deck;
     uint16_t bad = 0xFFFF;
-    int wau;
 
     CHECK(rules.deck_min == 20 && rules.deck_max == 20 && rules.copy_limit == 4);
 
@@ -21,12 +19,12 @@ void test_rules_and_validation(void)
 
     /* 4 copies is fine, 5 is not (the game drops the 5th and then rejects the deck). */
     sts_deck_clear(&deck);
-    for (wau = 0; wau < 4; wau++) sts_deck_add(&deck, 7);
-    for (wau = 0; wau < 16; wau++) sts_deck_add(&deck, (uint16_t)(100 + wau));
+    for (int wau = 0; wau < 4; wau++) sts_deck_add(&deck, 7);
+    for (int wau = 0; wau < 16; wau++) sts_deck_add(&deck, (uint16_t)(100 + wau));
     CHECK(sts_deck_validate(&deck, &rules, &bad) == STS_DECK_OK);
     sts_deck_clear(&deck);
-    for (wau = 0; wau < 5; wau++) sts_deck_add(&deck, 7);
-    for (wau = 0; wau < 15; wau++) sts_deck_add(&deck, (uint16_t)(100 + wau));
+    for (int wau = 0; wau < 5; wau++) sts_deck_add(&deck, 7);
+    for (int wau = 0; wau < 15; wau++) sts_deck_add(&deck, (uint16_t)(100 + wau));
     CHECK(sts_deck_validate(&deck, &rules, &bad) == STS_DECK_COPY_LIMIT && bad == 7);
 
     /* Rules are settings: other sizes and copy limits are honoured. */
@@ -39,10 +37,8 @@ void test_rules_and_validation(void)
     CHECK(sts_deck_validate(&deck, &rules, &bad) == STS_DECK_COPY_LIMIT && bad == 100);
 }
 
-void test_deck_helpers(void)
-{
+void test_deck_helpers(void) {
     sts_deck deck;
-    int wau;
     sts_deck_clear(&deck);
     sts_deck_add(&deck, 205); sts_deck_add(&deck, 3); sts_deck_add(&deck, 101); sts_deck_add(&deck, 3);
     CHECK(sts_deck_count_of(&deck, 3) == 2 && sts_deck_count_of(&deck, 4) == 0);
@@ -50,7 +46,7 @@ void test_deck_helpers(void)
     CHECK(deck.ids[0] == 3 && deck.ids[1] == 3 && deck.ids[2] == 101 && deck.ids[3] == 205);
 
     sts_deck_clear(&deck);
-    for (wau = 0; wau < STS_MAX_DECK; wau++) CHECK(sts_deck_add(&deck, 1) == 0);
+    for (int wau = 0; wau < STS_MAX_DECK; wau++) CHECK(sts_deck_add(&deck, 1) == 0);
     CHECK(sts_deck_add(&deck, 1) == -1 && deck.count == STS_MAX_DECK);
 
     /* Removing takes one copy, and nothing from a deck without the card. */
@@ -62,18 +58,14 @@ void test_deck_helpers(void)
     CHECK(sts_deck_remove_one(&deck, 3) && !sts_deck_remove_one(&deck, 3) && deck.count == 1);
 }
 
-static void deck_from(sts_deck *deck, const uint16_t *ids, int count)
-{
-    int wau;
-
+static void deck_from(sts_deck *deck, const uint16_t *ids, int count) {
     sts_deck_clear(deck);
-    for (wau = 0; wau < count; wau++)
+    for (int wau = 0; wau < count; wau++)
         sts_deck_add(deck, ids[wau]);
 }
 
 /* What a spectator shows between matches: the cards each deck gained and lost, copies counted. */
-void test_deck_changes(void)
-{
+void test_deck_changes(void) {
     /* Two decks a spectator saw (Aya), in the order the packet sent them: two copies of 201 left,
      * and two of 200 came in. */
     static const uint16_t first[20] = {12, 12, 13, 20, 101, 103, 110, 110, 201, 201, 201, 202, 202, 202, 203,
@@ -83,7 +75,10 @@ void test_deck_changes(void)
     static const uint16_t shuffled[4] = {205, 3, 101, 3};
     static const uint16_t sorted[4] = {3, 3, 101, 205};
     static const uint16_t more[5] = {3, 3, 3, 101, 205};
-    sts_deck before, after, added, removed;
+    sts_deck before;
+    sts_deck after;
+    sts_deck added;
+    sts_deck removed;
 
     deck_from(&before, first, 20);
     deck_from(&after, second, 20);

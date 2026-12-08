@@ -26,7 +26,8 @@
 #define STS_SETTINGS_PATH "data/settings.ini"
 #endif
 
-extern int g_run, g_fail;
+extern int g_run;
+extern int g_fail;
 
 #define CHECK(cond) do { \
     g_run++; \
@@ -36,7 +37,8 @@ extern int g_run, g_fail;
 /* For a check made on every round of a loop (every roll of the offers, every pick of a draft):
  * CHECK_EACH inside the loop only counts failures, and CHECK_EACH_DONE after it counts the whole loop
  * as one check, naming how many rounds failed and where the first one was. */
-extern int g_each_failures, g_each_first_line;
+extern int g_each_failures;
+extern int g_each_first_line;
 extern const char *g_each_first_cond;
 
 #define CHECK_EACH(cond) do { \

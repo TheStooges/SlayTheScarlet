@@ -14,8 +14,7 @@ static DWORD g_opponent_waiting_since = 0;
  * its way. Both go out on the same frame. */
 #define OPPONENT_LEFT_GRACE_MS 1000
 
-void screen_open_opponent(void)
-{
+void screen_open_opponent() {
     g_state = ST_OPPONENT;
     g_opponent_shown = 0;
     g_opponent_frames_left = 0;
@@ -24,14 +23,13 @@ void screen_open_opponent(void)
     g_dirty = 1;
 }
 
-int opponent_seconds_left(void)
-{
+int opponent_seconds_left() {
     return g_state == ST_OPPONENT && g_opponent_frames_left > 0 ? (g_opponent_frames_left + 59) / 60 : -1;
 }
 
-void opponent_tick(void)
-{
-    sts_deck added, removed;
+void opponent_tick() {
+    sts_deck added;
+    sts_deck removed;
     int character;
 
     if (g_state != ST_OPPONENT)
@@ -74,12 +72,12 @@ void opponent_tick(void)
 typedef struct {
     int has;
     int character;
-    sts_deck added, removed;
+    sts_deck added;
+    sts_deck removed;
 } watch_side;
 static watch_side g_watch[2];
 
-void screen_watch_render(void)
-{
+void screen_watch_render() {
     watch_side now[2];
     int side;
 
@@ -107,15 +105,13 @@ void screen_watch_render(void)
     screen_render(1);
 }
 
-void screen_watch_close(void)
-{
+void screen_watch_close() {
     if (g_state == ST_WATCH)
         g_state = ST_CLOSED;
 }
 
 /* A side's change for the coming match. Returns 0 if it has not come yet. character is -1 if not known. */
-static int watch_change(int side, int *character, sts_deck *added, sts_deck *removed)
-{
+static int watch_change(int side, int *character, sts_deck *added, sts_deck *removed) {
     *character = g_watch[side].character;
     *added = g_watch[side].added;
     *removed = g_watch[side].removed;
@@ -124,8 +120,7 @@ static int watch_change(int side, int *character, sts_deck *added, sts_deck *rem
 
 /* Confirm moves on from the deck changes. While waiting, cancel stops waiting: the change is then
  * not seen. */
-void on_opponent_event(screen_event event)
-{
+void on_opponent_event(screen_event event) {
     if (g_opponent_shown && event == EV_CONFIRM) {
         SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CONFIRM);
         g_state = ST_CLOSED;
@@ -139,9 +134,9 @@ void on_opponent_event(screen_event event)
 /* ---------- drawing ---------- */
 
 /* Both players' deck changes, once both have finished with the screen after the match: player 1's (the
- * host, on the left in the match) on top and player 2's below, as in the match, each with the cards that came in on the left and the ones that
- * left on the right, a little larger than the deck screen's cards. 4 a side, as a reward brings at
- * most 4 copies. */
+ * host, on the left in the match) on top and player 2's below, as in the match, each with the cards that
+ * came in on the left and the ones that left on the right, a little larger than the deck screen's cards.
+ * 4 a side, as a reward brings at most 4 copies. */
 #define SHARE_CARDS 4
 #define SHARE_IN_X 28
 #define SHARE_OUT_X 336
@@ -152,8 +147,7 @@ static Sprite g_share_art[2][2][SHARE_CARDS];   /* player (0 the host), kind (0 
 static int g_share_art_loaded[2][2][SHARE_CARDS];
 static int g_share_art_count[2][2];
 
-static void load_share_cards(int player, int kind, int character, const sts_deck *cards)
-{
+static void load_share_cards(int player, int kind, int character, const sts_deck *cards) {
     int wau;
 
     g_share_art_count[player][kind] = cards->count < SHARE_CARDS ? cards->count : SHARE_CARDS;
@@ -173,10 +167,10 @@ static void load_share_cards(int player, int kind, int character, const sts_deck
 /* One player's part: whose deck (their profile name and character; character -1 if not known), then what
  * came in and what left, or no_change if neither. */
 static void add_share_section(int player, int character, const sts_deck *added, const sts_deck *removed,
-                              const char *no_change)
-{
+                              const char *no_change) {
     int pos_y = SHARE_SECTION_Y(player);
-    char line[160], name[32];
+    char line[160];
+    char name[32];
     const char *shown_name;
 
     share_profile_name(player, name, sizeof name);
@@ -204,11 +198,12 @@ static void add_share_section(int player, int character, const sts_deck *added, 
     load_share_cards(player, 1, character, removed);
 }
 
-static void rebuild_opponent(void)
-{
-    sts_deck added, removed;
+static void rebuild_opponent() {
+    sts_deck added;
+    sts_deck removed;
     char line[160];
-    int character, player;
+    int character;
+    int player;
 
     memset(g_share_art_count, 0, sizeof g_share_art_count);
     if (!g_opponent_shown) {
@@ -232,10 +227,11 @@ static void rebuild_opponent(void)
 
 /* A spectator's: the same screen, each player's part filling in as their change comes. No prompts, as it
  * takes no input: the battle starting closes it. */
-static void rebuild_watch(void)
-{
-    sts_deck added, removed;
-    int character, player;
+static void rebuild_watch() {
+    sts_deck added;
+    sts_deck removed;
+    int character;
+    int player;
 
     memset(g_share_art_count, 0, sizeof g_share_art_count);
     add_label(tr("Deck changes"), big_font(), 20, 16, 600, 30, COLOR_WHITE);
@@ -245,34 +241,33 @@ static void rebuild_watch(void)
     }
 }
 
-void changes_draw(void)
-{
-    int player, kind, wau;
+/* One card of a player's changes: kind 0 for the cards that came in, 1 for the ones that left. */
+static void draw_share_card(int player, int kind, int wau) {
+    Sprite *sprite = &g_share_art[player][kind][wau];
+    SokuLib::Vector2u size;
+    int pos_x = (kind ? SHARE_OUT_X : SHARE_IN_X) + wau * SHARE_PITCH_X;
+    int pos_y = SHARE_CARDS_Y(player);
 
-    for (player = 0; player < 2; player++) {
-        for (kind = 0; kind < 2; kind++) {
-            for (wau = 0; wau < g_share_art_count[player][kind]; wau++) {
-                Sprite *sprite = &g_share_art[player][kind][wau];
-                SokuLib::Vector2u size;
-                int pos_x = (kind ? SHARE_OUT_X : SHARE_IN_X) + wau * SHARE_PITCH_X, pos_y = SHARE_CARDS_Y(player);
-
-                if (!g_share_art_loaded[player][kind][wau])
-                    continue;
-                size = sprite->texture.getSize();
-                size.x = size.x * 3 / 2;
-                size.y = size.y * 3 / 2;
-                draw_box(pos_x - 2, pos_y - 2, (int)size.x + 4, (int)size.y + 4, kind ? 0x60FF9090u : 0x6090FF90u,
-                         kind ? COLOR_RED : COLOR_GREEN);
-                sprite->tint = COLOR_WHITE;
-                sprite->setPosition({pos_x, pos_y});
-                sprite->draw();
-            }
-        }
-    }
+    if (!g_share_art_loaded[player][kind][wau])
+        return;
+    size = sprite->texture.getSize();
+    size.x = size.x * 3 / 2;
+    size.y = size.y * 3 / 2;
+    draw_box(pos_x - 2, pos_y - 2, (int)size.x + 4, (int)size.y + 4, kind ? 0x60FF9090u : 0x6090FF90u,
+             kind ? COLOR_RED : COLOR_GREEN);
+    sprite->tint = COLOR_WHITE;
+    sprite->setPosition({pos_x, pos_y});
+    sprite->draw();
 }
 
-void changes_rebuild(void)
-{
+void changes_draw() {
+    for (int player = 0; player < 2; player++)
+        for (int kind = 0; kind < 2; kind++)
+            for (int wau = 0; wau < g_share_art_count[player][kind]; wau++)
+                draw_share_card(player, kind, wau);
+}
+
+void changes_rebuild() {
     if (g_state == ST_OPPONENT)
         rebuild_opponent();
     else
