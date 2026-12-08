@@ -77,7 +77,10 @@ typedef struct {
     uint8_t owed_won[STS_RUN_OWED_MAX];
     uint32_t owed_roll[STS_RUN_OWED_MAX];   /* and each one's tier roll */
     int owed_count;
-    uint64_t seed;          /* what the run was started with */
+    uint64_t seed;          /* what the run was started with: made from seed_word */
+    /* The word the seed was made from: the set seed, or a random one. Typed into [run] seed, it gives the
+     * same draft again. Empty for a run saved before format 6. */
+    char seed_word[STS_SEED_SIZE];
     int restarts;           /* how many times this character's run was started over before this one */
     int offer_frames;       /* frames spent on the offers on screen; the mod counts, the core resets */
     int has_rules;
@@ -113,17 +116,15 @@ const char *sts_run_status_str(sts_run_status status);
 /* ---------- draft ---------- */
 
 /* Starts a run in the draft phase with the first offers ready, the deck holding the starter
- * if it is enabled. Offers only reach the local player, so the seed may be local. */
+ * if it is enabled. Its seed word is the settings' set seed, or a random word made from random_bits;
+ * the seed is made from the word, and each character gets its own sequence from it. Offers only reach
+ * the local player, so random_bits may be local. */
 sts_run_status sts_run_start(sts_run *run, const sts_card_db *db, const sts_settings *settings,
-                             int character, uint64_t seed);
+                             int character, uint64_t random_bits);
 
 /* Returns NULL if every character can use every card of their starter, or a message naming the
  * first one who cannot. sts_settings_validate checks the starter's size and copies. */
 const char *sts_run_check_starters(const sts_card_db *db, const sts_settings *settings);
-
-/* The seed sts_run_start should get: random_seed, or one made from the settings' set seed if they
- * have one. sts_run_start gives each character its own sequence from it either way. */
-uint64_t sts_run_seed(const sts_settings *settings, uint64_t random_seed);
 
 /* Takes offer `index`. Rolls the next offers, or moves to READY when the picks are used
  * up or the deck is full. */

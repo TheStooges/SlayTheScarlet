@@ -720,7 +720,8 @@ static int runs_equal(const sts_run *first, const sts_run *second) {
         || memcmp(first->owed_won, second->owed_won, (size_t)first->owed_count) != 0
         || memcmp(first->owed_roll, second->owed_roll, (size_t)first->owed_count * sizeof first->owed_roll[0]) != 0)
         return 0;
-    if (first->seed != second->seed || first->restarts != second->restarts
+    if (first->seed != second->seed || strcmp(first->seed_word, second->seed_word) != 0
+        || first->restarts != second->restarts
         || first->offer_frames != second->offer_frames || first->has_rules != second->has_rules
         || (first->has_rules && !rules_equal(&first->rules, &second->rules))
         || first->history_count != second->history_count || first->history_forgotten != second->history_forgotten)
@@ -875,7 +876,31 @@ static void test_save_text(const sts_run *run) {
         CHECK(sts_run_parse(broken, written_length, &loaded) == STS_RUN_BAD_VERSION);
     }
 
-    /* So is an older format: saves load only in the current one, as runs may reset between beta versions. */
+    /* Format 5, the one before the seed word, still loads, without a word. */
+    {
+        const char *word_line = strstr(text, "seed_word ");
+        const char *line_end = word_line ? strchr(word_line, '\n') : NULL;
+        size_t before = word_line ? (size_t)(word_line - text) : 0;
+        size_t body = count - 15;
+
+        CHECK(word_line != NULL && line_end != NULL);
+        if (word_line && line_end) {
+            size_t after = body - (size_t)(line_end + 1 - text);
+
+            memcpy(broken, text, before);
+            memcpy(broken + before, line_end + 1, after);
+            broken[8] = '5';
+            body = before + after;
+            uint32_t check = sts_fnv1a(STS_FNV_START, broken, body);
+            size_t written_length = body + (size_t)snprintf(broken + body, sizeof broken - body, "check %08x\n",
+                                                            (unsigned)check);
+            CHECK(sts_run_parse(broken, written_length, &loaded) == STS_RUN_OK);
+            CHECK(loaded.seed_word[0] == 0 && loaded.deck.count > 0);
+        }
+    }
+
+    /* An older format is refused: saves load only from format 5 on, as runs may reset between beta
+     * versions. */
     {
         size_t body = count - 15;
 
@@ -1025,7 +1050,7 @@ static void test_history(void) {
     sts_settings_defaults(&settings);
     settings.reward.replace = STS_REPLACE_RANDOM;
     ready_run(&run, &settings, 3, 91);
-    CHECK(run.history_count == 0 && run.history_forgotten == 0 && run.seed == 91 && run.restarts == 0);
+    CHECK(run.history_count == 0 && run.history_forgotten == 0 && run.seed_word[0] && run.restarts == 0);
     CHECK(run.has_rules && sts_settings_hash(&run.rules) == run.settings_hash && sts_run_rules_restorable(&run));
 
     /* A match with offers waits, pending, and so does a match owed behind it. */
@@ -1316,8 +1341,8 @@ static void test_deck_after(void) {
     CHECK(!sts_run_deck_after(&run, -1, &worked_out));
 }
 
-/* With a set seed, a character's draft is the same every time, whatever the local seed; other
- * characters and other seeds get other drafts. Without one, the local seed decides. */
+/* With a set seed, a character's draft is the same every time, whatever the local random bits; other
+ * characters and other seeds get other drafts. Without one, the random bits decide. */
 static void test_set_seed(void) {
     static sts_run first;
     static sts_run again;
@@ -1328,20 +1353,45 @@ static void test_set_seed(void) {
 
     CHECK(parse_ini("[run]\nseed=OCE2026\n", &settings, &line) == STS_SETTINGS_OK);
     sts_settings_defaults(&random_seed);
-    CHECK(sts_run_seed(&random_seed, 12345) == 12345);
-    CHECK(sts_run_seed(&settings, 1) == sts_run_seed(&settings, 2) && sts_run_seed(&settings, 1) != 1);
 
-    ready_run(&first, &settings, 4, sts_run_seed(&settings, 111));
-    ready_run(&again, &settings, 4, sts_run_seed(&settings, 222));
+    ready_run(&first, &settings, 4, 111);
+    ready_run(&again, &settings, 4, 222);
     CHECK(decks_equal(&first.deck, &again.deck) && first.seed == again.seed);
-    ready_run(&other, &settings, 5, sts_run_seed(&settings, 111));
+    CHECK(strcmp(first.seed_word, "OCE2026") == 0);
+    ready_run(&other, &settings, 5, 111);
     CHECK(!decks_equal(&first.deck, &other.deck));
     CHECK(parse_ini("[run]\nseed=OCE2027\n", &settings, &line) == STS_SETTINGS_OK);
-    ready_run(&other, &settings, 4, sts_run_seed(&settings, 111));
+    ready_run(&other, &settings, 4, 111);
     CHECK(!decks_equal(&first.deck, &other.deck));
-    ready_run(&first, &random_seed, 4, sts_run_seed(&random_seed, 111));
-    ready_run(&again, &random_seed, 4, sts_run_seed(&random_seed, 222));
-    CHECK(!decks_equal(&first.deck, &again.deck));
+    ready_run(&first, &random_seed, 4, 111);
+    ready_run(&again, &random_seed, 4, 222);
+    CHECK(!decks_equal(&first.deck, &again.deck) && strcmp(first.seed_word, again.seed_word) != 0);
+}
+
+/* A random run's seed word is easy to read, and typed in as the set seed it gives the same draft
+ * back. */
+static void test_seed_word(void) {
+    static sts_run random_run;
+    static sts_run replayed;
+    sts_settings settings;
+    char rule[64];
+    int bad = 0;
+
+    sts_settings_defaults(&settings);
+    for (uint64_t bits = 0; bits < 200; bits++) {
+        CHECK_EACH(sts_run_start(&random_run, &g_db, &settings, 2, bits * 7919u) == STS_RUN_OK);
+        CHECK_EACH(strlen(random_run.seed_word) == 9 && random_run.seed_word[4] == '-');
+        bad += strpbrk(random_run.seed_word, "01OI") != NULL;
+    }
+    CHECK_EACH_DONE();
+    CHECK(bad == 0);
+
+    ready_run(&random_run, &settings, 2, 4242);
+    snprintf(rule, sizeof rule, "run.seed=%s", random_run.seed_word);
+    CHECK(sts_settings_set_rule(&settings, rule) == STS_SETTINGS_OK);
+    ready_run(&replayed, &settings, 2, 9999);
+    CHECK(decks_equal(&random_run.deck, &replayed.deck) && random_run.seed == replayed.seed
+          && strcmp(random_run.seed_word, replayed.seed_word) == 0);
 }
 
 /* Copies of id the deck lost between before and after. */
@@ -1476,6 +1526,7 @@ void test_run_save(void) {
     test_roulette_picks();
 
     test_set_seed();
+    test_seed_word();
 
     test_run_ends_after_matches();
     test_run_ends_after_wins_or_losses();
