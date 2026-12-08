@@ -147,7 +147,8 @@ Press F7 and choose **Settings**, under the characters. The settings are in five
   which card types are offered.
 - **Runs:** a set seed, when a run ends (never, or after a number of matches, wins, or losses),
   which deck slot is used, and whether a deck continues after a rule change.
-- **Netplay:** sharing deck changes with your opponent, and showing them when spectating.
+- **Netplay:** sharing deck changes with your opponent, showing them when spectating, and warning
+  when your opponent's rules or set seed differ from yours.
 - **Display:** the effects and sounds of uncommon and rare offers (their outlines stay either way),
   the roulette animation for random picks, and whether the deck so far is shown while drafting.
 

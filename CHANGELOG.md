@@ -3,6 +3,20 @@
 What changed in each release of Slay the Scarlet. Releases are on the
 [Releases page](https://github.com/TheStooges/SlayTheScarlet/releases).
 
+## Unreleased
+
+### Changed
+
+- **Every run shows its seed** on the deck screen, under the card count: the set seed, or for a
+  random run a word such as `K7Q2-MX9P`. Type it in as the seed (Settings, Runs) to play the same
+  draft again, with the same character and rules. Runs saved by an earlier version carry on, and
+  show no seed.
+- **The warnings that your opponent's rules or seed differ are off by default.** Turn them on in
+  Settings, Netplay ("Warn about different rules"; `[netplay] rule_warnings`). A different version
+  of the mod is always shown.
+- **After unlocking the gallery, the cards you have not found yet show without an outline,** so they
+  stand apart from the ones you have. They show their art as before.
+
 ## 0.8.2 - 2026-12-03
 
 ### Changed

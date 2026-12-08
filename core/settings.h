@@ -228,8 +228,8 @@ sts_settings_status sts_settings_set(sts_settings *settings, const char *section
 int sts_settings_step(sts_settings *settings, const char *section, const char *key, int direction);
 
 /* The rule settings one by one, for a run to save the rules it was made under: every setting except
- * the ones that say how to play rather than being rules (show_deck, roulette, rarity_effects, the [sound] settings,
- * allow_rule_changes, run_deck). */
+ * the ones that say how to play rather than being rules (show_deck, roulette, rarity_effects, the [sound] and
+ * [netplay] settings, allow_rule_changes, run_deck). */
 int sts_settings_rule_count(void);
 
 /* Writes the index-th rule as "section.key=value". Returns 0 past the end or if it does not fit. */

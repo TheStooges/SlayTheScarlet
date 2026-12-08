@@ -126,8 +126,8 @@ this run, for the set seed), `offer_frames` (time on the offers on screen, for t
 opponent, and the cards that came in and left), plus a `finished` phase. A match joins the history
 pending when it ends, and its change is filled in when its reward is settled, oldest first, so owed
 rewards line up. An endless run forgets its oldest matches past 100 (`history_forgotten` keeps the
-numbering). Version 1 and 2 saves load with these empty; such a run cannot put its rules back.
-Older releases refuse a format 3 save as from a different version.
+numbering). Version 1 and 2 saves loaded with these empty at the time; they no longer load (see
+format 6). Older releases refuse a newer save as from a different version.
 
 Save format 5 adds to the `matches` line the run's totals: matches won, rounds won, and rounds lost,
 over every match, forgotten ones too. A run can end after a number of matches, wins, or losses
