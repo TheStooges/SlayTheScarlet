@@ -304,7 +304,7 @@ static void load_gallery_art() {
         g_has_gallery_art[wau] = 0;
         if (wau >= g_gallery_count)
             continue;
-        if (gallery_card_found(wau)) {
+        if (gallery_card_shown(wau)) {
             g_has_gallery_art[wau] = load_card_sprite(&g_gallery_art[wau], character, g_gallery_cards[wau].id, 0, 0, 1);
             if (g_has_gallery_art[wau] && card_size.x == 0)
                 card_size = g_gallery_art[wau].getSize();
