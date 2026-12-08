@@ -65,10 +65,14 @@ static int gallery_third_row_beside() {
     return third_row > 0 && third_row <= GALLERY_BESIDE_MAX;
 }
 
+/* A card of the list on screen was found in a run. */
+static int gallery_card_found(int index) {
+    return index >= 0 && index < g_gallery_count && card_found(g_gallery_character, g_gallery_cards[index].id);
+}
+
 /* A card of the list on screen shows face up: found, or the gallery is unlocked. */
 static int gallery_card_shown(int index) {
-    return index >= 0 && index < g_gallery_count
-        && (gallery_unlocked() || card_found(g_gallery_character, g_gallery_cards[index].id));
+    return index >= 0 && index < g_gallery_count && (gallery_unlocked() || gallery_card_found(index));
 }
 
 /* delay 0 is a press of Use Card. */
@@ -464,9 +468,11 @@ void gallery_rebuild() {
 }
 
 /* The gallery's cards, two rows at a time as on the deck screen, scrolling with the cursor, or all of
- * them when the third row sits beside the details. A card shown face up is outlined in its rarity's
- * colour, twice as thick under the cursor; one face down has only the cursor's box, so it does not give
- * its rarity away. */
+ * them when the third row sits beside the details. A card found in a run is outlined in its rarity's
+ * colour, twice as thick under the cursor. Any other card, face down or shown by Unlock the gallery, has
+ * no outline, which tells it apart from the cards found and does not give a face-down one's rarity away.
+ * Under the cursor it gets a thin box in the starter grey, not the cursor's pale yellow, which is too close
+ * to rare's gold. */
 static void draw_gallery_cards() {
     int beside = gallery_third_row_beside();
     int top = !beside && g_cursor / DECK_COLS > 0 ? g_cursor / DECK_COLS - 1 : 0;
@@ -478,11 +484,12 @@ static void draw_gallery_cards() {
         int pos_y = DECK_Y + (wau / DECK_COLS - top) * DECK_PITCH_Y;
         int selected = wau == g_cursor;
 
-        if (gallery_card_shown(wau))
+        if (gallery_card_found(wau))
             draw_box_around(&g_gallery_art[wau], g_has_gallery_art[wau], pos_x, pos_y, selected ? CURSOR_FILL : 0,
                             rarity_border(g_gallery_cards[wau].rarity), selected);
         else if (selected)
-            draw_box_around(&g_gallery_art[wau], g_has_gallery_art[wau], pos_x, pos_y, CURSOR_FILL, CURSOR_BORDER, 0);
+            draw_box_around(&g_gallery_art[wau], g_has_gallery_art[wau], pos_x, pos_y, CURSOR_FILL,
+                            rarity_border(STS_RARITY_STARTER), 0);
         if (g_has_gallery_art[wau]) {
             g_gallery_art[wau].tint = COLOR_WHITE;
             g_gallery_art[wau].setPosition({pos_x, pos_y});

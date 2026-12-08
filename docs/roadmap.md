@@ -127,7 +127,9 @@ above 4; both need patches to the game's checks, and full mode online.
    Rules warning (built 2026-11-24, not yet seen): online character select draws "StS: Opponent's
    rules differ." (the StS label says which mod it is from) in red at the bottom left, above the game's key prompts, while the opponent (`opponent_peer`) has the mod, both
    settings hashes are known, and they differ (`peers_opponent_rules_differ`), from onRender hooks on
-   `VTable_SelectServer`/`SelectClient`. It only warns; nothing is blocked.
+   `VTable_SelectServer`/`SelectClient`. It only warns; nothing is blocked. By decision (2026-12-08)
+   the rules and seed warnings are a preference, `[netplay] rule_warnings` (default off); the version
+   warning always shows.
    Reconnecting without restarting the game (tested 2026-11-24) carried state over: a change still
    being delivered went to the next opponent, and the next connection measured a new run deck (drafted
    in between) against the last connection's deck. So when the last peer is forgotten (QUIT or 15 s of
@@ -341,7 +343,10 @@ above 4; both need patches to the game's checks, and full mode online.
    is typed into a text box of the mod's own on Settings, Runs (A opens it; letters, digits, - and _
    read with GetAsyncKeyState; Enter keeps, Esc cancels; the screen's buttons are ignored meanwhile).
    SokuLib does not expose the game's own name entry box.
-   `sts_run_seed` turns it into the run's seed; the RNG's stream is already the character. Restart
+   `sts_run_start` turns it into the run's seed; the RNG's stream is already the character. Since
+   2026-12-08 a run without a set seed gets a random seed word (two groups of four capitals and
+   digits, no 0, O, 1 or I, such as K7Q2-MX9P), hashed the same way, and the deck screen shows every
+   run's word under the card count: typed in as the set seed, it gives the same draft back. Restart
    counts live in `runs/state.txt` (core `state`, which replaced `active.txt`): per character and
    per rules fingerprint of the run discarded, by starting over or deleting, so an event's count is
    its own and changing the rules and back does not reset it. A new run copies its count into the
@@ -428,6 +433,8 @@ above 4; both need patches to the game's checks, and full mode online.
    Look, changed the same day: the gallery outlines each face-up card in its rarity's colour (starter
    cards a darker grey than common), rare's gold is a little brighter (0xFFFFC830), and the effects
    and their sounds can be turned off (Display, `[display] rarity_effects`); the outlines stay.
+   Changed 2026-12-08: only cards found in a run are outlined, so after Unlock the gallery the cards not
+   found yet show face up without an outline.
 
 16. (idea, 2026-11-25; by decision, well after the open beta) Status and curse cards, as in Slay the
    Spire: universal cards, not tied to a character. Status cards bloat the deck so a hand has less to

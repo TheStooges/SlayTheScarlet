@@ -189,6 +189,11 @@ static int build_menu_rows(int menu, settings_row *rows) {
         add_value_help(row, "true", tr("On: the cards each player's deck gained and lost show while you watch."));
         add_value_help(row, "false", tr("Off: deck changes are not shown."));
         add_help_line(row, tr("This is not a rule."));
+        row = add_row("netplay", "rule_warnings", tr("Warn about different rules"), NULL);
+        add_value_help(row, "true", tr("On: character select warns when your opponent's rules or seed differ."));
+        add_value_help(row, "false", tr("Off: no warning about rules or seed."));
+        add_help_line(row, tr("A different version of the mod always warns."));
+        add_help_line(row, tr("This is not a rule."));
         break;
     case SETTINGS_MENU_DISPLAY:
         row = add_row("display", "rarity_effects", tr("Rarity effects"), NULL);

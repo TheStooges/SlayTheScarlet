@@ -103,6 +103,7 @@ A card turns face up once it has been offered to you, taken or not. Its outline 
 grey for common, cyan for uncommon, gold for rare, and dark grey for the cards starting decks are
 made of.
 The gallery can be unlocked, if you prefer to have all cards available to you from the start.
+Cards you have not been offered yet then show without an outline, so you can still tell them apart.
 
 The Use Card button plays the sounds the card under the cursor makes in a match. This works on the
 offers, on the deck screen, and in the Gallery.
@@ -121,8 +122,9 @@ If your opponent has the mod too:
 - With "Share deck changes with your opponent" on for both of you (off by default), you both see
   the cards each deck gained and lost after the match. Whoever finishes first waits, with "Girls are
   now praying...", until the other is done.
-- If their version of the mod, their rules, or their set seed differ from yours, character select
-  says so at the bottom left. It does not stop you playing, and shows nothing when they match.
+- If their version of the mod differs from yours, character select says so at the bottom left. With
+  "Warn about different rules" on (off by default), it also says when their rules or set seed differ.
+  It does not stop you playing, and shows nothing when they match.
 
 A spectator with the mod sees each player's deck changes while the next match loads, on the same
 Deck changes screen the players see: it opens by itself as soon as either player takes their reward,
@@ -167,6 +169,8 @@ made are kept and the rest are made at random. The time spent is saved, so closi
 to cancel; capitals count). Everyone on the same character then gets the same draft, and starting
 over gives the same draft back. The score screen shows the seed, the rules fingerprint, and how many
 times that character's run was started over, for a screenshot.
+Every run has a seed, random ones too (such as `K7Q2-MX9P`), shown on the deck screen under the
+card count. Set it as the seed to play the same draft again, with the same character and rules.
 
 **Rule changes:** a run made under other rules can go back to its own rules, which puts them back
 in `settings.ini`. It first lists each setting that would change, and any other characters that
