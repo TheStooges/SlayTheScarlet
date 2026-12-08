@@ -304,7 +304,7 @@ static void load_gallery_art() {
         g_has_gallery_art[wau] = 0;
         if (wau >= g_gallery_count)
             continue;
-        if (gallery_card_found(wau)) {
+        if (gallery_card_shown(wau)) {
             g_has_gallery_art[wau] = load_card_sprite(&g_gallery_art[wau], character, g_gallery_cards[wau].id, 0, 0, 1);
             if (g_has_gallery_art[wau] && card_size.x == 0)
                 card_size = g_gallery_art[wau].getSize();
@@ -470,8 +470,9 @@ void gallery_rebuild() {
 /* The gallery's cards, two rows at a time as on the deck screen, scrolling with the cursor, or all of
  * them when the third row sits beside the details. A card found in a run is outlined in its rarity's
  * colour, twice as thick under the cursor. Any other card, face down or shown by Unlock the gallery, has
- * only the cursor's box: no outline tells it apart from the cards found, and a face-down one does not give
- * its rarity away. */
+ * no outline, which tells it apart from the cards found and does not give a face-down one's rarity away.
+ * Under the cursor it gets a thin box in the starter grey, not the cursor's pale yellow, which is too close
+ * to rare's gold. */
 static void draw_gallery_cards() {
     int beside = gallery_third_row_beside();
     int top = !beside && g_cursor / DECK_COLS > 0 ? g_cursor / DECK_COLS - 1 : 0;
@@ -487,7 +488,8 @@ static void draw_gallery_cards() {
             draw_box_around(&g_gallery_art[wau], g_has_gallery_art[wau], pos_x, pos_y, selected ? CURSOR_FILL : 0,
                             rarity_border(g_gallery_cards[wau].rarity), selected);
         else if (selected)
-            draw_box_around(&g_gallery_art[wau], g_has_gallery_art[wau], pos_x, pos_y, CURSOR_FILL, CURSOR_BORDER, 0);
+            draw_box_around(&g_gallery_art[wau], g_has_gallery_art[wau], pos_x, pos_y, CURSOR_FILL,
+                            rarity_border(STS_RARITY_STARTER), 0);
         if (g_has_gallery_art[wau]) {
             g_gallery_art[wau].tint = COLOR_WHITE;
             g_gallery_art[wau].setPosition({pos_x, pos_y});
