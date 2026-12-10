@@ -450,12 +450,10 @@ static void rebuild_gallery_cards() {
     } else if (g_cursor < g_gallery_count) {
         add_card_details(character, g_gallery_cards[g_cursor].id, DECK_Y + rows * DECK_PITCH_Y + 8);
     }
-    /* Nothing to play again on a face-down card, or with card sounds off. */
-    if ((g_cursor < g_gallery_count && !gallery_card_shown(g_cursor)) || !card_sounds_on())
-        format_text(line, tr("%s: back"), BUTTON_B);
-    else
-        format_text(line, tr("%s: play sound   %s: back"), BUTTON_CARD, BUTTON_B);
-    add_prompts(tr("Arrows: inspect"), line);
+    format_text(line, tr("%s: back"), BUTTON_B);
+    /* Nothing to play again on a face-down card. */
+    add_key_prompts(tr("Arrows: inspect"), line, COLOR_GREY,
+                    g_cursor < g_gallery_count && !gallery_card_shown(g_cursor) ? NULL : sound_prompt(), COLOR_GREY);
 }
 
 void gallery_rebuild() {

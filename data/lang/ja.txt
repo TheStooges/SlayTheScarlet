@@ -162,14 +162,10 @@ en=Left/Right: choose
 ja=左右: 選択
 en=%s: take
 ja=%s: 受け取る
-en=%s: take   %s: play sound
-ja=%s: 受け取る   %s: 効果音
 en=%s: this card swaps in
 ja=%s: このカードが入ります
 en=%s: take   %s: back (progress is saved)
 ja=%s: 受け取る   %s: 戻る（進行は保存されます）
-en=%s: take   %s: play sound   %s: back (progress is saved)
-ja=%s: 受け取る   %s: 効果音   %s: 戻る（進行は保存されます）
 
 # The time limit on the offers
 en=Time left: %d
@@ -340,8 +336,6 @@ en=Finished: this deck is no longer used.
 ja=終了: このデッキはもう使われません。
 en=%s: back to the score
 ja=%s: 成績に戻る
-en=%s: play sound   %s: back to the score
-ja=%s: 効果音   %s: 成績に戻る
 en=After match %d
 ja=第%d戦の後
 en=The draft
@@ -424,8 +418,6 @@ en=Gallery unlocked
 ja=ギャラリー解放済み
 en=All cards obtained. Thank you for playing!
 ja=全カード入手。遊んでくれてありがとう！
-en=%s: play sound   %s: back
-ja=%s: 効果音   %s: 戻る
 en=%s: back
 ja=%s: 戻る
 

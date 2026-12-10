@@ -40,10 +40,14 @@ void add_label(const char *text, SokuLib::SWRFont &font, int pos_x, int pos_y, i
 /* As add_label, but with the text's right edge at right_x, however long it turns out. */
 void add_label_right(const char *text, SokuLib::SWRFont &font, int right_x, int pos_y, int width, int height,
                      unsigned color);
+/* Use Card's prompt for screens showing a card, for more_buttons: empty with card sounds off. */
+const char *sound_prompt();
 /* Directions and one line of buttons at the bottom, both grey, lighting up while their keys are held. */
 void add_prompts(const char *directions, const char *buttons);
 /* The key prompts at the bottom of a screen: the directions on a line of their own, then the buttons,
- * on one line or two, the last line at the bottom of the screen. NULL or empty leaves a line out. */
+ * on one line or two, the last line at the bottom of the screen. NULL or empty leaves a line out. Every
+ * screen splits them the same way: buttons holds Melee, Weak Shot and Strong Shot (or the warning that
+ * replaces them), and more_buttons holds Dash and Use Card. */
 void add_key_prompts(const char *directions, const char *buttons, unsigned buttons_color, const char *more_buttons,
                      unsigned more_color);
 /* Text over several lines of line_h, cols bytes wide (broken at spaces if at_spaces), up to max_lines. */

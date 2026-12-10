@@ -1032,16 +1032,13 @@ static void rebuild_draft() {
     if (g_state == ST_ROULETTE)
         format_text(line, tr("%s: skip"), BUTTON_A);
     else if (g_state == ST_REWARD)
-        format_text(line, card_sounds_on() ? tr("%s: take   %s: play sound") : tr("%s: take"), BUTTON_A, BUTTON_CARD);
-    else if (card_sounds_on())
-        format_text(line, tr("%s: take   %s: play sound   %s: back (progress is saved)"),
-                    BUTTON_A, BUTTON_CARD, BUTTON_B);
+        format_text(line, tr("%s: take"), BUTTON_A);
     else
         format_text(line, tr("%s: take   %s: back (progress is saved)"), BUTTON_A, BUTTON_B);
     /* One offer has nothing to choose between, and the roulette takes no directions. */
-    add_prompts(g_state == ST_ROULETTE || (g_state == ST_REWARD && g_run.offer_count == 1)
-                    ? NULL : tr("Left/Right: choose"),
-                line);
+    add_key_prompts(g_state == ST_ROULETTE || (g_state == ST_REWARD && g_run.offer_count == 1)
+                        ? NULL : tr("Left/Right: choose"),
+                    line, COLOR_GREY, g_state == ST_ROULETTE ? NULL : sound_prompt(), COLOR_GREY);
 }
 
 /* One heading and its cards. Returns the y position after them. */
@@ -1196,11 +1193,8 @@ static void rebuild_deck() {
     add_change_list(pos_y, tr("Removed"), tr("Added"));
     if (g_run.phase == STS_PHASE_FINISHED) {
         add_label(tr("Finished: this deck is no longer used."), small_font(), 20, 396, 600, 20, COLOR_GREY);
-        if (card_sounds_on())
-            format_text(line, tr("%s: play sound   %s: back to the score"), BUTTON_CARD, BUTTON_B);
-        else
-            format_text(line, tr("%s: back to the score"), BUTTON_B);
-        add_prompts(tr("Arrows: inspect"), line);
+        format_text(line, tr("%s: back to the score"), BUTTON_B);
+        add_key_prompts(tr("Arrows: inspect"), line, COLOR_GREY, sound_prompt(), COLOR_GREY);
         return;
     }
     add_label(g_status, small_font(), 20, 396, 600, 20, run_deck_in_use() ? COLOR_GREEN : COLOR_GOLD);
@@ -1208,10 +1202,8 @@ static void rebuild_deck() {
         /* With the other key prompts at the bottom, not the status line above. */
         char toggle[192];
 
-        if (!run_opened_from_menu() && card_sounds_on())
-            format_text(toggle, tr("%s: play sound"), BUTTON_CARD);
-        else if (!run_opened_from_menu())
-            toggle[0] = 0;
+        if (!run_opened_from_menu())
+            format_text(toggle, "%s", sound_prompt());
         else if (card_sounds_on())
             format_text(toggle,
                         run_deck_in_use() ? tr("%s: stop using this deck   %s: play sound")

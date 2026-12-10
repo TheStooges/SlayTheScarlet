@@ -312,6 +312,15 @@ void add_key_prompts(const char *directions, const char *buttons, unsigned butto
     }
 }
 
+const char *sound_prompt() {
+    static char line[96];
+
+    line[0] = 0;
+    if (card_sounds_on())
+        format_text(line, tr("%s: play sound"), BUTTON_CARD);
+    return line;
+}
+
 void add_prompts(const char *directions, const char *buttons) {
     add_key_prompts(directions, buttons, COLOR_GREY, NULL, COLOR_GREY);
 }
