@@ -1205,7 +1205,6 @@ void settings_rebuild() {
         add_setting_help(help_bottom);
 }
 
-
 /* The icon of the slot the deck setting names, on its row if it is in view. The five icons sit side by
  * side or one above another; the image's shape says which. */
 static void draw_deck_slot_icon() {

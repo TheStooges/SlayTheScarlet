@@ -1,6 +1,6 @@
 # Slay the Scarlet: code map
 
-A map of the source as of 2026-12-08 (v0.8.2 and the changes after it): what each file and each block
+A map of the source as of 2026-12-11 (v0.8.2 and the changes after it): what each file and each block
 of code is for, and how they call each other. Section 3 follows the code through what a player does;
 sections 4 and 5 go file by file. Function names are as in the source, so Ctrl+Shift+F finds them.
 
@@ -326,7 +326,10 @@ flowchart LR
   random run's word in as the set seed gives its draft again. `rebuild_deck` shows it under the card
   count; a run saved before format 6 has none.
 - On the deck screen, Dash toggles the run deck in use (`activate_run_deck` or `deactivate_run_deck`),
-  and Strong Shot twice starts the run over (`alt_twice`, then `start_new_run`).
+  and Strong Shot twice starts the run over (`start_over_on_second_press`: `alt_twice`, then
+  `start_new_run`). Only when the screen was opened from the mod menu (`run_may_start_over`): the
+  screens after a match never start a run over, as a new draft mid-set changes far more than a reward.
+  `go_to_chooser_at` calls `run_screens_from_menu`, so the run's screens count as opened from the menu.
 - From the character menu, Dash does the same without opening the run (`toggle_from_chooser`), and
   Strong Shot twice deletes it (`delete_run`).
 
@@ -809,7 +812,7 @@ Owns `g_state`, `g_cursor`, `g_alt_armed`, `g_dirty`, `g_error`, `g_status`.
 | Taking rewards | `take_reward_offer`, `commit_reward`, `commit_selected_removals`, `preview_selected_swap`, `toggle_removal`, `next_available_type`, `time_out_reward`, `time_out_reward_at`, `after_reward_taken` | |
 | Change list | `describe_deck_change`, `clear_deck_change` | What a reward changed, shown beside the deck |
 | Clocks | `run_tick`, `reward_seconds_left`, `deck_seconds_left` | |
-| Runs | `on_run_finished`, `discard_run`, `start_new_run`, `leave_deck_screen` | |
+| Runs | `on_run_finished`, `discard_run`, `start_new_run`, `run_screens_from_menu`, `run_may_start_over`, `start_over_on_second_press`, `leave_deck_screen` | Starting over only from the mod menu |
 | Input | `move_offer_cursor`, `move_grid_cursor`, `take_draft_offer`, `on_draft_event`, `on_deck_event`, `on_reward_event`, `on_reward_type_event`, `on_reward_remove_event`, `on_reward_confirm_event`, `on_run_event` | One per state, dispatched by `on_run_event` |
 | Shown deck | `show_deck_cards`, `mark_deck_card` | For the score screen and the sweep |
 | Building the text | `add_reward_notice`, `add_run_progress`, `add_offers_heading`, `add_offer_card`, `rebuild_draft`, `add_change_section`, `add_change_list`, `rebuild_reward_remove`, `rebuild_sweep`, `rebuild_reward_type`, `rebuild_deck`, `run_rebuild` | `rebuild_deck` also shows the run's seed word |

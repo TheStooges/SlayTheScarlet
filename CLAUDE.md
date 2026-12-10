@@ -67,7 +67,8 @@ the copy limit or deck bounds), rather than rerolling on failure.
 - **Layout:** an opening brace goes on the same line as what it opens, a function's declaration
   included (`int f(void) {`). Lines are at most 120 characters; wrap code before `&&`/`||` or between
   arguments, with continuation lines aligned after the opening parenthesis, and wrap comments at about
-  105.
+  105. At most one blank line in a row, between functions too (Python keeps its own
+  convention of two between top-level functions).
 - **ASCII only** in every file (source, comments, docs, ini, CMake): no em dashes, curly quotes, arrows
   or math symbols. The developer's Japanese-locale Windows misreads UTF-8 as Shift-JIS and shows
   garbled text, and MSVC reads source files in the system code page. The one exception, by

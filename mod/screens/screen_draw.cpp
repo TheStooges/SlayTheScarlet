@@ -206,7 +206,6 @@ void screen_light_prompts(const SokuLib::KeyInput &input, int escape) {
         g_dirty = 1;
 }
 
-
 /* The name a lit button has in the prompts, or NULL. */
 static const char *lit_button(int key) {
     if (g_prompt_lit[key] <= 0)
@@ -343,7 +342,6 @@ const char *button_name(int SokuLib::KeyBindings::*field, const char *action) {
     format_bounded(out, sizeof buffers[0], tr("%s (%s)"), action, key);
     return out;
 }
-
 
 /* Skill inputs use the game's own deck screen images, one per input, in the skill's
  * cost_or_slot order. Each has "Skill Card" on its top half and the arrows and button name

@@ -129,12 +129,7 @@ void on_score_event(screen_event event) {
         leave_deck_screen();
         break;
     case EV_ALT:
-        if (alt_twice()) {
-            g_error[0] = 0;
-            g_status[0] = 0;
-            start_new_run(g_run.character);
-        }
-        g_dirty = 1;
+        start_over_on_second_press();
         break;
     default:
         break;
@@ -205,7 +200,9 @@ void score_rebuild() {
         add_label(tr("Replaced"), small_font(), SCORE_DECK_X + 340, SCORE_DECK_Y + 30, 240, 20, COLOR_RED);
     add_score_entries();
 
-    if (g_alt_armed)
+    if (!run_may_start_over())
+        format_text(line, tr("%s: see this deck   %s: back"), BUTTON_A, BUTTON_B);
+    else if (g_alt_armed)
         format_text(line, tr("Press %s again to discard this run and start over."), BUTTON_C);
     else
         format_text(line, tr("%s: see this deck   %s: back   %s twice: start over"), BUTTON_A, BUTTON_B, BUTTON_C);

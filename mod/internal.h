@@ -294,6 +294,13 @@ void on_run_finished();
  * it was made under; its run deck stops being used, which puts the player's own deck back, and it no
  * longer waits on a rule change. */
 void discard_run(int character);
+/* The mod menu is showing, so the run's screens open from it from now on, not after a match. */
+void run_screens_from_menu();
+/* 1 if the run may be started over here: only on screens opened from the mod menu. After a match, a
+ * new draft in the middle of a set would change the deck far more than a reward does. */
+int run_may_start_over();
+/* The third button on the deck or score screen: the second press starts the run over, where allowed. */
+void start_over_on_second_press();
 /* Leaving the deck or score screen: it closes if it opened after a match, else the characters show. */
 void leave_deck_screen();
 /* Moves the cursor through the deck screen's grid. */

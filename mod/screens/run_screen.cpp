@@ -596,6 +596,25 @@ void start_new_run(int character) {
     enter_phase();
 }
 
+void run_screens_from_menu() {
+    g_close_after_deck = 0;
+}
+
+int run_may_start_over() {
+    return !g_close_after_deck;
+}
+
+void start_over_on_second_press() {
+    if (!run_may_start_over())
+        return;
+    if (alt_twice()) {
+        g_error[0] = 0;
+        g_status[0] = 0;
+        start_new_run(g_run.character);
+    }
+    g_dirty = 1;
+}
+
 /* Leaving the deck or score screen: it closes if it opened after a match, else the characters show. */
 void leave_deck_screen() {
     SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CANCEL);
@@ -685,14 +704,8 @@ static void on_deck_event(screen_event event) {
         break;
     case EV_ALT:
         /* Not on the way to an owed reward's offers. */
-        if (g_run.phase == STS_PHASE_REWARD)
-            break;
-        if (alt_twice()) {
-            g_error[0] = 0;
-            g_status[0] = 0;
-            start_new_run(g_run.character);
-        }
-        g_dirty = 1;
+        if (g_run.phase != STS_PHASE_REWARD)
+            start_over_on_second_press();
         break;
     default:
         break;
@@ -1202,6 +1215,8 @@ static void rebuild_deck() {
             format_text(toggle, run_deck_in_use() ? tr("%s: stop using this deck") : tr("%s: use this deck"), BUTTON_D);
         if (g_run.phase == STS_PHASE_REWARD)
             format_text(line, tr("%s: next offer"), BUTTON_A);
+        else if (!run_may_start_over())
+            format_text(line, tr("%s: back"), BUTTON_B);
         else if (g_alt_armed)
             format_text(line, tr("Press %s again to discard this run and start over."), BUTTON_C);
         else

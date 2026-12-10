@@ -78,6 +78,7 @@ static void open_character(int character) {
 
 void go_to_chooser_at(int cursor) {
     stop_viewing_past_deck();
+    run_screens_from_menu();
     if (g_data_ok)
         scan_saves();
     g_state = ST_CHOOSE;
