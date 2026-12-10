@@ -600,12 +600,12 @@ void run_screens_from_menu() {
     g_close_after_deck = 0;
 }
 
-int run_may_start_over() {
+int run_opened_from_menu() {
     return !g_close_after_deck;
 }
 
 void start_over_on_second_press() {
-    if (!run_may_start_over())
+    if (!run_opened_from_menu())
         return;
     if (alt_twice()) {
         g_error[0] = 0;
@@ -682,6 +682,8 @@ static void on_deck_event(screen_event event) {
         move_grid_cursor(event);
         break;
     case EV_TOGGLE:
+        if (!run_opened_from_menu())
+            break;
         g_error[0] = 0;
         if (run_deck_in_use())
             deactivate_run_deck();
@@ -1206,7 +1208,11 @@ static void rebuild_deck() {
         /* With the other key prompts at the bottom, not the status line above. */
         char toggle[192];
 
-        if (card_sounds_on())
+        if (!run_opened_from_menu() && card_sounds_on())
+            format_text(toggle, tr("%s: play sound"), BUTTON_CARD);
+        else if (!run_opened_from_menu())
+            toggle[0] = 0;
+        else if (card_sounds_on())
             format_text(toggle,
                         run_deck_in_use() ? tr("%s: stop using this deck   %s: play sound")
                                           : tr("%s: use this deck   %s: play sound"),
@@ -1215,7 +1221,7 @@ static void rebuild_deck() {
             format_text(toggle, run_deck_in_use() ? tr("%s: stop using this deck") : tr("%s: use this deck"), BUTTON_D);
         if (g_run.phase == STS_PHASE_REWARD)
             format_text(line, tr("%s: next offer"), BUTTON_A);
-        else if (!run_may_start_over())
+        else if (!run_opened_from_menu())
             format_text(line, tr("%s: back"), BUTTON_B);
         else if (g_alt_armed)
             format_text(line, tr("Press %s again to discard this run and start over."), BUTTON_C);

@@ -16,8 +16,9 @@ What changed in each release of Slay the Scarlet. Releases are on the
   of the mod is always shown.
 - **After unlocking the gallery, the cards you have not found yet show without an outline,** so they
   stand apart from the ones you have. They show their art as before.
-- **A run can only be started over from the mod menu.** The deck and score screens after a match no
-  longer offer it (Strong Shot twice), so a run cannot be redrafted in the middle of a set.
+- **A run can only be started over, or its deck stop or start being used, from the mod menu.** The
+  deck and score screens after a match no longer offer either (Strong Shot twice, Dash), so a run's
+  deck cannot be redrafted or swapped out in the middle of a set.
 - **Spectators see why a player has no deck change:** "Not playing a run deck." or "Not using the
   mod." in place of "No change yet." when the players have this version.
 

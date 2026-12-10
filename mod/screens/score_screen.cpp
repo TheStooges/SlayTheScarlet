@@ -200,7 +200,7 @@ void score_rebuild() {
         add_label(tr("Replaced"), small_font(), SCORE_DECK_X + 340, SCORE_DECK_Y + 30, 240, 20, COLOR_RED);
     add_score_entries();
 
-    if (!run_may_start_over())
+    if (!run_opened_from_menu())
         format_text(line, tr("%s: see this deck   %s: back"), BUTTON_A, BUTTON_B);
     else if (g_alt_armed)
         format_text(line, tr("Press %s again to discard this run and start over."), BUTTON_C);
