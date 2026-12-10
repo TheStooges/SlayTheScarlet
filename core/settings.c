@@ -181,7 +181,7 @@ void sts_settings_defaults(sts_settings *settings) {
     settings->reward_roulette = 1;
     settings->rarity_effects = 1;
     settings->card_sounds = STS_CARD_SOUNDS_USE_CARD;
-    settings->share_changes = 0;
+    settings->share_changes = 1;
     settings->spectator_changes = 1;
     settings->rule_warnings = 0;
     default_starter(settings);

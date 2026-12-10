@@ -889,10 +889,10 @@ static void test_settings_share_changes(void) {
 
     sts_settings_defaults(&settings);
     before = settings;
-    CHECK(settings.share_changes == 0 && settings.spectator_changes == 1 && settings.rule_warnings == 0);
-    CHECK(parse_ini("[netplay]\nshare_changes=true\nspectator_changes=false\nrule_warnings=true\n", &settings, &line)
+    CHECK(settings.share_changes == 1 && settings.spectator_changes == 1 && settings.rule_warnings == 0);
+    CHECK(parse_ini("[netplay]\nshare_changes=false\nspectator_changes=false\nrule_warnings=true\n", &settings, &line)
           == STS_SETTINGS_OK
-          && settings.share_changes == 1 && settings.spectator_changes == 0 && settings.rule_warnings == 1);
+          && settings.share_changes == 0 && settings.spectator_changes == 0 && settings.rule_warnings == 1);
     CHECK(sts_settings_hash(&settings) == sts_settings_hash(&before) && !sts_settings_equal(&settings, &before));
     for (int wau = 0; wau < sts_settings_rule_count(); wau++) {
         CHECK_EACH(sts_settings_rule_text(&settings, wau, text, sizeof text));

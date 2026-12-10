@@ -119,7 +119,7 @@ If your opponent has the mod too:
   same rarity, so if one of you is offered rare cards, so is the other. They also bring the same
   number of copies in all, spread differently: 4, 1, and 1 copies for you could be 2, 2, and 2 for
   your opponent.
-- With "Share deck changes with your opponent" on for both of you (off by default), you both see
+- With "Share deck changes with your opponent" on for both of you (on by default), you both see
   the cards each deck gained and lost after the match. Whoever finishes first waits, with "Girls are
   now praying...", until the other is done.
 - If their version of the mod differs from yours, character select says so at the bottom left. With

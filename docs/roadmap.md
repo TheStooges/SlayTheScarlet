@@ -87,9 +87,10 @@ above 4; both need patches to the game's checks, and full mode online.
    (its GAME_MATCH does count, and arrives before each battle). A spectator draws the changes it
    received on `LoadingWatch` for that match, with no time limit, and at the start of the battle the
    comparison only for a side whose change did not arrive. Settings (built 2026-11-19, not yet
-   tried): `[netplay] share_changes` (false) and `spectator_changes` (true), not rules, in a Netplay
-   menu between Runs and Sounds. The hello's bit 3 says a player shares; `peers_opponent_shares` is the
-   opponent (the client for the host, the host for the client) having the mod and sharing. Sharing
+   tried): `[netplay] share_changes` (false; true from 2026-12-11, for fun) and `spectator_changes`
+   (true), not rules, in a Netplay menu between Runs and Sounds. The hello's bit 3 says a player
+   shares; `peers_opponent_shares` is the opponent (the client for the host, the host for the client)
+   having the mod and sharing. Sharing
    between players, by decision on the post-match screen (it keeps the players in step): when the
    mod is done with that screen (`done_with_result` in `mod/main.cpp`), the player sends a change with
    the finished flag (bit 1, the whole change since the match, empty without a run deck) and the
