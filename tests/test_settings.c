@@ -512,6 +512,23 @@ static void test_settings_one_value(void) {
     CHECK(sts_settings_hash(&settings) == sts_settings_hash(&before));
 }
 
+/* The shipped settings.ini with LF line endings, whatever the checkout gave it: git on Windows usually
+ * writes text files with CRLF, and these tests look for whole lines by "\n". The mod itself reads and
+ * rewrites either, which test_settings_defaults and test_settings_rewrite check on their own CRLF text. */
+static char *read_shipped_settings(void) {
+    size_t length = 0;
+    char *text = sts_read_file(STS_SETTINGS_PATH, &length);
+    size_t kept = 0;
+
+    if (!text)
+        return NULL;
+    for (size_t wau = 0; wau < length; wau++)
+        if (text[wau] != '\r')
+            text[kept++] = text[wau];
+    text[kept] = 0;
+    return text;
+}
+
 /* Rewrites text with changed settings, checking the result parses back to them. */
 static char *rewrite_checked(const char *text, const sts_settings *settings) {
     sts_settings parsed;
@@ -529,8 +546,7 @@ static char *rewrite_checked(const char *text, const sts_settings *settings) {
 
 static void test_settings_rewrite(void) {
     sts_settings settings;
-    size_t length = 0;
-    char *shipped = sts_read_file(STS_SETTINGS_PATH, &length);
+    char *shipped = read_shipped_settings();
 
     /* Unchanged settings give back the file exactly. */
     CHECK(shipped != NULL);
@@ -922,8 +938,7 @@ static void test_settings_file_matches_screen(void) {
         "[sound]\ncard_sounds=off\n";
     sts_settings defaults;
     sts_settings settings;
-    size_t length = 0;
-    char *shipped = sts_read_file(STS_SETTINGS_PATH, &length);
+    char *shipped = read_shipped_settings();
     int line = 0;
     int settings_in_file = 0;
 
