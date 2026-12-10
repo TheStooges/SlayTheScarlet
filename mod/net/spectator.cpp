@@ -55,6 +55,13 @@ static int g_last_match = -1;
 static side_change g_compared[2];
 /* The newest change each side's player sent. */
 static side_change g_received[2];
+/* Why no change of a side will come, from the status sent at the start of a battle, and the match it is
+ * for (as side_change's match). PEER_CHANGE_CARDS when none has come. */
+typedef struct {
+    peer_change_kind kind;
+    int match;
+} side_status;
+static side_status g_side_status[2];
 /* Counts up whenever either of those changes, so the notice is rebuilt. */
 static int g_content_serial = 0;
 
@@ -164,10 +171,13 @@ void spectator_on_match(const unsigned char *packet, int len) {
                 log_ids("out", &compared->removed);
             }
         }
-        /* A change that came before the spectator knew any match number belongs to this match. */
-        for (side = 0; side < 2; side++)
+        /* A change or status that came before the spectator knew any match number belongs to this match. */
+        for (side = 0; side < 2; side++) {
             if (g_received[side].has && g_received[side].match < 0)
                 g_received[side].match = match;
+            if (g_side_status[side].kind != PEER_CHANGE_CARDS && g_side_status[side].match < 0)
+                g_side_status[side].match = match;
+        }
         g_last[0] = sides[0];
         g_last[1] = sides[1];
         g_last_match = match;
@@ -221,14 +231,29 @@ void changes_on_connection_end() {
     g_last_match = -1;
     memset(g_compared, 0, sizeof g_compared);
     memset(g_received, 0, sizeof g_received);
+    memset(g_side_status, 0, sizeof g_side_status);
     g_content_serial++;
     LeaveCriticalSection(&g_lock);
     slog("changes: the connection is over, so its deck changes are forgotten");
 }
 
+/* The match a change arriving now goes with. A spectator numbers matches by its own GAME_MATCH, which
+ * counts (and arrives just before each battle, long before a reward). -1 before any: shown on the next
+ * one. Call with the lock held. */
+static int arriving_change_match() {
+    return g_last_match >= 0 ? (g_last_match + 1) & 0xFF : -1;
+}
+
 void changes_on_received(const peer_deck_change *change) {
     side_change *received = &g_received[change->side];
 
+    if (change->kind != PEER_CHANGE_CARDS) {
+        EnterCriticalSection(&g_lock);
+        g_side_status[change->side].kind = change->kind;
+        g_side_status[change->side].match = arriving_change_match();
+        LeaveCriticalSection(&g_lock);
+        return;
+    }
     EnterCriticalSection(&g_lock);
     /* A player's opponent: kept for the screen after the match, if both share. */
     if ((SokuLib::mainMode == SokuLib::BATTLE_MODE_VSCLIENT || SokuLib::mainMode == SokuLib::BATTLE_MODE_VSSERVER)
@@ -242,9 +267,7 @@ void changes_on_received(const peer_deck_change *change) {
     }
     received->has = change->added.count > 0 || change->removed.count > 0;
     received->character = change->character;
-    /* It goes with the next match. A spectator numbers matches by its own GAME_MATCH, which counts (and
-     * arrives just before each battle, long before a reward). -1 before any: shown on the next one. */
-    received->match = g_last_match >= 0 ? (g_last_match + 1) & 0xFF : -1;
+    received->match = arriving_change_match();
     received->added = change->added;
     received->removed = change->removed;
     g_content_serial++;
@@ -365,6 +388,43 @@ void share_send_finished() {
     peers_send_change(&change);
 }
 
+/* At the start of each battle, for spectators: if this match is not played with the run deck, no change
+ * of this player's will come after it, and the same for an opponent without the mod, so say so. Without
+ * it, a spectator's screen could only say that no change has come yet. */
+static void send_match_status() {
+    static int opponent_serial = 0;
+    peer_deck_change status;
+    int known;
+    int side;
+    int was_run_deck;
+
+    EnterCriticalSection(&g_lock);
+    known = g_own_known;
+    side = g_own_side;
+    was_run_deck = g_own_was_run_deck;
+    LeaveCriticalSection(&g_lock);
+    if (!known)
+        return;
+    if (!was_run_deck) {
+        memset(&status, 0, sizeof status);
+        status.kind = PEER_STATUS_NO_RUN_DECK;
+        status.side = side;
+        g_serial = (g_serial + 1) & 0xFF;
+        status.serial = g_serial;
+        slog("changes: this match is not played with the run deck, so spectators are told no change will come");
+        peers_send_change(&status);
+    }
+    if (peers_opponent_lacks_mod()) {
+        memset(&status, 0, sizeof status);
+        status.kind = PEER_STATUS_NO_MOD;
+        status.side = 1 - side;
+        opponent_serial = (opponent_serial + 1) & 0xFF;
+        status.serial = opponent_serial;
+        slog("changes: the opponent does not have the mod, so spectators are told no change of theirs will come");
+        peers_send_change(&status);
+    }
+}
+
 /* Every frame online: once a reward has changed the run deck, the change since the last match goes to
  * the other machines with the mod. Taking an owed reward as well sends a newer change covering both. */
 void spectator_player_frame(int at_select) {
@@ -391,6 +451,7 @@ void spectator_player_frame(int at_select) {
         g_finished_sent = 0;
         g_match_played = 1;
         LeaveCriticalSection(&g_lock);
+        send_match_status();
     }
     last_at_select = at_select;
     /* A player who saw the game's own list after the match (not a run match) is done by now. */
@@ -493,17 +554,19 @@ static void build_notice() {
     }
 }
 
+/* 1 if what arrived for that match is for the coming one: the match after the last GAME_MATCH, or that
+ * match itself while its battle is not on screen yet (its GAME_MATCH comes during the loading screen).
+ * Call with the lock held. */
+static int for_coming_match(int match) {
+    return match != g_watching_match && (match < 0 || match == arriving_change_match() || match == g_last_match);
+}
+
 int spectator_next_change(int side, int *character, sts_deck *added, sts_deck *removed) {
     const side_change *received = &g_received[side];
-    int next;
     int has;
 
     EnterCriticalSection(&g_lock);
-    next = g_last_match >= 0 ? (g_last_match + 1) & 0xFF : -1;
-    /* For the match after the last GAME_MATCH, or for that match itself while its battle is not on
-     * screen yet (its GAME_MATCH comes during the loading screen). */
-    has = received->has && received->match != g_watching_match
-          && (received->match < 0 || received->match == next || received->match == g_last_match);
+    has = received->has && for_coming_match(received->match);
     *character = has ? received->character : g_last_match >= 0 ? g_last[side].character : -1;
     if (has) {
         *added = received->added;
@@ -516,9 +579,16 @@ int spectator_next_change(int side, int *character, sts_deck *added, sts_deck *r
     return has;
 }
 
-
-
 /* A colour with its alpha scaled by strength, out of 255. */
+peer_change_kind spectator_side_status(int side) {
+    peer_change_kind kind;
+
+    EnterCriticalSection(&g_lock);
+    kind = for_coming_match(g_side_status[side].match) ? g_side_status[side].kind : PEER_CHANGE_CARDS;
+    LeaveCriticalSection(&g_lock);
+    return kind;
+}
+
 static unsigned faded(unsigned color, int strength) {
     unsigned alpha = (color >> 24) * (unsigned)strength / 255u;
 

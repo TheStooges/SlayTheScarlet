@@ -7,6 +7,7 @@
 #include <stddef.h>
 #include <windows.h>
 #include "deck.h"
+#include "peers.h"
 
 /* Call once, before the network hooks go in. */
 void spectator_install();
@@ -23,7 +24,8 @@ void spectator_on_sent_match(const unsigned char *packet, int len);
 void spectator_on_replay_request(int match);
 
 /* Every frame of an online player's scenes: sends the run deck's change once a reward has made one. At
- * character select (at_select), also says this player is finished with the screen after the match. */
+ * character select (at_select), also says this player is finished with the screen after the match. When
+ * a battle starts, tells spectators if no change will come (no run deck, or an opponent without the mod). */
 void spectator_player_frame(int at_select);
 
 /* Players seeing each other's deck changes after a match: 1 if this player and the opponent both
@@ -60,6 +62,11 @@ int share_opponent_change(int *character, sts_deck *added, sts_deck *removed);
  * match's GAME_MATCH has come or after a catch-up replay of the match before. character is the side's
  * character, or -1 if not known yet. Returns 0 if none has come. */
 int spectator_next_change(int side, int *character, sts_deck *added, sts_deck *removed);
+
+/* A spectator: why no change of a side will come for the coming match, if its player's mod (or, for a
+ * player without the mod, the opponent's) said at the start of the battle: PEER_STATUS_NO_RUN_DECK or
+ * PEER_STATUS_NO_MOD. PEER_CHANGE_CARDS if nothing was said: the change may still come. */
+peer_change_kind spectator_side_status(int side);
 
 /* Every frame of the spectator's battle, after the game has drawn it: the fallback, each player's change
  * worked out from the decks, for a player whose own change did not arrive. */

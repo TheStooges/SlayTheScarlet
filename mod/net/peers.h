@@ -11,9 +11,18 @@
 #include <stdint.h>
 #include "deck.h"
 
+/* What a change says. A status has no cards: sent at the start of a battle, it tells spectators why no
+ * change of that side will come after the match. */
+typedef enum {
+    PEER_CHANGE_CARDS,        /* the cards that came in and left */
+    PEER_STATUS_NO_RUN_DECK,  /* the player is not playing this match with a run deck */
+    PEER_STATUS_NO_MOD        /* the player does not have the mod: sent by their opponent */
+} peer_change_kind;
+
 /* A change of one player's deck since the last match, as sent between machines with the mod. It goes
  * with the next match after it arrives. */
 typedef struct {
+    peer_change_kind kind;
     int side;              /* 0 the host's deck, 1 the client's */
     int character;
     int serial;            /* counts up with each change the sender makes, 0-255 */
@@ -56,6 +65,9 @@ int peers_opponent_seed_differs();
 /* 1 if this machine is a player and its opponent has the mod and shares deck changes. Stops being 1
  * when the opponent leaves. */
 int peers_opponent_shares();
+
+/* 1 if this machine is a player and its opponent did not answer the hellos: it does not have the mod. */
+int peers_opponent_lacks_mod();
 
 /* Delivers this machine's own deck change to every peer with the mod. A newer change of the same side
  * replaces the one being delivered. Called by the game's thread. */

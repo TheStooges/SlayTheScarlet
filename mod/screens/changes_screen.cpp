@@ -72,6 +72,7 @@ void opponent_tick() {
 typedef struct {
     int has;
     int character;
+    peer_change_kind status;
     sts_deck added;
     sts_deck removed;
 } watch_side;
@@ -86,8 +87,10 @@ void screen_watch_render() {
         return;
     }
     memset(now, 0, sizeof now);
-    for (side = 0; side < 2; side++)
+    for (side = 0; side < 2; side++) {
         now[side].has = spectator_next_change(side, &now[side].character, &now[side].added, &now[side].removed);
+        now[side].status = spectator_side_status(side);
+    }
     if (!now[0].has && !now[1].has) {
         screen_watch_close();
         return;
@@ -116,6 +119,16 @@ static int watch_change(int side, int *character, sts_deck *added, sts_deck *rem
     *added = g_watch[side].added;
     *removed = g_watch[side].removed;
     return g_watch[side].has;
+}
+
+/* What a side shows while it has no change: why none will come, if its status said, else that none has
+ * come yet. */
+static const char *watch_no_change(int side) {
+    switch (g_watch[side].status) {
+    case PEER_STATUS_NO_MOD:      return tr("Not using the mod.");
+    case PEER_STATUS_NO_RUN_DECK: return tr("Not playing a run deck.");
+    default:                      return tr("No change yet.");
+    }
 }
 
 /* Confirm moves on from the deck changes. While waiting, cancel stops waiting: the change is then
@@ -237,7 +250,7 @@ static void rebuild_watch() {
     add_label(tr("Deck changes"), big_font(), 20, 16, 600, 30, COLOR_WHITE);
     for (player = 0; player < 2; player++) {
         watch_change(player, &character, &added, &removed);
-        add_share_section(player, character, &added, &removed, tr("No change yet."));
+        add_share_section(player, character, &added, &removed, watch_no_change(player));
     }
 }
 

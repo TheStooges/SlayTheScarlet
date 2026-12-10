@@ -456,7 +456,9 @@ flowchart LR
 - Online scenes are never paused for a reward, as that could stall the connection. A reward that did
   not reach the screen after the match waits for the title.
 - `spectator_player_frame` (called from the online select and battle hooks) sends this player's
-  deck change once a reward has made one. See 3.8.
+  deck change once a reward has made one. See 3.8. When a battle starts, `send_match_status` sends a
+  status with no cards: this player is not playing a run deck (`PEER_STATUS_NO_RUN_DECK`), and, if
+  `peers_opponent_lacks_mod`, the opponent does not have the mod (`PEER_STATUS_NO_MOD`, for their side).
 
 ---
 
@@ -515,7 +517,7 @@ flowchart LR
     RECV["changes_on_received<br/>spectator.cpp, network thread"] --> STORE["stored per side as the coming match's change"]
     LWR["on_LoadingWatch_render<br/>main.cpp, every loading frame"] --> SWR["screen_watch_render<br/>changes_screen.cpp"]
     SWR --> NEXT["spectator_next_change(side)<br/>for each player"]
-    NEXT -->|"either has come"| WATCH["ST_WATCH: Deck changes screen,<br/>No change yet. for the other"]
+    NEXT -->|"either has come"| WATCH["ST_WATCH: Deck changes screen; for the other,<br/>spectator_side_status: no run deck,<br/>no mod, or No change yet."]
     WATCH --> RENDER["screen_render(1)"]
     BWR["on_BattleWatch_render<br/>first battle frame"] --> CLOSEW["screen_watch_close"]
     BWR --> FALL["spectator_render_battle"]
@@ -873,7 +875,7 @@ screen.
 | Block | Functions | Purpose |
 |---|---|---|
 | Players (`ST_OPPONENT`) | `screen_open_opponent`, `opponent_seconds_left`, `opponent_tick`, `on_opponent_event` | Waits for the opponent, then shows both changes |
-| Spectators (`ST_WATCH`) | `screen_watch_render`, `screen_watch_close`, `watch_change` | Opens itself when a change arrives; closes at the battle |
+| Spectators (`ST_WATCH`) | `screen_watch_render`, `screen_watch_close`, `watch_change`, `watch_no_change` | Opens itself when a change arrives; closes at the battle |
 | Drawing | `load_share_cards`, `add_share_section`, `draw_share_card`, `rebuild_opponent`, `rebuild_watch`, `changes_rebuild`, `changes_draw` | Host on top, client below; cards in on the left, out on the right |
 
 ### mod/net/netlog.cpp / netlog.h
@@ -889,16 +891,16 @@ screen.
 | Peers | `find_peer`, `same_address`, `relation_name`, `forget_peer`, `forget_quiet_peers`, `forget_peer_in_flights`, `end_connection`, `maybe_announce` | Who this machine talks to: parent or child |
 | Handshake | `send_hello`, `maybe_send_hello`, `on_hello`, `build_hash`, `peers_set_settings`, `put_u32`, `get_u32` | Hellos with settings, build, and version |
 | Packets in and out | `peers_install`, `peers_on_send`, `peers_on_receive` | Called by netlog's hooks |
-| Opponent | `opponent_peer`, `peers_opponent_version_differs`, `opponent_settings_differ`, `peers_opponent_rules_differ`, `peers_opponent_seed_differs`, `peers_opponent_shares` | The warnings and sharing |
+| Opponent | `opponent_relation`, `opponent_peer`, `peers_opponent_version_differs`, `opponent_settings_differ`, `peers_opponent_rules_differ`, `peers_opponent_seed_differs`, `peers_opponent_shares`, `peers_opponent_lacks_mod` | The warnings and sharing |
 | Deck changes | `write_header`, `write_cards`, `read_cards`, `may_hear_changes`, `pump_changes`, `start_flight`, `peers_send_change`, `on_change`, `on_change_ack`, `is_game_match`, `stop_changes` | Delivery with acknowledgements and resends, passed down the tree |
 
 ### mod/net/spectator.cpp / spectator.h
 | Block | Functions | Purpose |
 |---|---|---|
 | GAME_MATCH | `spectator_install`, `read_side`, `read_game_match`, `log_ids`, `spectator_on_match`, `spectator_on_sent_match`, `spectator_on_replay_request` | The decks each match started with: the base for changes and the fallback |
-| Received changes | `changes_on_received`, `changes_on_connection_end`, `spectator_next_change` | Kept per side for the coming match |
+| Received changes | `arriving_change_match`, `changes_on_received`, `changes_on_connection_end`, `for_coming_match`, `spectator_next_change`, `spectator_side_status` | Kept per side for the coming match, with a status saying why none will come |
 | Players sharing | `online_player`, `share_active`, `share_opponent_finished`, `share_opponent_change`, `own_character`, `own_change`, `share_note_opponent_left`, `share_opponent_left_since`, `share_own_side`, `share_profile_name`, `share_own_change`, `share_send_finished` | For the `ST_OPPONENT` screen |
-| Sending | `spectator_player_frame` | 3.8 |
+| Sending | `spectator_player_frame`, with `send_match_status` | 3.8 |
 | Fallback notice | `add_cards`, `build_notice`, `faded`, `draw_cards`, `spectator_render_battle` | Small cards at the start of the battle |
 
 ---
