@@ -77,7 +77,9 @@ A match on another character or deck slot is a normal match: your deck is unchan
 Each profile has its own runs, and only one of them can be in use at a time. On the F7 menu, the button
 shown at the bottom starts or stops using the selected character's deck. The deck screen does the
 same, and lets you look through your deck or start over. The F7 menu can also delete a
-character's progress. Starting over and deleting both need two presses.
+character's progress. Starting over and deleting both need two presses. The deck screen after a match
+only shows the deck: starting over and starting or stopping the deck are only on the F7 menu, so a
+run's deck stays the same between the games of a set, apart from its offers.
 
 An offer cannot be skipped. It is saved, so closing the game brings back the same cards, not new
 ones. If the connection drops during an offer, the game goes back to the title with the offer still
@@ -128,9 +130,10 @@ If your opponent has the mod too:
 
 A spectator with the mod sees each player's deck changes while the next match loads, on the same
 Deck changes screen the players see: it opens by itself as soon as either player takes their reward,
-fills in as the other does, and gives way to the match when it starts, with no button to press. If
-a player's change never arrives (for example, that player has no mod), it shows instead at the start
-of the match, as small cards under that player's side of the screen. Turn this off with "Show deck
+fills in as the other does, and gives way to the match when it starts, with no button to press. A
+player with no change says why when it is known: "Not playing a run deck." or "Not using the mod."
+If a player's change never arrives (for example, that player has no mod), it shows instead at the
+start of the match, as small cards under that player's side of the screen. Turn this off with "Show deck
 changes when spectating".
 
 The mod only sends its own messages to machines that answer that they have it too, so players and
