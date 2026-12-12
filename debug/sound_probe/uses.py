@@ -1,6 +1,6 @@
-"""Each card move in an sts.log, with the character sounds of the side that made it, until that
+"""Each card move in a sounds.log, with the character sounds of the side that made it, until that
 side's next card move: one line per use, sounds once per frame, as folder/number@frame.
-Usage: python uses.py <sts.log> [--common] [--last]   (--common keeps shared sounds too, except
+Usage: python uses.py <sounds.log> [--common] [--last]   (--common keeps shared sounds too, except
 crystals and menus; --last prints only each move's last use)"""
 import re, sys
 

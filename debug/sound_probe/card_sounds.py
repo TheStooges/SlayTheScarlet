@@ -1,16 +1,16 @@
-"""Collects which sounds each card makes, from an sts.log written by a Debug build (which has the
+"""Collects which sounds each card makes, from a sounds.log written by a Debug build (which has the
 sound probe), into data/card_sounds.csv.
 
 Usage, after playing with the probe on:
-    python tools/card_sounds.py "path/to/sts.log"
-    python tools/card_sounds.py "path/to/sts.log" --dry-run     (show what it found, change nothing)
-    python tools/card_sounds.py "path/to/sts.log" --window 900  (count 15 seconds after each use)
-    python tools/card_sounds.py "path/to/sts.log" --all         (list every sound played, change nothing)
-    python tools/card_sounds.py "path/to/sts.log" --replace system:11 --replace Reimu:200
+    python debug/sound_probe/card_sounds.py "path/to/sounds.log"
+    python debug/sound_probe/card_sounds.py "path/to/sounds.log" --dry-run     (show what it found, change nothing)
+    python debug/sound_probe/card_sounds.py "path/to/sounds.log" --window 900  (count 15 seconds after each use)
+    python debug/sound_probe/card_sounds.py "path/to/sounds.log" --all         (list every sound played, change nothing)
+    python debug/sound_probe/card_sounds.py "path/to/sounds.log" --replace system:11 --replace Reimu:200
         (those cards take this log's sounds, instead of only keeping what they had in common: for a
         card whose own sound depends on hitting, so a use that missed dropped it)
 
-Run it after each session, before starting the game again (each launch starts a new sts.log). It
+Run it after each session, before starting the game again (each launch starts a new sounds.log). It
 merges into what is already there, then lists each character's cards that still have no sounds.
 Only numbers are kept: the mod loads the sounds themselves from the game.
 
@@ -338,11 +338,11 @@ def main():
     if "--all" in sys.argv[1:]:
         arguments = [argument for argument in sys.argv[1:] if argument != "--all"]
         if len(arguments) != 1:
-            sys.exit("--all takes only the log: python tools/card_sounds.py <sts.log> --all")
+            sys.exit("--all takes only the log: python debug/sound_probe/card_sounds.py <sounds.log> --all")
         list_all(arguments[0])
         return
-    parser = argparse.ArgumentParser(description="Collect card sounds from an sts.log written with the sound probe.")
-    parser.add_argument("log", help="the sts.log")
+    parser = argparse.ArgumentParser(description="Collect card sounds from a sounds.log written by the sound probe.")
+    parser.add_argument("log", help="the sounds.log")
     parser.add_argument("--dry-run", action="store_true", help="show what was found without changing the table")
     parser.add_argument("--replace", action="append", default=[], metavar="OWNER:ID",
                         help="this card takes the sounds in this log instead of keeping what it had in common, "

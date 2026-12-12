@@ -8,10 +8,11 @@ Files
   sound_probe.cpp, sound_probe.h   The probe. Patches the game's sound load (0x401AF0), a
                                    character's playSE (0x464980), and the sound manager's play
                                    (0x401D50), chaining into another mod's jump if one is there.
-                                   Logs "probe file/se/play/card" lines to sts.log.
+                                   Logs "probe file/se/play/card/match" lines to
+                                   sounds.log, beside the DLL.
   card_sounds.py                   Turns a log into rows and merges them into the table. Run from
                                    the repo root: python debug/sound_probe/card_sounds.py
-                                   <sts.log> [--dry-run] [--all] [--replace OWNER:ID] [--window N].
+                                   <sounds.log> [--dry-run] [--all] [--replace OWNER:ID] [--window N].
                                    --all lists every sound played, labelled where known.
   uses.py                          Lists each card move in a log with its side's sounds, once per
                                    frame (--common adds shared sounds, --last keeps each move's last
@@ -20,11 +21,16 @@ Files
                                    it. Run from the repo root.
 
 Using the probe
-  1. A Debug build includes it (the CMake option STS_SOUND_PROBE, on by default in Debug; a Release
-     build refuses it). mod/main.cpp installs it in Initialize and calls sound_probe_battle_frame()
-     each battle frame, both under #ifdef STS_SOUND_PROBE. -DSTS_SOUND_PROBE=OFF leaves it out.
-  2. It is on whenever the DLL loads: it patches game functions and makes sts.log large. Play the
-     cards in Practice, then copy sts.log before starting the game again.
+  1. A Debug build includes it. From the x86 Native Tools Command Prompt, in the repo:
+         mkdir build && cd build
+         cmake .. -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Debug
+         cmake --build . --target SlayTheScarlet
+     (The CMake option STS_SOUND_PROBE is on by default in Debug, and a Release build refuses it.
+     mod/main.cpp installs the probe in Initialize and calls sound_probe_battle_frame() each battle
+     frame, both under #ifdef STS_SOUND_PROBE. -DSTS_SOUND_PROBE=OFF leaves it out.)
+  2. It is on whenever the DLL loads: it patches game functions and makes sounds.log large (sts.log
+     only says the probe is in). Play the cards in Practice, then copy sounds.log before starting
+     the game again.
 
 Recording notes (what was learnt while making the table)
   - A skill card's move is 500 + 20 * skill + 5 * version (+0 to 3), skill counting the
@@ -35,4 +41,4 @@ Recording notes (what was learnt while making the table)
     weather sound (053), and the opponent's sounds. A sound just before the card (a crouch) goes in
     at frame 0, the rest moved later by the same amount.
   - Outcomes in turn are separated by '>' (Reisen's Elixir, Sanae's Omikuji Bomb).
-  - The game writes a new sts.log at each launch: copy it before starting the game again.
+  - The probe writes a new sounds.log at each launch: copy it before starting the game again.
