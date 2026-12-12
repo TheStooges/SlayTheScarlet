@@ -28,6 +28,10 @@ register the build folder's DLL in the game's `SWRSToys.ini` with an absolute, f
 `SlayTheScarlet=C:/path/to/repo/build/mod/SlayTheScarlet.dll`. Rebuilds are picked up on the next
 launch. If the DLL does not load, check the `;` comment mark, the path, and that the game is v1.10a.
 
+A Debug build includes the sound probe, for recording which sounds a card makes: it logs every sound
+played to `sts.log`, which grows large; see `debug/sound_probe/README.txt`. `-DSTS_SOUND_PROBE=OFF`
+leaves it out, and a Release build refuses it.
+
 ## Memory checks
 
 Run these before a release, each in a build folder of its own (`build-*/` is gitignored).

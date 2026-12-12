@@ -1,5 +1,5 @@
-"""Collects which sounds each card makes, from an sts.log written with the sound probe on
-(sound_probe.txt beside the DLL), into data/card_sounds.csv.
+"""Collects which sounds each card makes, from an sts.log written by a Debug build (which has the
+sound probe), into data/card_sounds.csv.
 
 Usage, after playing with the probe on:
     python tools/card_sounds.py "path/to/sts.log"
@@ -44,7 +44,7 @@ How a sound is put to a card:
 """
 import argparse, collections, os, re, sys
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # the repo, from reference/sound_probe/
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # the repo, from debug/sound_probe/
 CARDS = os.path.join(ROOT, "data", "cards.csv")
 TABLE = os.path.join(ROOT, "data", "card_sounds.csv")
 
@@ -63,8 +63,9 @@ LATER_EFFECT = 900
 # start a few frames later one time than another (seen: 4 frames on Iku's Dragon God's Wrath).
 TOLERANCE = 5
 
-HEADER = """# Which sounds each card makes in a match, for the offer screens. Collected with the sound probe
-# (sound_probe.txt beside the DLL) and tools/card_sounds.py, from playing each card in the game.
+# Only for a new table: an existing table keeps the comments at its top, which are tuned by hand.
+HEADER = """# Which sounds each card makes in a match, for the offer screens and the gallery. Collected by
+# playing each card in the game with the sound probe (debug/sound_probe/), then tuned by ear.
 # Only numbers are kept: the mod loads the sounds themselves from the game.
 # owner,id,sounds
 #   sounds: each play, in order, as folder/number@frame. The folder is the character's
@@ -107,14 +108,27 @@ def read_table():
     return table
 
 
+def table_header():
+    """The comment lines at the top of the table as it is, or HEADER for a new one."""
+    if not os.path.isfile(TABLE):
+        return HEADER
+    header = []
+    for line in open(TABLE, encoding="ascii"):
+        if not line.startswith("#"):
+            break
+        header.append(line)
+    return "".join(header) or HEADER
+
+
 def write_table(table):
     order = {owner: position for position, owner in enumerate(["system"] + CHARACTERS)}
-    lines = [HEADER]
+    lines = [table_header()]
     for owner, card_id in sorted(table, key=lambda key: (order.get(key[0], 99), key[1])):
         if isinstance(table[(owner, card_id)], str):
             lines.append("%s,%d,%s\n" % (owner, card_id, table[(owner, card_id)]))
             continue
-        plays = sorted(table[(owner, card_id)], key=lambda play: (play[1], play[0]))
+        # By frame only: the sort is stable, so sounds on the same frame keep their order in the table.
+        plays = sorted(table[(owner, card_id)], key=lambda play: play[1])
         if plays:
             lines.append("%s,%d,%s\n" % (owner, card_id, " ".join("%s@%d" % play for play in plays)))
     with open(TABLE, "w", encoding="ascii", newline="\n") as file:
@@ -199,7 +213,6 @@ def read_log(path, cards):
             use = {"frame": frame, "side": side, "card": card, "action": action, "begin": frame - 1, "end": frame - 1 + WINDOW}
             starts.append(use)
             latest[side] = use
-            continue
             continue
         match = re.search(r"probe se: at (\d+), (\w+) (?:player|object).*, se \d+, handle (-?\d+)", line)
         if match:

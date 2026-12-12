@@ -7,6 +7,9 @@
 #include "spectator.h"
 #include "peers.h"
 #include "internal.h"
+#ifdef STS_SOUND_PROBE
+#include "sound_probe.h"
+#endif
 
 /* The reward is done and the Result menu is being told to close. */
 static int g_result_closing = 0;
@@ -261,6 +264,9 @@ static int __fastcall on_select_render(SokuLib::Select *This) {
 }
 
 static int __fastcall on_battle_process(SokuLib::Battle *This) {
+#ifdef STS_SOUND_PROBE
+    sound_probe_battle_frame();
+#endif
     deck_on_battle_frame();
     if (SokuLib::menuManager.empty())
         g_result_closing = 0;
@@ -415,6 +421,10 @@ extern "C" __declspec(dllexport) bool Initialize(HMODULE module, HMODULE parent)
     observer = PathFileExistsA(observer_path);
     g_observer = observer;
     slog("started%s", observer ? " as a log-only observer" : "");
+#ifdef STS_SOUND_PROBE
+    /* Development only (debug/sound_probe/README.txt): every Debug build logs the sounds played. */
+    sound_probe_install();
+#endif
 
     VirtualProtect((PVOID)RDATA_SECTION_OFFSET, RDATA_SECTION_SIZE, PAGE_EXECUTE_WRITECOPY, &old);
     if (!observer) {

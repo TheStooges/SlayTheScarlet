@@ -1,6 +1,6 @@
 # Which sounds each card makes in a match, for the offer screens and the gallery. Collected by
-# playing each card in the game with a sound probe, then tuned by ear (the probe and its script are
-# kept out of the repo, in the gitignored reference/sound_probe/).
+# playing each card in the game with a sound probe, then tuned by ear (the probe and its scripts are
+# in debug/sound_probe/).
 # Only numbers are kept: the mod loads the sounds themselves from the game.
 # owner,id,sounds
 #   sounds: each play, in order, as folder/number@frame. The folder is the character's

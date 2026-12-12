@@ -708,7 +708,7 @@ same numbers on every machine.
 | Spectator renders | `on_LoadingWatch_render`, `on_BattleWatch_render` | The Deck changes screen while loading; the fallback at the start of the battle |
 | Title | `on_title_process`, `on_title_render`, `game_has_focus` | Loads data, feeds the handshake, opens the screen on F7, blanks the menu's input while it is open |
 | Character select | `on_select_process`, `on_select_render`, `log_select_stage` | Pauses the scene while the screen is open |
-| Battle | `on_battle_process` | `deck_on_battle_frame` |
+| Battle | `on_battle_process` | `deck_on_battle_frame`; with `STS_SOUND_PROBE`, `sound_probe_battle_frame` too |
 | The screen after a match | `on_result_process`, `on_result_render`, `done_with_result` | Starts rewards, shows the screen in the unlock list's place, closes the menu by pressing confirm for the player |
 | Network menu | `on_connect_process`, `on_connect_render`, `install_connect_hooks`, `set_connect_vtable` | An offer interrupted by a disconnect shows over the network menu |
 

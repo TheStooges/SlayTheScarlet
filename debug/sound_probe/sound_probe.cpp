@@ -1,8 +1,8 @@
 /* A probe for finding which sounds each card makes in a match, so the offer screens can play them.
  * The link is not in the game's data: each character's code plays its sounds partway through a move.
  * So this watches: every sound loaded (its file) and every sound played (by whom, during which move
- * and frame) goes to sts.log, for a script to group by card. Only on with sound_probe.txt beside the
- * DLL, as it patches the start of three game functions; normal play never does.
+ * and frame) goes to sts.log, for a script to group by card. Only in a Debug build (STS_SOUND_PROBE),
+ * as it patches the start of three game functions; a release never does.
  *
  * Each patch replaces a function's first instructions with a jump here. Those instructions are copied
  * after the logging, then the function carries on where they ended. They were read from th123.exe
@@ -183,7 +183,7 @@ static int patch_jump(DWORD address, const unsigned char *expected, size_t lengt
         char found[3 * 16 + 1];
 
         for (wau = 0; wau < length && wau < 16; wau++)
-            sprintf(found + 3 * wau, "%02x ", code[wau]);
+            format_bounded(found + 3 * wau, sizeof found - 3 * wau, "%02x ", code[wau]);
         if (chain && code[0] == 0xE9) {
             *chain = address + 5 + *reinterpret_cast<DWORD *>(code + 1);
             length = 5;

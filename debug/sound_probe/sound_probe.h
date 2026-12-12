@@ -1,5 +1,5 @@
 /* Logs every sound loaded and played, to find which sounds each card makes. Only for development:
- * main.cpp installs it when sound_probe.txt is beside the DLL. */
+ * main.cpp installs it in every Debug build (STS_SOUND_PROBE). */
 #ifndef STS_SOUND_PROBE_H
 #define STS_SOUND_PROBE_H
 

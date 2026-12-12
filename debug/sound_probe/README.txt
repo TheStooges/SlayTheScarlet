@@ -1,8 +1,8 @@
-Sound probe and card sound tools (kept out of the repo; reference/ is gitignored)
+Sound probe and card sound tools (development only; never built into a release)
 
 These made data/card_sounds.csv: the probe logs every sound the game plays in a match, and the
-scripts turn the log into table rows. They are not built or released. Kept in case a card needs
-re-recording or a later feature touches sounds.
+scripts turn the log into table rows. The probe is built into every Debug DLL and never into a
+release. Kept in case a card needs re-recording or a later feature touches sounds.
 
 Files
   sound_probe.cpp, sound_probe.h   The probe. Patches the game's sound load (0x401AF0), a
@@ -10,7 +10,7 @@ Files
                                    (0x401D50), chaining into another mod's jump if one is there.
                                    Logs "probe file/se/play/card" lines to sts.log.
   card_sounds.py                   Turns a log into rows and merges them into the table. Run from
-                                   the repo root: python reference/sound_probe/card_sounds.py
+                                   the repo root: python debug/sound_probe/card_sounds.py
                                    <sts.log> [--dry-run] [--all] [--replace OWNER:ID] [--window N].
                                    --all lists every sound played, labelled where known.
   uses.py                          Lists each card move in a log with its side's sounds, once per
@@ -19,17 +19,12 @@ Files
   audit.py                         Checks data/card_sounds.csv against the rules settled while tuning
                                    it. Run from the repo root.
 
-Putting the probe back in the build
-  1. Copy sound_probe.cpp and sound_probe.h into mod/, and add sound_probe.cpp to the source list
-     in mod/CMakeLists.txt.
-  2. In mod/main.cpp: #include "sound_probe.h"; call sound_probe_battle_frame() first thing in
-     on_battle_process; and in Initialize, after the observer.txt check:
-         strcpy(observer_path, dir);
-         strcat(observer_path, "sound_probe.txt");
-         if (PathFileExistsA(observer_path))
-             sound_probe_install();
-  3. Build, and put an empty sound_probe.txt beside the DLL to turn it on. Delete it afterwards:
-     the probe patches game functions and makes sts.log large.
+Using the probe
+  1. A Debug build includes it (the CMake option STS_SOUND_PROBE, on by default in Debug; a Release
+     build refuses it). mod/main.cpp installs it in Initialize and calls sound_probe_battle_frame()
+     each battle frame, both under #ifdef STS_SOUND_PROBE. -DSTS_SOUND_PROBE=OFF leaves it out.
+  2. It is on whenever the DLL loads: it patches game functions and makes sts.log large. Play the
+     cards in Practice, then copy sts.log before starting the game again.
 
 Recording notes (what was learnt while making the table)
   - A skill card's move is 500 + 20 * skill + 5 * version (+0 to 3), skill counting the

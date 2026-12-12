@@ -58,6 +58,24 @@ target_compile_definitions(SlayTheScarlet PRIVATE
 target_include_directories(SlayTheScarlet PRIVATE ${CMAKE_SOURCE_DIR}/lib/SokuLib/directx
   ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/run ${CMAKE_CURRENT_SOURCE_DIR}/screens
   ${CMAKE_CURRENT_SOURCE_DIR}/net)
+
+# Development only: the sound probe in debug/sound_probe/ (see its README.txt), for recording which sounds
+# each card makes. On by default in a Debug build; refused in a Release build so it never reaches a
+# release.
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+  set(STS_SOUND_PROBE_DEFAULT ON)
+else()
+  set(STS_SOUND_PROBE_DEFAULT OFF)
+endif()
+option(STS_SOUND_PROBE "Build the sound probe into the DLL (development only)" ${STS_SOUND_PROBE_DEFAULT})
+if(STS_SOUND_PROBE)
+  if(CMAKE_BUILD_TYPE STREQUAL "Release")
+    message(FATAL_ERROR "STS_SOUND_PROBE is for Debug builds only")
+  endif()
+  target_sources(SlayTheScarlet PRIVATE ${CMAKE_SOURCE_DIR}/debug/sound_probe/sound_probe.cpp)
+  target_include_directories(SlayTheScarlet PRIVATE ${CMAKE_SOURCE_DIR}/debug/sound_probe)
+  target_compile_definitions(SlayTheScarlet PRIVATE STS_SOUND_PROBE)
+endif()
 target_link_directories(SlayTheScarlet PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/lib)
 target_link_libraries(SlayTheScarlet PRIVATE sts_core SokuLib shlwapi d3d9 d3dx9)
 
