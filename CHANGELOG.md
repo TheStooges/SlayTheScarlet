@@ -3,6 +3,21 @@
 What changed in each release of Slay the Scarlet. Releases are on the
 [Releases page](https://github.com/TheStooges/SlayTheScarlet/releases).
 
+## 0.9.1 - 2026-12-12
+
+### Changed
+
+- **A standard way into the mod** - players can now input the "Use Card" button in the main menu
+  to get into the mod. Previously, it was restricted to players with a Keyboard with an F7 key.
+- **Added some tooling**, which can be used for enhanced logging of game sounds and effects. Primarily
+  used to record sounds and effects for the mod, but may be useful for debugging as well.
+
+### Fixed
+
+- **Fixed a memory issue with sounds** which would cause sound memory to fill up and new sounds
+  to not play.
+- **Fixed various sounds** not matching their in-game counterparts, by re-recording them manually.
+
 ## 0.9 - 2026-12-11
 
 ### Changed
