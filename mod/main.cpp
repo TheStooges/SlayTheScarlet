@@ -164,7 +164,9 @@ static void install_connect_hooks();
 
 static int __fastcall on_title_process(SokuLib::Title *This) {
     int f7 = (GetAsyncKeyState(VK_F7) & 0x8000) != 0;
-    int pressed = f7 && !g_f7_prev;
+    /* Use Card too, through the player's own bindings, for keyboards and pads with no F7. The game
+     * counts the frames a button is held, so 1 is the frame it goes down. */
+    int pressed = (f7 && !g_f7_prev) || SokuLib::inputMgrs.input.spellcard == 1;
 
     g_f7_prev = f7;
     install_connect_hooks();

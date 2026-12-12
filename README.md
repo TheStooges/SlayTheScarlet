@@ -36,7 +36,8 @@ update changes the rules, your runs need starting over.
 
 4. In the same file, put a `;` at the start of the `EasyDecks` and `InfiniteDecks` lines if they
    are enabled.
-5. Start the game. The main menu should show `F7: Slay the Scarlet` in the bottom right corner.
+5. Start the game. The main menu should show `Use Card (...) or F7: Slay the Scarlet` in the bottom
+   right corner, with your own Use Card key or pad button in the brackets.
 
 The mod's menus follow the game's language: Japanese on the Japanese game (`th123`), and English
 under the English translation (`th123e`).
@@ -53,7 +54,8 @@ Online, both players should use the same version: character select warns you whe
 
 Each screen lists its buttons at the bottom, using your own key config.
 
-1. **Press F7 on the main menu** and choose a character, or Random at the bottom. Each character has
+1. **Press Use Card or F7 on the main menu** and choose a character, or Random at the bottom. Use Card
+   is the game's own button, so it works on a controller or a keyboard without F7. Each character has
    one run.
 2. **Draft your deck.** Each pick is a choice of 3 cards, and the deck is full after 20 picks. A
    finished draft goes into use straight away.
@@ -141,7 +143,7 @@ spectators without it are not affected.
 
 ## Settings
 
-Press F7 and choose **Settings**, under the characters. The settings are in five menus:
+Open the mod's menu (Use Card or F7) and choose **Settings**, under the characters. The settings are in five menus:
 
 - **Draft:** a starting deck, and which card types are offered.
 - **Rewards:** whether there are offers at all, when you get one (after every match, only if you

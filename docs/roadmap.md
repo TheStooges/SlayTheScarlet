@@ -9,7 +9,8 @@ go before anything that changes a match itself (items, status and curse cards), 
 After v0.6: reorganising the in-game settings (details to come from the developer), then the v0.6
 spectator results, then rarity (15); items (6) and status and curse cards (16) much later.
 Also mod-only, not yet placed: a proper way into the mod instead of F7 (3; F7 stays for now, by
-decision, but this may change); the opponent's deck
+decision, but this may change; after v0.9 the Use Card button opens it too, for pads and keyboards
+with no F7); the opponent's deck
 display, perhaps at a run's end, and run endings (12), both undecided; turning off starting over for
 events (14); one set of rules online (11), to be revisited; the open community questions. Still to
 play: the set seed across machines (14) and player 2 in local VS. Changing the match, so after rarity

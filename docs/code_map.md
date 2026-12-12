@@ -1,6 +1,6 @@
 # Slay the Scarlet: code map
 
-A map of the source as of 2026-12-11 (v0.8.2 and the changes after it): what each file and each block
+A map of the source as of 2026-12-12 (v0.9 and the changes after it): what each file and each block
 of code is for, and how they call each other. Section 3 follows the code through what a player does;
 sections 4 and 5 go file by file. Function names are as in the source, so Ctrl+Shift+F finds them.
 
@@ -166,7 +166,7 @@ Which hook drives the screen depends on the scene:
 
 | Scene | Process hook | Render hook | Notes |
 |---|---|---|---|
-| Title | `on_title_process`: F7 opens the screen (`screen_open`); while open, `screen_update` reads input and the game's menu sees blanked input | `on_title_render`: `screen_render(0)` over the title, or `screen_render_title_hint` | Only from the bare main menu |
+| Title | `on_title_process`: F7 or the Use Card button opens the screen (`screen_open`); while open, `screen_update` reads input and the game's menu sees blanked input | `on_title_render`: `screen_render(0)` over the title, or `screen_render_title_hint` | Only from the bare main menu |
 | Character select (offline) | `on_select_process`: while open, `screen_update`, and the scene is paused by returning `g_select_stay` | `on_select_render` | `g_wait_for_release` stops the closing press from also picking a character |
 | The screen after a match (`CMenuEnd`) | `on_result_process`: rewards start here; while open, `screen_update` | `on_result_render`: `screen_render(1)`, opaque | The game's unlock list is never shown during a run |
 | Network menu after a disconnect | `on_connect_process` | `on_connect_render` | Swaps the menu's vtable so other mods' network-menu code pauses too |
@@ -216,7 +216,7 @@ through `repeats_while_held`.
 stateDiagram-v2
     direction LR
     [*] --> ST_CLOSED
-    ST_CLOSED --> ST_CHOOSE : F7 on the title (screen_open)
+    ST_CLOSED --> ST_CHOOSE : F7 or Use Card on the title (screen_open)
     ST_CHOOSE --> ST_DRAFT : open a character, draft phase
     ST_CHOOSE --> ST_DECK : open a character, ready
     ST_CHOOSE --> ST_REWARD : open a character, offers waiting
@@ -706,7 +706,7 @@ same numbers on every machine.
 | Entry points | `CheckVersion`, `Initialize`, `DllMain`, `getPriority` | Version check; installs every hook (`TamperDword` on scene vtables) and the network hooks |
 | Online scene macros | `NET_SELECT_HOOK`, `NET_LOADING_HOOK`, `NET_BATTLE_HOOK`, `NET_SELECT_RENDER_HOOK` | Each online scene: logs it, keeps the run deck in place, sends changes, handles the win quote, draws warnings |
 | Spectator renders | `on_LoadingWatch_render`, `on_BattleWatch_render` | The Deck changes screen while loading; the fallback at the start of the battle |
-| Title | `on_title_process`, `on_title_render`, `game_has_focus` | Loads data, feeds the handshake, opens the screen on F7, blanks the menu's input while it is open |
+| Title | `on_title_process`, `on_title_render`, `game_has_focus` | Loads data, feeds the handshake, opens the screen on F7 or Use Card, blanks the menu's input while it is open |
 | Character select | `on_select_process`, `on_select_render`, `log_select_stage` | Pauses the scene while the screen is open |
 | Battle | `on_battle_process` | `deck_on_battle_frame` |
 | The screen after a match | `on_result_process`, `on_result_render`, `done_with_result` | Starts rewards, shows the screen in the unlock list's place, closes the menu by pressing confirm for the player |
