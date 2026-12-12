@@ -21,16 +21,19 @@
 ### Getting Started
 
 When you boot up the game, you should see a tip in the lower right corner.
+
 To enter the mod, press either your configured `Use Card` button, or the `F7` key.
 
 ![Starting the mod](images/tutorial-1.png)
 
 Upon entering the mod menu, you will be prompted to select a character.
+
 You may also select `Random`, to have the game pick for you.
 
 ![The mod menu](images/tutorial-2.png)
 
 Once you select a character, the game will prompt you to choose one of three cards.
+
 This is the `draft`, and your picks will determine your deck.
 
 ![The draft](images/tutorial-3.png)
@@ -42,24 +45,31 @@ After you pick 20 cards, your deck will be saved, and you are ready to begin pla
 This deck is stored separately from your profile decks, so they should remain unchanged.
 
 To use this deck, by default, it takes over from your Green deck (![Green](images/deck1.svg)),
-so select your Green deck when playing a game. This can be configured in `Settings`.
+so select your Green deck when playing a game.
+
+This can be configured in `Settings`.
 
 ---
 
 ### Playing
 
-After each match, you will be prompted to take a card reward. The cards offered here will
-replace the cards in your deck. First, select the card you'd like to swap in.
+After each match, you will be prompted to take a card reward.
+
+The cards offered here will replace the cards in your deck.
+
+First, select the card you'd like to swap in.
 
 ![The rewards](images/tutorial-5.png)
 
-Then, select the cards you wish to swap out. You may go back to the rewards screen if you have
-second thoughts, and you will be prompted to confirm your choice before continuing.
+Then, select the cards you wish to swap out.
+
+You may go back to the rewards screen if you have second thoughts, and you will be prompted to confirm your choice before continuing.
 
 ![The swap](images/tutorial-6.png)
 
-Once you've confirmed, you'll get a final view of your deck post-swap. You may then proceed to
-the next match as usual.
+Once you've confirmed, you'll get a final view of your deck post-swap.
+
+You may then proceed to the next match as usual, with your deck automatically updated.
 
 ![The deck post-swap](images/tutorial-7.png)
 
@@ -68,7 +78,9 @@ the next match as usual.
 ### Settings
 
 Currently, the settings default to runs being endless, so you can continue playing as much as
-you'd like on a single run. You may edit this and various other settings in the `Settings` menu.
+you'd like on a single run.
+
+You may edit this and various other settings in the `Settings` menu.
 
 ![The settings menu](images/tutorial-8.png)
 
