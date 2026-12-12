@@ -76,6 +76,8 @@ void screen_render_title_hint() {
     static Sprite lines[3];
     static int shown_for = -2;
     static int line_count = 2;
+    static char shown_open[80];
+    char open_text[80];
     const char *mod_in_the_way = blocking_mod();
     int selected = g_player;
     int first;
@@ -94,15 +96,17 @@ void screen_render_title_hint() {
     }
     select_player(0);
     now = mod_in_the_way ? 200 * 1000 : first * 1000 + second;
+    format_text(open_text, tr("%s or F7: Slay the Scarlet"), BUTTON_CARD);
 
-    /* The text only needs making again when a run in use changes. With player 2's line, the lines start
-     * one higher, so the last still ends above the game's copyright notice. */
-    if (now != shown_for) {
+    /* The text only needs making again when a run in use or the Use Card binding changes. With player 2's
+     * line, the lines start one higher, so the last still ends above the game's copyright notice. */
+    if (now != shown_for || strcmp(open_text, shown_open) != 0) {
         char text[64];
         int top = !mod_in_the_way && second >= 0 ? 406 : 422;
 
         ensure_fonts();
-        make_hint_line(&lines[0], "F7: Slay the Scarlet", top, COLOR_WHITE);
+        make_hint_line(&lines[0], open_text, top, COLOR_WHITE);
+        format_text(shown_open, "%s", open_text);
         if (mod_in_the_way)
             format_text(text, tr("Disable %s to use this mod"), mod_in_the_way);
         else if (first >= 100)
