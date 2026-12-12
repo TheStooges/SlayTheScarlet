@@ -57,11 +57,11 @@ After each match, you will be prompted to take a card reward.
 
 The cards offered here will replace the cards in your deck.
 
-First, select the card you'd like to swap in.
+First, select the card(s) you'd like to swap in.
 
 ![The rewards](images/tutorial-5.png)
 
-Then, select the cards you wish to swap out.
+Then, select the card(s) you wish to swap out.
 
 You may go back to the rewards screen if you have second thoughts, and you will be prompted to confirm your choice before continuing.
 
@@ -99,7 +99,7 @@ menu.
 
 ![The gallery menu](images/tutorial-10.png)
 
-From this menu, you can view each card's description, and play each card's sounds as well.
+From this menu, you can view each card's description, and play each card's sound(s) as well.
 
 ![System cards in the gallery menu](images/tutorial-11.png)
 
