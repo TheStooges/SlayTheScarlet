@@ -122,6 +122,9 @@ static void open_cards(int character) {
     const sts_card_list *list = character < 0 ? &g_db.system : &g_db.characters[character];
     int wau;
 
+    /* Only one list's sounds stay loaded at a time: going through every list in turn would load each of
+     * the game's sounds. */
+    card_sounds_release();
     g_gallery_character = character;
     g_gallery_count = 0;
     for (wau = 0; wau < list->count; wau++)
