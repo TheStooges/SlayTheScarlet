@@ -1,6 +1,6 @@
 # Slay the Scarlet: code map
 
-A map of the source as of 2026-12-11 (v0.8.2 and the changes after it): what each file and each block
+A map of the source as of 2026-12-12 (v0.9 and the changes after it): what each file and each block
 of code is for, and how they call each other. Section 3 follows the code through what a player does;
 sections 4 and 5 go file by file. Function names are as in the source, so Ctrl+Shift+F finds them.
 
@@ -708,7 +708,7 @@ same numbers on every machine.
 | Spectator renders | `on_LoadingWatch_render`, `on_BattleWatch_render` | The Deck changes screen while loading; the fallback at the start of the battle |
 | Title | `on_title_process`, `on_title_render`, `game_has_focus` | Loads data, feeds the handshake, opens the screen on F7, blanks the menu's input while it is open |
 | Character select | `on_select_process`, `on_select_render`, `log_select_stage` | Pauses the scene while the screen is open |
-| Battle | `on_battle_process` | `deck_on_battle_frame` |
+| Battle | `on_battle_process` | `deck_on_battle_frame`; with `STS_SOUND_PROBE`, `sound_probe_battle_frame` too, and with `STS_EFFECT_PROBE`, `effect_probe_frame` |
 | The screen after a match | `on_result_process`, `on_result_render`, `done_with_result` | Starts rewards, shows the screen in the unlock list's place, closes the menu by pressing confirm for the player |
 | Network menu | `on_connect_process`, `on_connect_render`, `install_connect_hooks`, `set_connect_vtable` | An offer interrupted by a disconnect shows over the network menu |
 
@@ -743,7 +743,7 @@ markers, and `find_text(id)` returns a card's name and description.
 ### mod/card_sounds.cpp
 | Block | Functions | Purpose |
 |---|---|---|
-| Table and files | `load_table`, `sound_handle`, `card_sound_row`, `card_sound_plays` | Parses the embedded table once; loads each `.wav` once through the game's sound manager |
+| Table and files | `load_table`, `sound_handle` (with `free_loaded_sounds`), `card_sound_row`, `card_sound_plays` | Parses the embedded table once; loads each `.wav` once through the game's sound manager, freeing them all when 256 are loaded |
 | Playing | `card_sounds_start`, `card_sounds_tick`, `card_sounds_stop`, `card_sounds_release` | Frame-timed playback, with outcomes in turn |
 | Settings | `card_sounds_on`, `card_sounds_automatic` | `[sound]` settings |
 | Run screens | `card_sounds_follow_offers`, `card_sounds_play_under_cursor`, `start_run_card_sounds`, `use_run_card`, `card_sounds_use_card`, `cursor_place` | Offers play once rested on; Use Card plays at once; A Penny Saved limit |
@@ -867,7 +867,7 @@ screen.
 ### mod/screens/gallery.cpp
 | Block | Functions | Purpose |
 |---|---|---|
-| Cards shown | `card_under_cursor`, `gallery_all_found`, `gallery_unlock_offered`, `gallery_third_row_beside`, `gallery_card_found`, `gallery_card_shown`, `input_order`, `compare_gallery_cards`, `open_cards` | Which cards, in which order, face up or down, outlined or not |
+| Cards shown | `card_under_cursor`, `gallery_all_found`, `gallery_unlock_offered`, `gallery_third_row_beside`, `gallery_card_found`, `gallery_card_shown`, `input_order`, `compare_gallery_cards`, `open_cards` | Which cards, in which order, face up or down, outlined or not; `open_cards` frees the last list's sounds |
 | Navigation | `open_kinds`, `open_gallery`, `on_kinds_event`, `on_characters_event`, `on_cards_event`, `on_gallery_event`, `gallery_character` | |
 | Sounds | `play_card_under_cursor` | |
 | Drawing | `load_gallery_art`, `found_of_kind`, `gallery_kind_name`, `count_of_kind`, `rebuild_gallery_kinds`, `rebuild_gallery_characters`, `rebuild_gallery_cards`, `gallery_rebuild`, `draw_gallery_cards`, `gallery_draw` | The 21 system cards fit with the third row beside the details |

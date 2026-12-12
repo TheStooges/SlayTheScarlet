@@ -3,7 +3,7 @@
  * runs in a blocking loop: card_sounds_tick, called once a frame, plays what is due.
  *
  * The files load through the game's sound manager the first time they are needed, and stay loaded
- * until card_sounds_release. */
+ * until card_sounds_release, or until the table of loaded files is full. */
 #include "internal.h"
 
 /* The game's sound manager, which SokuLib keeps with its texture functions (load 0x401AF0, play
@@ -11,7 +11,9 @@
 #define SOUND_MANAGER_ADDRESS 0x89F9F8
 #define SOUND_MANAGER (reinterpret_cast<SokuLib::TextureManager *>(SOUND_MANAGER_ADDRESS))
 
-/* The files loaded so far. Each card uses a few, and one screen shows at most a few dozen cards. */
+/* The files loaded so far. Each card uses a few, and one screen shows at most a few dozen cards (the
+ * gallery frees them for each list). When the table is full anyway, every file is freed and loads again
+ * when it is next needed, so new cards never go quiet. */
 #define MAX_LOADED_SOUNDS 256
 
 typedef struct {
@@ -63,6 +65,16 @@ static int load_table() {
     return 1;
 }
 
+/* Frees every file loaded, without stopping the card that is playing: its later sounds load again. */
+static void free_loaded_sounds() {
+    int wau;
+
+    for (wau = 0; wau < g_loaded_count; wau++)
+        if (g_loaded[wau].handle)
+            SOUND_MANAGER->removeSound(g_loaded[wau].handle);
+    g_loaded_count = 0;
+}
+
 static int sound_handle(int folder, int number) {
     char path[64];
     const char *name = sts_sound_folder_name(folder);
@@ -72,8 +84,12 @@ static int sound_handle(int folder, int number) {
     for (wau = 0; wau < g_loaded_count; wau++)
         if (g_loaded[wau].folder == folder && g_loaded[wau].number == number)
             return g_loaded[wau].handle;
-    if (!name || g_loaded_count >= MAX_LOADED_SOUNDS)
+    if (!name)
         return 0;
+    if (g_loaded_count >= MAX_LOADED_SOUNDS) {
+        slog("card sounds: %d files loaded, freeing them all", g_loaded_count);
+        free_loaded_sounds();
+    }
     if (folder == STS_SOUND_COMMON)
         format_text(path, "data/se/%03d.wav", number);
     else
@@ -285,11 +301,6 @@ void play_common_sound(int number) {
 }
 
 void card_sounds_release() {
-    int wau;
-
     card_sounds_stop();
-    for (wau = 0; wau < g_loaded_count; wau++)
-        if (g_loaded[wau].handle)
-            SOUND_MANAGER->removeSound(g_loaded[wau].handle);
-    g_loaded_count = 0;
+    free_loaded_sounds();
 }

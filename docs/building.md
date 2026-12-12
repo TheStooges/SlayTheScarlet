@@ -8,8 +8,7 @@ terminal or the x64 prompt fails (`nmake`/`cl` not found). Check with `where cl`
 git clone https://github.com/TheStooges/SlayTheScarlet.git
 cd SlayTheScarlet
 git submodule update --init
-mkdir build
-cd build
+mkdir build && cd build
 cmake .. -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release
 cmake --build . --target SlayTheScarlet
 ```
@@ -27,6 +26,23 @@ Copy `build/mod/SlayTheScarlet.dll` over the one in the game's `modules/SlayTheS
 register the build folder's DLL in the game's `SWRSToys.ini` with an absolute, forward-slash path:
 `SlayTheScarlet=C:/path/to/repo/build/mod/SlayTheScarlet.dll`. Rebuilds are picked up on the next
 launch. If the DLL does not load, check the `;` comment mark, the path, and that the game is v1.10a.
+
+A Debug build includes the development probes in `debug/`. Configure one in its own folder:
+
+```
+mkdir build && cd build
+cmake .. -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Debug
+cmake --build . --target SlayTheScarlet
+```
+
+- The sound probe, for recording which sounds a card makes: it logs every sound played to
+  `sounds.log` beside the DLL, which grows large; see `debug/sound_probe/README.txt`.
+  `-DSTS_SOUND_PROBE=OFF` leaves it out.
+- The effect probe, for finding which sprites a card effect is drawn from: in Practice mode it writes
+  `effects.log` beside the DLL; see `debug/effect_probe/README.txt`. `-DSTS_EFFECT_PROBE=OFF` leaves it
+  out.
+
+A Release build refuses both.
 
 ## Memory checks
 
