@@ -16,6 +16,8 @@
 5. Start the game. The main menu should show `Use Card (...) or F7: Slay the Scarlet` in the bottom
    right corner, with your own Use Card key or pad button in the brackets.
 
+---
+
 ### Getting Started
 
 When you boot up the game, you should see a tip in the lower right corner.
