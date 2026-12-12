@@ -11,6 +11,10 @@ to swap in, so the deck changes as the run goes on.
 first draft, and the community will balance them. Runs may be reset between beta versions: when an
 update changes the rules, your runs need starting over.
 
+## Mod Tutorial
+
+See [docs/tutorial.md](https://github.com/TheStooges/SlayTheScarlet/blob/master/docs/tutorial.md)
+
 ## Requirements
 
 - Hisoutensoku **v1.10a**, either the original (`th123`) or the English translation (`th123e`).
