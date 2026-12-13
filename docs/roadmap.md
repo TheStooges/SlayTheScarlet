@@ -438,10 +438,16 @@ above 4; both need patches to the game's checks, and full mode online.
    Changed 2026-12-08: only cards found in a run are outlined, so after Unlock the gallery the cards not
    found yet show face up without an outline.
    Changed (2026-12-14): the tiers in `data/rarity.csv` were rebalanced by hand to even out the
-   characters, mostly moving cards down a tier (44 Uncommon to Common, 31 Rare to Uncommon, one Rare
-   to Common, one Uncommon to Rare; Control Rod is now Common). Each character now has 3 or 4 Rare
-   cards of their own (Komachi and Sanae 3). Counted as above, with system and starter cards, each has
-   6 or 7 Rare (14 to 16% of their offerable cards), 12 or 13 Uncommon, and 24 to 28 Common.
+   characters, mostly moving cards down a tier (46 Uncommon to Common, 31 Rare to Uncommon, two Common
+   to Uncommon, one Rare to Common, one Uncommon to Rare; Control Rod is now Common). Each character
+   now has 3 or 4 Rare cards of their own (Komachi and Sanae 3). Counted as above, with system and
+   starter cards, each has 6 or 7 Rare (14 to 16% of their offerable cards), 12 or 13 Uncommon, and
+   24 to 28 Common. Skills and spells were then balanced within each tier, because card_types=weighted
+   gives each type a third of a tier's offers: a type with few cards in a tier made each of them come
+   up more often than the tier below (Marisa's one Uncommon skill was in 21% of reward sets, each
+   Common skill in 7%). Within a type, an Uncommon card is rarer than a Common one only with more than
+   half as many Uncommon cards as Common, so at 12 Common and 6 Uncommon the best is about equal
+   (most characters are now 7/3 skills, 5/3 or 6/3 spells, Uncommon skills x1.17 a Common one).
 
 16. (idea, 2026-11-25; by decision, well after the open beta) Status and curse cards, as in Slay the
    Spire: universal cards, not tied to a character. Status cards bloat the deck so a hand has less to

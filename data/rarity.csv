@@ -64,10 +64,10 @@ Marisa,103,common,Meteonic Debris
 Marisa,104,common,Radial Strike
 Marisa,105,uncommon,Bosky Sweeper
 Marisa,106,common,Devildom Torch
-Marisa,107,common,Narrow Spark
+Marisa,107,uncommon,Narrow Spark
 Marisa,108,common,Up Sweeper
 Marisa,109,common,Stellar Missile
-Marisa,110,common,Magical Reusable Bomb
+Marisa,110,uncommon,Magical Reusable Bomb
 Marisa,111,common,Green Spread
 Marisa,200,rare,Love Sign "Master Spark"
 Marisa,202,uncommon,Magicannon "Final Spark"
@@ -75,14 +75,14 @@ Marisa,203,uncommon,Star Sign "Dragon Meteor"
 Marisa,204,common,Love Sign "Non-Directional Laser"
 Marisa,205,common,Magic Sign "Stardust Reverie"
 Marisa,206,common,Star Sign "Escape Velocity"
-Marisa,207,uncommon,Comet "Blazing Star"
+Marisa,207,common,Comet "Blazing Star"
 Marisa,208,common,Star Sign "Meteonic Shower"
 Marisa,209,rare,Star Sign "Gravity Beat"
 Marisa,211,uncommon,Light Sign "Luminous Strike"
 Marisa,212,starter,Light Sign "Earthlight Ray"
 Marisa,214,uncommon,Magical Research "Deep Ecological Bomb"
 Marisa,215,common,Ritual Sign "Orreries Sun"
-Marisa,219,uncommon,Perversion "Sure-Fire Master Spark"
+Marisa,219,common,Perversion "Sure-Fire Master Spark"
 Sakuya,100,uncommon,Close-Up Magic
 Sakuya,101,rare,Bounce No-Bounce
 Sakuya,102,starter,Magic Star Sword
@@ -190,7 +190,7 @@ Remilia,105,rare,Chain Gang
 Remilia,106,common,Rocket Kick Upper
 Remilia,107,uncommon,Ceiling Fear
 Remilia,108,common,Trickster Devil
-Remilia,109,uncommon,Demon's Dinner Fork
+Remilia,109,common,Demon's Dinner Fork
 Remilia,110,common,Vampire Kiss
 Remilia,111,common,Stigmanizer
 Remilia,200,uncommon,Scarlet Sign "Red the Nightless Castle"
@@ -199,7 +199,7 @@ Remilia,202,common,Midnight Sign "Demon King Cradle"
 Remilia,203,uncommon,Scarlet Devil "Scarlet Devil"
 Remilia,204,rare,Divine Spear "Spear the Gungnir"
 Remilia,205,rare,Midnight King "Dracula Cradle"
-Remilia,206,common,Midnight Sign "Bad Lady Scramble"
+Remilia,206,uncommon,Midnight Sign "Bad Lady Scramble"
 Remilia,207,common,Destiny "Miserable Fate"
 Remilia,208,common,"Millenium Vampire"
 Remilia,209,common,Demon "Remilia Stretch"
@@ -229,7 +229,7 @@ Yuyuko,219,uncommon,"Resurrection Butterflies"
 Yukari,100,starter,Open, Lamented Box of Urashima
 Yukari,101,uncommon,Ghostly Butterfly Hidden in Zen Temple
 Yukari,102,uncommon,Ride the Waves, Fight the Ocean
-Yukari,103,uncommon,Illusional Rift
+Yukari,103,common,Illusional Rift
 Yukari,104,rare,Bound to the Grave
 Yukari,105,common,Illusion Manji Parasol
 Yukari,106,rare,Universe of Matter and Antimatter
@@ -240,7 +240,7 @@ Yukari,110,uncommon,Eye of Changes
 Yukari,111,common,Wings of the Chimera
 Yukari,200,common,Border Sign "Quadruple Barrier"
 Yukari,201,rare,Shikigami "Ran Yakumo"
-Yukari,202,common,Boundary "Border Between 2D and 3D"
+Yukari,202,uncommon,Boundary "Border Between 2D and 3D"
 Yukari,203,rare,Boundary "Charming Quadruple Barrier"
 Yukari,204,starter,Shikigami "Chen"
 Yukari,205,uncommon,Boundary "Objective Border"
@@ -294,7 +294,7 @@ Reisen,209,uncommon,Life Elixir "Grand Patriot's Elixir"
 Reisen,210,common,Shortsight "X-Wave"
 Reisen,211,common,Farsight "Infrared Moon"
 Aya,100,rare,Gust Fan
-Aya,101,common,Domination Dash
+Aya,101,uncommon,Domination Dash
 Aya,102,rare,Wind Standing of the Tengu
 Aya,103,starter,Pelting in the Night
 Aya,104,common,Gale Fan
@@ -306,7 +306,7 @@ Aya,109,common,Tengu Felling
 Aya,110,uncommon,Tengu Drum
 Aya,111,common,Tengu's Pebbles
 Aya,200,uncommon,Whirl Sign "Maple Leaf Fan"
-Aya,201,uncommon,Tornado "Indication to the Divine"
+Aya,201,common,Tornado "Indication to the Divine"
 Aya,202,rare,Headwind "Route Forbidden to Man"
 Aya,203,common,Thrust Sign "Tengu's Macroburst"
 Aya,205,rare,Wind Sign "Wind of the Tengu Path"
@@ -409,7 +409,7 @@ Cirno,104,common,Frost Pillars
 Cirno,105,rare,Ice Charge
 Cirno,106,common,Icicle Bomb
 Cirno,107,uncommon,Icicle Lance
-Cirno,108,common,Freezing Light
+Cirno,108,uncommon,Freezing Light
 Cirno,109,common,Ice Kick
 Cirno,110,common,Frozen Technique
 Cirno,111,rare,Icicle Sword
@@ -419,12 +419,12 @@ Cirno,202,common,Ice Cubes "Cold Sprinkler"
 Cirno,203,common,Cold Body "Super Ice Kick"
 Cirno,204,uncommon,Cold Sign "Perfect Freeze"
 Cirno,205,starter,Ice Sign "Fairy Spin"
-Cirno,206,uncommon,Blowing Ice "Ice Tornado"
+Cirno,206,common,Blowing Ice "Ice Tornado"
 Cirno,207,rare,Ice Sign "Sword Freezer"
 Cirno,208,rare,Ice Cubes "Great Crusher"
 Cirno,210,common,Frozen Sign "Freeze Atmosphere"
 Cirno,213,uncommon,Cold Sign "Insta-Freeze Beam"
-Meiling,100,uncommon,Spiral-Light Steps
+Meiling,100,common,Spiral-Light Steps
 Meiling,101,starter,Red Cannon
 Meiling,102,common,Yellow Quake Kick
 Meiling,103,common,Fragrant Wave
@@ -436,7 +436,7 @@ Meiling,108,rare,Kick of Showering Brilliance
 Meiling,109,common,Tiger Chi Release
 Meiling,110,uncommon,Sky Dragon Kick
 Meiling,111,common,Colorful Rain
-Meiling,200,common,Color Sign "Colorful Windchime"
+Meiling,200,uncommon,Color Sign "Colorful Windchime"
 Meiling,201,rare,Ultimate Color "Mad Colorful Dance"
 Meiling,202,starter,Chi Sign "Star Bullets"
 Meiling,203,uncommon,Star Chi "Earth-moving Star Bullets"
@@ -456,12 +456,12 @@ Utsuho,105,uncommon,Hell Geyser
 Utsuho,106,uncommon,Shooting Sun
 Utsuho,107,rare,Retro Atomic Model
 Utsuho,108,common,Melting Pummel Kick
-Utsuho,109,common,Radiant Blade
+Utsuho,109,uncommon,Radiant Blade
 Utsuho,110,common,Hell Wave Cannon
 Utsuho,111,common,Vengeful Nuclear Spirits
 Utsuho,200,uncommon,Explosion Sign "Mega Flare"
 Utsuho,201,uncommon,Explosion Sign "Giga Flare"
-Utsuho,203,uncommon,Burning Star "Fixed Star"
+Utsuho,203,common,Burning Star "Fixed Star"
 Utsuho,204,common,Burning Star "The Ten Suns"
 Utsuho,205,common,Nuclear Sign "Creeping Sun"
 Utsuho,206,common,"Hell's Artificial Sun"
