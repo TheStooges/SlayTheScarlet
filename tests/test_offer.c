@@ -854,6 +854,67 @@ void test_offer_rarity(void) {
     CHECK(generate_offers(character, &deck, &rules, &offer_settings, &rng, offer, 8) == 3);
 }
 
+/* A full deck of 4 copies each of 5 rare cards, under the default rules and rewards, for every character
+ * and data/rarity.csv as it stands. Intended: a rare roll offers the rare cards still below the copy
+ * limit, first, and fills the rest from uncommon; it always makes 3 offers, each a legal swap. */
+void test_offer_rare_deck(void) {
+    enum { RARE_CARDS = 5, ROLLS = 200 };
+    sts_settings settings;
+
+    sts_settings_defaults(&settings);
+    const sts_offer_settings *reward = &settings.reward;
+    /* The tier roll's remainder past common and uncommon's weights lands on rare. */
+    uint32_t rare_roll = (uint32_t)(reward->rarity_weights[STS_RARITY_COMMON]
+                                    + reward->rarity_weights[STS_RARITY_UNCOMMON]);
+    uint32_t total = rare_roll + (uint32_t)reward->rarity_weights[STS_RARITY_RARE];
+
+    CHECK(reward->rarity && reward->mode == STS_REWARD_REPLACE);
+    CHECK(settings.rules.deck_max == RARE_CARDS * settings.rules.copy_limit);
+    for (int character = 0; character < STS_NUM_CHARACTERS; character++) {
+        const sts_card_list *lists[2];
+        sts_offer offer[8];
+        sts_deck deck;
+        sts_rng rng;
+        int rare_total = 0;
+
+        /* The character's own rare cards first, then the system ones, until the deck is full. */
+        lists[0] = &g_db.characters[character];
+        lists[1] = &g_db.system;
+        sts_deck_clear(&deck);
+        for (int list_index = 0; list_index < 2; list_index++) {
+            for (int wau = 0; wau < lists[list_index]->count; wau++) {
+                const sts_card *card = &lists[list_index]->cards[wau];
+
+                if (sts_card_tier(card) != STS_RARITY_RARE)
+                    continue;
+                if (rare_total++ < RARE_CARDS)
+                    add_copies(&deck, card->id, settings.rules.copy_limit);
+            }
+        }
+        CHECK_EACH(deck.count == settings.rules.deck_max);
+        int rare_left = rare_total - RARE_CARDS;
+        CHECK_EACH(rare_left >= 1);   /* data/rarity.csv gives each character at least 6 */
+
+        sts_offer_context context = { .db = &g_db, .character = character, .deck = &deck, .rules = &settings.rules,
+                                      .settings = reward };
+        sts_rng_seed(&rng, 41, (uint64_t)character);
+        for (uint32_t roll = 0; roll < ROLLS; roll++) {
+            int count = sts_offer_generate_rolled(&context, rare_roll + roll * total, &rng, offer, 8);
+
+            CHECK_EACH(count == 3);
+            for (int wau = 0; wau < count; wau++) {
+                int tier = tier_of(character, offer[wau].id);
+
+                CHECK_EACH(tier == (wau < rare_left ? STS_RARITY_RARE : STS_RARITY_UNCOMMON));
+                CHECK_EACH(sts_deck_count_of(&deck, offer[wau].id) == 0);
+                CHECK_EACH(offer[wau].copies >= 1 && offer[wau].copies <= settings.rules.copy_limit);
+                CHECK_EACH(sts_offer_is_valid(&context, &offer[wau]));
+            }
+        }
+    }
+    CHECK_EACH_DONE();
+}
+
 /* Counts how often each number of copies comes up, over many offers. */
 static void count_copies(const sts_rules *rules, const sts_offer_settings *offer_settings, int rolls, int *counts) {
     sts_offer offer[8];
