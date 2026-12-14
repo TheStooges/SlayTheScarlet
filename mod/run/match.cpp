@@ -52,14 +52,18 @@ void match_earned_no_offer() {
 }
 
 /* The roll that picks the rarity of this match's rewards, the same for both players: online from the
- * match's seed, which the opponent's mod has too, and offline (both players on this machine) local. */
+ * match's seed, which the opponent's mod has too, and offline (both players on this machine) local.
+ * Online without the seed, it is local too, so the players' tiers and copy totals may differ: logged. */
 static uint32_t match_tier_roll() {
     LARGE_INTEGER ticks;
     uint32_t seed;
 
-    if ((SokuLib::mainMode == SokuLib::BATTLE_MODE_VSCLIENT || SokuLib::mainMode == SokuLib::BATTLE_MODE_VSSERVER)
-        && netlog_match_seed(&seed))
-        return sts_match_tier_roll(seed);
+    if (SokuLib::mainMode == SokuLib::BATTLE_MODE_VSCLIENT || SokuLib::mainMode == SokuLib::BATTLE_MODE_VSSERVER) {
+        if (netlog_match_seed(&seed))
+            return sts_match_tier_roll(seed);
+        slog("warning: no match seed seen online, so this reward's rarity and copies are rolled locally "
+             "and may differ from the opponent's");
+    }
     QueryPerformanceCounter(&ticks);
     return sts_match_tier_roll((uint32_t)ticks.QuadPart ^ (uint32_t)(ticks.QuadPart >> 32));
 }

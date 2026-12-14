@@ -151,11 +151,12 @@ void sts_settings_defaults(sts_settings *settings) {
     settings->draft.copies_max = 1;
     settings->draft.type_mask = STS_TYPE_ALL;
     settings->draft.replace = STS_REPLACE_RANDOM;
-    /* Rare seldom in the draft, and at most once (draft_rare_max), by decision. */
+    /* Rare seldom in the draft, and at most once (draft_rare_max), by decision. 14:5:1 is 70/25/5,
+     * written as a ratio like the rewards' since 2026-12-14. */
     settings->draft.rarity = 1;
-    settings->draft.rarity_weights[STS_RARITY_COMMON] = 70;
-    settings->draft.rarity_weights[STS_RARITY_UNCOMMON] = 25;
-    settings->draft.rarity_weights[STS_RARITY_RARE] = 5;
+    settings->draft.rarity_weights[STS_RARITY_COMMON] = 14;
+    settings->draft.rarity_weights[STS_RARITY_UNCOMMON] = 5;
+    settings->draft.rarity_weights[STS_RARITY_RARE] = 1;
     settings->draft_rare_max = 1;
 
     settings->reward.mode = STS_REWARD_REPLACE;
@@ -165,9 +166,11 @@ void sts_settings_defaults(sts_settings *settings) {
     settings->reward.type_mask = STS_TYPE_ALL;
     settings->reward.replace = STS_REPLACE_CHOOSE;
     settings->reward.rarity = 1;
-    settings->reward.rarity_weights[STS_RARITY_COMMON] = 60;
-    settings->reward.rarity_weights[STS_RARITY_UNCOMMON] = 30;
-    settings->reward.rarity_weights[STS_RARITY_RARE] = 10;
+    /* 8:3:1 (60/30/10 until 2026-12-14), so that with data/rarity.csv no card comes up more often than
+     * one of its own type a tier lower (test_rarity_file checks it). */
+    settings->reward.rarity_weights[STS_RARITY_COMMON] = 8;
+    settings->reward.rarity_weights[STS_RARITY_UNCOMMON] = 3;
+    settings->reward.rarity_weights[STS_RARITY_RARE] = 1;
     settings->reward.copy_odds = STS_COPY_ODDS_TAPERING;
 
     settings->who_picks = STS_WHO_BOTH;
