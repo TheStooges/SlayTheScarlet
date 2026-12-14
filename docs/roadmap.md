@@ -448,6 +448,12 @@ above 4; both need patches to the game's checks, and full mode online.
    Common skill in 7%). Within a type, an Uncommon card is rarer than a Common one only with more than
    half as many Uncommon cards as Common, so at 12 Common and 6 Uncommon the best is about equal
    (most characters are now 7/3 skills, 5/3 or 6/3 spells, Uncommon skills x1.17 a Common one).
+   Changed the same day: rewards are 8:3:1 (66.7/25/8.3) in place of 60/30/10, so that within each
+   type no card comes up more often than one a tier lower; a few are equal (Sakuya's skills, and the
+   only Rare skill or spell of Sakuya, Komachi and Sanae). Chosen over 67/25/8, which is strictly in
+   order, for being simpler to read and tune; a tie is allowed. `test_rarity_file` checks it for the
+   draft and rewards, so a later edit of `data/rarity.csv` that breaks it fails the tests. The weights
+   are in the run fingerprint, so runs made before show Rules changed.
 
 16. (idea, 2026-11-25; by decision, well after the open beta) Status and curse cards, as in Slay the
    Spire: universal cards, not tied to a character. Status cards bloat the deck so a hand has less to

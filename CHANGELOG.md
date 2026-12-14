@@ -3,6 +3,34 @@
 What changed in each release of Slay the Scarlet. Releases are on the
 [Releases page](https://github.com/TheStooges/SlayTheScarlet/releases).
 
+## Unreleased
+
+### Changed
+
+- **Card rarities are rebalanced** so every character has a similar spread: about 12 Common, 6
+  Uncommon and 3 or 4 Rare cards of their own, plus the system cards (12 Common, 6 Uncommon, 3 Rare).
+  Most changes move a card down a tier, so more cards turn up in the frequent Common rewards, and each
+  character's skills and spells are balanced within a tier, so no single card turns up far more often
+  than the rest. The gallery's outlines show the new rarities.
+- **Reward rarities are rolled 8:3:1** (Common, Uncommon, Rare), in place of 60/30/10: Rare rewards
+  come a little less often (about 1 in 12), and no card comes up more often than a card of its type
+  that is less rare. Each offer picks a type (system, skill or spell) before a card, so a type with
+  few cards in a tier shows each of them more often. With the rebalanced rarities and 60/30/10, many
+  characters' Uncommon skills or spells turned up more often than their Common ones. The rarities
+  alone could not fix it: with 12 Common and 6 Uncommon cards, the best they allow is a tie. 8:3:1
+  puts every character's tiers back in order (a few, such as a character's only Rare spell, are equal
+  to the tier below).
+- If an online match's seed was not seen, so that a reward's rarity and copies are rolled on this
+  machine alone and may differ from the opponent's, the log now says so. Nothing changes in game.
+- New tests check that the rarities stay in order for every character as `data/rarity.csv` is edited,
+  and how rewards work for a deck full of Rare cards.
+
+### Upgrading
+
+- Runs from 0.9.1 and earlier show Rules changed, as the reward odds differ, and can only be started
+  over. To keep one going under the new odds, set `allow_rule_changes=true` under `[run]` in
+  `settings.ini` and choose to carry on.
+
 ## 0.9.1 - 2026-12-12
 
 ### Changed

@@ -221,6 +221,24 @@ void test_rarity_parse(void) {
     CHECK(strcmp(sts_db_status_str(STS_DB_UNKNOWN_CARD), "a rarity for a card that does not exist") == 0);
 }
 
+/* 1 if, with card_types=weighted (each type gets a third of a tier's offers, then an even share of
+ * its cards), no card of one type comes up more often than a card of that type one tier lower.
+ * by_type holds one character's offerable cards, counted by tier and type. Ties are allowed. */
+static int tiers_in_order(int by_type[STS_TIER_COUNT][3], const sts_offer_settings *offer_settings) {
+    for (int wau = 0; wau + 1 < STS_TIER_COUNT; wau++) {
+        for (int type = 0; type < 3; type++) {
+            int lower = by_type[wau][type];
+            int higher = by_type[wau + 1][type];
+
+            /* weight[higher] / higher <= weight[lower] / lower, in integers. */
+            if (lower > 0 && higher > 0
+                && offer_settings->rarity_weights[wau + 1] * lower > offer_settings->rarity_weights[wau] * higher)
+                return 0;
+        }
+    }
+    return 1;
+}
+
 /* Checks data/rarity.csv, and loads it into the real table for the tests after this. */
 void test_rarity_file(void) {
     sts_settings defaults;
@@ -241,25 +259,37 @@ void test_rarity_file(void) {
     /* The cards marked starter are exactly the built-in starting deck's. */
     sts_settings_defaults(&defaults);
     defaults.starter_enabled = 1;
+    CHECK(defaults.draft.style == STS_OFFER_WEIGHTED && defaults.reward.style == STS_OFFER_WEIGHTED);
     for (int character = 0; character < STS_NUM_CHARACTERS; character++) {
         const sts_card_list *lists[2];
         int tiers[STS_TIER_COUNT];
+        int by_type[STS_TIER_COUNT][3];
 
         lists[0] = &g_db.system;
         lists[1] = &g_db.characters[character];
         sts_settings_starter(&defaults, character, &starter);
         memset(tiers, 0, sizeof tiers);
+        memset(by_type, 0, sizeof by_type);
         for (int list_index = 0; list_index < 2; list_index++) {
             for (int wau = 0; wau < lists[list_index]->count; wau++) {
                 const sts_card *card = &lists[list_index]->cards[wau];
 
                 CHECK_EACH((card->rarity == STS_RARITY_STARTER) == (sts_deck_count_of(&starter, card->id) > 0));
                 tiers[sts_card_tier(card)]++;
+                by_type[sts_card_tier(card)][card->type]++;
             }
         }
         /* Every tier has enough cards for a pick of 3 without falling back. */
         for (int wau = 0; wau < STS_TIER_COUNT; wau++)
             CHECK_EACH(tiers[wau] >= 3);
+        /* Under the default weights, a rarer tier's cards never come up more often, type by type. */
+        int draft_ok = tiers_in_order(by_type, &defaults.draft);
+        int reward_ok = tiers_in_order(by_type, &defaults.reward);
+
+        if (!draft_ok || !reward_ok)
+            printf("rarity file: character %d has a tier out of order for the %s\n", character,
+                   draft_ok ? "rewards" : "draft");
+        CHECK_EACH(draft_ok && reward_ok);
     }
     CHECK_EACH_DONE();
 }

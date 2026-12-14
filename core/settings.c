@@ -165,9 +165,11 @@ void sts_settings_defaults(sts_settings *settings) {
     settings->reward.type_mask = STS_TYPE_ALL;
     settings->reward.replace = STS_REPLACE_CHOOSE;
     settings->reward.rarity = 1;
-    settings->reward.rarity_weights[STS_RARITY_COMMON] = 60;
-    settings->reward.rarity_weights[STS_RARITY_UNCOMMON] = 30;
-    settings->reward.rarity_weights[STS_RARITY_RARE] = 10;
+    /* 8:3:1 (60/30/10 until 2026-12-14), so that with data/rarity.csv no card comes up more often than
+     * one of its own type a tier lower (test_rarity_file checks it). */
+    settings->reward.rarity_weights[STS_RARITY_COMMON] = 8;
+    settings->reward.rarity_weights[STS_RARITY_UNCOMMON] = 3;
+    settings->reward.rarity_weights[STS_RARITY_RARE] = 1;
     settings->reward.copy_odds = STS_COPY_ODDS_TAPERING;
 
     settings->who_picks = STS_WHO_BOTH;

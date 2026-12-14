@@ -1016,9 +1016,9 @@ static void test_settings_rarity(void) {
     CHECK(defaults.draft.rarity_weights[STS_RARITY_COMMON] == 70
           && defaults.draft.rarity_weights[STS_RARITY_UNCOMMON] == 25
           && defaults.draft.rarity_weights[STS_RARITY_RARE] == 5 && defaults.draft_rare_max == 1);
-    CHECK(defaults.reward.rarity_weights[STS_RARITY_COMMON] == 60
-          && defaults.reward.rarity_weights[STS_RARITY_UNCOMMON] == 30
-          && defaults.reward.rarity_weights[STS_RARITY_RARE] == 10);
+    CHECK(defaults.reward.rarity_weights[STS_RARITY_COMMON] == 8
+          && defaults.reward.rarity_weights[STS_RARITY_UNCOMMON] == 3
+          && defaults.reward.rarity_weights[STS_RARITY_RARE] == 1);
     CHECK(defaults.reward.copy_odds == STS_COPY_ODDS_TAPERING);
 
     /* The file sets each of them; the draft has no copy odds, its copies being always 1. */

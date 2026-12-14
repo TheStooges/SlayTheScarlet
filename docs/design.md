@@ -59,7 +59,10 @@ part way) hands over to the nearest one with a weight, the lower first (rare to 
 common), so a pick is only short when no tier has cards left. A tier with weight 0 is never offered,
 and `sts_offer_is_valid` refuses a saved offer of one. Defaults, by decision: the draft 70/25/5
 (75/24/1 until 2026-12-03) with at most one rare card (`draft_rare_max`; worked out from the deck, so
-the starter's rare cards do not count and nothing is saved), rewards 60/30/10. The settings are
+the starter's rare cards do not count and nothing is saved), rewards 8:3:1 (60/30/10 until
+2026-12-14: with card_types=weighted each type gets a third of a tier, so a type with few cards in a
+tier made each of them come up more often than the tier below; with 8:3:1 none does, which
+`test_rarity_file` checks for every character and type). The settings are
 always hashed, since rarity on is the new default; the tiers themselves are not, being built into
 the DLL, which the version handshake covers.
 

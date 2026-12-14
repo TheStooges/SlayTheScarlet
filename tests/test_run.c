@@ -57,13 +57,23 @@ static void test_draft_rare_limit(void) {
     CHECK(finish_draft(&run, &settings) == STS_RUN_OK && rare_cards(&run) > 10);
 }
 
-/* The tier a roll of 0 to 99 gives with the default reward weights: 60 common, 30 uncommon, 10 rare. */
-static int expected_tier(uint32_t roll) {
-    if (roll < 60)
-        return STS_RARITY_COMMON;
-    if (roll < 90)
-        return STS_RARITY_UNCOMMON;
-    return STS_RARITY_RARE;
+/* The sum of the reward's tier weights, which a tier roll is taken modulo. */
+static uint32_t weights_total(const sts_offer_settings *offer_settings) {
+    uint32_t total = 0;
+
+    for (int wau = 0; wau < STS_TIER_COUNT; wau++)
+        total += (uint32_t)offer_settings->rarity_weights[wau];
+    return total;
+}
+
+/* The tier a roll below weights_total gives: each tier takes as many rolls as its weight, in order. */
+static int expected_tier(const sts_offer_settings *offer_settings, uint32_t roll) {
+    for (int wau = 0; wau < STS_TIER_COUNT; wau++) {
+        if (roll < (uint32_t)offer_settings->rarity_weights[wau])
+            return wau;
+        roll -= (uint32_t)offer_settings->rarity_weights[wau];
+    }
+    return -1;
 }
 
 /* A match's tier roll decides the rarity of the reward, for the players of that match alike, and an
@@ -77,15 +87,16 @@ static void test_reward_tier_roll(void) {
     sts_reward_outcome out;
 
     sts_settings_defaults(&settings);
+    uint32_t total = weights_total(&settings.reward);
     memset(&result, 0, sizeof result);
     result.won = 1;
     result.rounds_won = 2;
-    for (uint32_t roll = 0; roll < 100; roll++) {
-        int expected = expected_tier(roll);
+    for (uint32_t roll = 0; roll < total; roll++) {
+        int expected = expected_tier(&settings.reward, roll);
 
         ready_run(&first, &settings, 0, 11);
         ready_run(&second, &settings, 16, 12);
-        result.tier_roll = roll + 1000;   /* by its remainder: 1000 is a whole number of hundreds */
+        result.tier_roll = roll + total * 1000;   /* only the remainder counts */
         CHECK_EACH(sts_run_begin_reward(&first, &g_db, &settings, &result, &out) == STS_RUN_OK);
         CHECK_EACH(sts_run_begin_reward(&second, &g_db, &settings, &result, &out) == STS_RUN_OK);
         for (int wau = 0; wau < first.offer_count; wau++)
@@ -97,11 +108,11 @@ static void test_reward_tier_roll(void) {
 
     /* A match played while offers wait keeps its roll, through a save, for when its reward comes. */
     ready_run(&first, &settings, 0, 11);
-    result.tier_roll = 5;    /* common */
+    result.tier_roll = 0;   /* common */
     CHECK(sts_run_begin_reward(&first, &g_db, &settings, &result, &out) == STS_RUN_OK && out == STS_REWARD_OFFERS);
-    result.tier_roll = 95;   /* rare */
+    result.tier_roll = total - 1;   /* rare */
     CHECK(sts_run_begin_reward(&first, &g_db, &settings, &result, &out) == STS_RUN_OK && first.owed_count == 1);
-    CHECK(save_and_load(&first, &loaded) && loaded.owed_roll[0] == 95);
+    CHECK(save_and_load(&first, &loaded) && loaded.owed_roll[0] == total - 1);
     {
         uint16_t leaving[4];
         sts_replace_choice choice;
