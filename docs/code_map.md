@@ -1,6 +1,6 @@
 # Slay the Scarlet: code map
 
-A map of the source as of 2026-12-12 (v0.9 and the changes after it): what each file and each block
+A map of the source as of 2026-12-14 (v0.9.1 and the changes after it): what each file and each block
 of code is for, and how they call each other. Section 3 follows the code through what a player does;
 sections 4 and 5 go file by file. Function names are as in the source, so Ctrl+Shift+F finds them.
 
@@ -420,7 +420,8 @@ Details worth knowing:
   (`finish_match`).
 - **The tier roll.** One number per match picks the rarity of its offers. Online it comes from the
   match's seed in `GAME_MATCH` (`netlog_match_seed`, `sts_match_tier_roll`), so both players get the
-  same tier and number of copies.
+  same tier and number of copies. If no seed was seen, the roll is local and the log warns that the
+  players' tiers and copies may differ (`match_tier_roll`).
 - **Owed rewards.** If offers are already on screen when another match ends (a disconnect during an
   offer), the new match's reward is owed behind them (`owe_reward_behind_open_screen`) and comes up
   when they are taken. Core keeps the queue (`owed_won`, `owed_roll`).
