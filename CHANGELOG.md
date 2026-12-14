@@ -20,6 +20,7 @@ What changed in each release of Slay the Scarlet. Releases are on the
   alone could not fix it: with 12 Common and 6 Uncommon cards, the best they allow is a tie. 8:3:1
   puts every character's tiers back in order (a few, such as a character's only Rare spell, are equal
   to the tier below).
+- The draft's rarities are written 14:5:1 to match, the same odds as before (70/25/5).
 - If an online match's seed was not seen, so that a reward's rarity and copies are rolled on this
   machine alone and may differ from the opponent's, the log now says so. Nothing changes in game.
 - New tests check that the rarities stay in order for every character as `data/rarity.csv` is edited,
@@ -30,6 +31,7 @@ What changed in each release of Slay the Scarlet. Releases are on the
 - Runs from 0.9.1 and earlier show Rules changed, as the reward odds differ, and can only be started
   over. To keep one going under the new odds, set `allow_rule_changes=true` under `[run]` in
   `settings.ini` and choose to carry on.
+- A seed from an earlier version gives a different draft, as the rarities have changed.
 
 ## 0.9.1 - 2026-12-12
 

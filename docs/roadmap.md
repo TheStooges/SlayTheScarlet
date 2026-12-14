@@ -454,6 +454,11 @@ above 4; both need patches to the game's checks, and full mode online.
    order, for being simpler to read and tune; a tie is allowed. `test_rarity_file` checks it for the
    draft and rewards, so a later edit of `data/rarity.csv` that breaks it fails the tests. The weights
    are in the run fingerprint, so runs made before show Rules changed.
+   Also the same day: the draft is written 14:5:1, the same odds as 70/25/5, to match the rewards'
+   style. It passes the same check, so it stays: 8:3:1 there would only bring the one Rare card
+   sooner (a rare pick in 82% of 20-pick drafts, against 64%). Written while runs reset for 8:3:1
+   anyway, as the weights are hashed as written; for the same reason, a seed from before gives a
+   different draft (as the new rarities would already).
 
 16. (idea, 2026-11-25; by decision, well after the open beta) Status and curse cards, as in Slay the
    Spire: universal cards, not tied to a character. Status cards bloat the deck so a hand has less to

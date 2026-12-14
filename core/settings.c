@@ -151,11 +151,12 @@ void sts_settings_defaults(sts_settings *settings) {
     settings->draft.copies_max = 1;
     settings->draft.type_mask = STS_TYPE_ALL;
     settings->draft.replace = STS_REPLACE_RANDOM;
-    /* Rare seldom in the draft, and at most once (draft_rare_max), by decision. */
+    /* Rare seldom in the draft, and at most once (draft_rare_max), by decision. 14:5:1 is 70/25/5,
+     * written as a ratio like the rewards' since 2026-12-14. */
     settings->draft.rarity = 1;
-    settings->draft.rarity_weights[STS_RARITY_COMMON] = 70;
-    settings->draft.rarity_weights[STS_RARITY_UNCOMMON] = 25;
-    settings->draft.rarity_weights[STS_RARITY_RARE] = 5;
+    settings->draft.rarity_weights[STS_RARITY_COMMON] = 14;
+    settings->draft.rarity_weights[STS_RARITY_UNCOMMON] = 5;
+    settings->draft.rarity_weights[STS_RARITY_RARE] = 1;
     settings->draft_rare_max = 1;
 
     settings->reward.mode = STS_REWARD_REPLACE;

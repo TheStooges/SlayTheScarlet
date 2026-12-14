@@ -1013,9 +1013,9 @@ static void test_settings_rarity(void) {
     /* Defaults: rarity on for both, with at most one rare card in the draft; each extra copy less likely in rewards. */
     sts_settings_defaults(&defaults);
     CHECK(defaults.draft.rarity == 1 && defaults.reward.rarity == 1);
-    CHECK(defaults.draft.rarity_weights[STS_RARITY_COMMON] == 70
-          && defaults.draft.rarity_weights[STS_RARITY_UNCOMMON] == 25
-          && defaults.draft.rarity_weights[STS_RARITY_RARE] == 5 && defaults.draft_rare_max == 1);
+    CHECK(defaults.draft.rarity_weights[STS_RARITY_COMMON] == 14
+          && defaults.draft.rarity_weights[STS_RARITY_UNCOMMON] == 5
+          && defaults.draft.rarity_weights[STS_RARITY_RARE] == 1 && defaults.draft_rare_max == 1);
     CHECK(defaults.reward.rarity_weights[STS_RARITY_COMMON] == 8
           && defaults.reward.rarity_weights[STS_RARITY_UNCOMMON] == 3
           && defaults.reward.rarity_weights[STS_RARITY_RARE] == 1);
@@ -1034,7 +1034,7 @@ static void test_settings_rarity(void) {
     CHECK(parse_ini("[reward]\nrare_weight=-1\n", &settings, &line) == STS_SETTINGS_BAD_VALUE);
     CHECK(parse_ini("[draft]\ncopy_odds=even\n", &settings, &line) == STS_SETTINGS_UNKNOWN_KEY);
     CHECK(sts_settings_get(&defaults, "reward", "copy_odds", text, sizeof text) && strcmp(text, "tapering") == 0);
-    CHECK(sts_settings_get(&defaults, "draft", "uncommon_weight", text, sizeof text) && strcmp(text, "25") == 0);
+    CHECK(sts_settings_get(&defaults, "draft", "uncommon_weight", text, sizeof text) && strcmp(text, "5") == 0);
 
     /* With rarity on, some tier needs a weight; with it off the weights do not matter. */
     settings = defaults;
