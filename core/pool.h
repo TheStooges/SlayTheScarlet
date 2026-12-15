@@ -77,7 +77,7 @@ sts_db_status sts_rarity_load(const char *path, sts_card_db *db, int *err_line);
 
 /* The tier an offer counts this card in, an sts_rarity below STS_TIER_COUNT. Starter cards
  * count by type, as decided: the system ones (Spiritual Strike Talisman and Divine Raiment of the
- * Dragon Fish) are strong and count as rare, and the starter skills and spells as common. */
+ * Dragon Fish) as uncommon (rare until 2026-12-16), and the starter skills and spells as common. */
 int sts_card_tier(const sts_card *card);
 
 /* Looks a card up for a character (system cards included), or NULL if that
