@@ -28,7 +28,7 @@ system,10,uncommon,Tengu Fan
 system,11,uncommon,Spell-Breaking Drug
 system,12,rare,A Penny Saved
 system,13,starter,Divine Raiment of the Dragon Fish
-system,14,uncommon,Sword of Scarlet Perception
+system,14,rare,Sword of Scarlet Perception
 system,15,uncommon,Illness Recovery Charm
 system,16,common,Frozen Frog
 system,17,common,Dragon Star
@@ -328,11 +328,11 @@ Komachi,109,common,Boat on the Sanzu
 Komachi,110,rare,Taste of Death
 Komachi,111,common,Scythe of Exorcism
 Komachi,200,starter,Nautical Sign "Flow of the River"
-Komachi,201,uncommon,Poor Fate "Short Life Expectancy"
+Komachi,201,rare,Poor Fate "Short Life Expectancy"
 Komachi,202,common,Spirit Sign "Abundant Floating Spirits"
-Komachi,203,uncommon,Death Song "Ferriage in the Deep Fog"
+Komachi,203,common,Death Song "Ferriage in the Deep Fog"
 Komachi,204,common,Exchange "Unpitiable, Pitiable Life"
-Komachi,205,common,Malice Sign "Irresolute Bound Spirit"
+Komachi,205,uncommon,Malice Sign "Irresolute Bound Spirit"
 Komachi,206,uncommon,Death Sign "Scythe of Final Judgement"
 Komachi,207,common,Soul Sign "Scythe of Wandering Spirits"
 Komachi,211,rare,Hell "Narrow Confines of Avici"
@@ -396,7 +396,7 @@ Sanae,200,common,Prayer "Charm of Good Commerce"
 Sanae,201,uncommon,Esoterica "Grey Thaumaturgy"
 Sanae,202,common,Esoterica "Forgotten Ritual"
 Sanae,203,common,Omikuji "Random Omikuji Barrage"
-Sanae,204,uncommon,Sea Opening "The Day the Sea Split"
+Sanae,204,rare,Sea Opening "The Day the Sea Split"
 Sanae,205,common,Sea Opening "Moses' Miracle"
 Sanae,206,starter,Miracle "Mid-Day Supernova"
 Sanae,207,rare,Miracle "Night of the Supernova Storm"
