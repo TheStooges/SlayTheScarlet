@@ -58,7 +58,8 @@ void move_run_decks_to_setting();
 #define CHOOSE_RANDOM_Y CHOOSE_SETTINGS_Y
 /* Rows of the character menu: the player switch, the characters, and Settings and the gallery. */
 #define CHOOSE_ROWS (STS_NUM_CHARACTERS / COLS + 2)
-/* How many cards the draft and reward screens fit side by side. */
+/* How many cards the draft and reward screens fit side by side. A pinned offer makes one more, in
+ * narrower boxes. */
 #define OFFERS_ON_SCREEN 3
 #define COLOR_WHITE  0xFFFFFFFFu
 #define COLOR_GREY   0xFFB0B0B0u

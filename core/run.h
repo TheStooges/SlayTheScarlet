@@ -40,6 +40,15 @@ typedef struct {
 /* A match's tier roll from the seed its GAME_MATCH carries, which both machines have. */
 uint32_t sts_match_tier_roll(uint32_t match_seed);
 
+/* What a player may do to a reward's offers before taking one: each once per run, and only one per
+ * reward. Not settings, by decision (2026-12-16): a player who does not want them need not use them. */
+typedef enum {
+    STS_ACTION_REROLL,  /* other offers come in place of these */
+    STS_ACTION_BAN,     /* a card is never offered again in this run; another takes its place */
+    STS_ACTION_PIN,     /* an offer is set aside, and comes back beside later rewards' until taken */
+    STS_ACTION_COUNT
+} sts_reward_action;
+
 /* The most cards one reward can bring in or take out. */
 #define STS_RUN_CHANGE_MAX 8
 
@@ -83,6 +92,12 @@ typedef struct {
     char seed_word[STS_SEED_SIZE];
     int restarts;           /* how many times this character's run was started over before this one */
     int offer_frames;       /* frames spent on the offers on screen; the mod counts, the core resets */
+    uint8_t action_used[STS_ACTION_COUNT];   /* by sts_reward_action: used in this run */
+    int action_on_reward;   /* one was used on the reward on screen, so no more until the next */
+    uint16_t banned_id;     /* only once BAN is used */
+    /* The offer set aside: copies is 0 without one. Later rewards have it as their last offer, with
+     * fewer copies if not all fit; here it keeps its own count. */
+    sts_offer pinned;
     int has_rules;
     sts_settings rules;     /* the rules the run was made under (only the rule settings are saved) */
     sts_match_record history[STS_RUN_HISTORY_MAX];   /* oldest first */
@@ -152,6 +167,21 @@ sts_run_status sts_run_begin_reward(sts_run *run, const sts_card_db *db, const s
  * them; matches for an endless run) up to and including the match whose reward is on screen or came
  * last. Matches owed after it do not count yet. */
 int sts_run_progress(const sts_run *run, const sts_settings *settings);
+
+/* 1 if the action can be used now, on offer `index` (REROLL is about them all and ignores it): offers
+ * wait after a match for the player to choose from (not offer_pick random), and it is not used up. The
+ * pinned offer can be neither banned nor pinned again, and the only offer cannot be pinned, as one
+ * must be left to take. */
+int sts_run_can_use_action(const sts_run *run, const sts_settings *settings, sts_reward_action action, int index);
+
+/* Uses it. New offers keep the tier and the total of copies of the ones they replace, so what the
+ * match gave its two players stays the same, and come from the run's random state. A reroll leaves
+ * the pinned offer alone. On an error nothing changes. */
+sts_run_status sts_run_use_action(sts_run *run, const sts_card_db *db, const sts_settings *settings,
+                                  sts_reward_action action, int index);
+
+/* Which offer on screen is the one pinned in an earlier reward, or -1. */
+int sts_run_pinned_offer(const sts_run *run);
 
 /* What a REPLACE removes. Only the field matching settings.reward.replace is read. */
 typedef struct {

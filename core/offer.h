@@ -80,6 +80,10 @@ typedef struct {
     const sts_deck *deck;                 /* the deck as it stands, before the offer is taken */
     const sts_rules *rules;
     const sts_offer_settings *settings;
+    /* Cards never to offer, such as one the player banned. NULL and 0 for none. sts_offer_is_valid
+     * ignores them, as they say what not to roll, not what is legal. */
+    const uint16_t *excluded_ids;
+    int excluded_count;
 } sts_offer_context;
 
 /* Fills out with up to min(offer_count, max_out) offers for distinct cards. A card is
@@ -110,6 +114,17 @@ int sts_offer_generate(const sts_offer_context *context, sts_rng *rng, sts_offer
  * nearest total they can take, the lower one if two are as near. Cards still come from rng. */
 int sts_offer_generate_rolled(const sts_offer_context *context, uint32_t tier_roll, sts_rng *rng, sts_offer *out,
                               int max_out);
+
+/* Rolls stand-ins for `count` offers already made: as many again, of the first one's tier (a tier with
+ * too few cards falls back as usual), with the same total of copies, or the nearest they can take. With
+ * one offer of each type, each keeps its own type. The cards replaced come back only if their tier has
+ * no other card left; context's excluded cards never do. Returns as sts_offer_generate. */
+int sts_offer_generate_instead(const sts_offer_context *context, const sts_offer *replaced, int count, sts_rng *rng,
+                               sts_offer *out, int max_out);
+
+/* Lowers the offer's copies to the most that fit now, for one kept from an earlier reward. Returns 0,
+ * changing nothing, if the card can no longer be offered at all. */
+int sts_offer_fit(const sts_offer_context *context, sts_offer *offer);
 
 /* Returns 1 if the generator could have made this exact offer: used to check an offer made
  * earlier, such as one from a save, against the rules now. With rarity on, that includes the

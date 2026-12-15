@@ -147,6 +147,9 @@ static void add_score_summary() {
     add_label(line, big_font(), 20, 16, 600, 30, COLOR_WHITE);
     format_text(line, tr("Won %d of %d matches."), g_run.matches_won, g_run.matches_played);
     add_label(line, big_font(), 40, 52, 560, 28, COLOR_GOLD);
+    format_text(line, tr("Used: Reroll %d, Ban %d, Pin %d"), g_run.action_used[STS_ACTION_REROLL],
+                g_run.action_used[STS_ACTION_BAN], g_run.action_used[STS_ACTION_PIN]);
+    add_label_right(line, small_font(), 620, 60, 260, 20, COLOR_GREY);
     format_text(line, tr("Rounds won %d, lost %d."), g_run.rounds_won, g_run.rounds_lost);
     add_label(line, small_font(), 40, 82, 240, 20, COLOR_WHITE);
     if (g_run.has_rules && g_run.rules.seed[0])

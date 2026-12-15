@@ -144,6 +144,7 @@ static int build_menu_rows(int menu, settings_row *rows) {
         add_value_help(row, "choose", tr("Choose an offer: pick one of the offers."));
         add_value_help(row, "random", tr("Random: one of the offers is picked for you."));
         add_help_line(row, tr("With \"What leaves the deck\" on Random too, the swap happens by itself."));
+        add_value_help(row, "random", tr("Reroll, Ban, and Pin cannot be used."));
         row = add_row("reward", "replacement", tr("What leaves the deck"), NULL);
         add_value_help(row, "choose", tr("Choose cards: pick exactly which cards leave."));
         add_value_help(row, "by_type", tr("Choose a type: random cards of the chosen type leave."));

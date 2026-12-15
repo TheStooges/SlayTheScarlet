@@ -12,10 +12,10 @@ Also mod-only, not yet placed: a proper way into the mod instead of F7 (3; F7 st
 decision, but this may change; after v0.9 the Use Card button opens it too, for pads and keyboards
 with no F7); the opponent's deck
 display, perhaps at a run's end, and run endings (12), both undecided; turning off starting over for
-events (14); one set of rules online (11), to be revisited; reroll, ban and pin (17), and
+events (14); one set of rules online (11), to be revisited;
 research for card chances by match conditions (18); the open community questions. Still to
-play: the set seed across machines (14) and player 2 in local VS. Changing the match, so after rarity
-and before items: deck sizes other than 20 with the add and remove rewards (4, 5), and a copy limit
+play: the set seed across machines (14), player 2 in local VS, and reroll, ban and pin (17). Changing
+the match, so after rarity and before items: deck sizes other than 20 with the add and remove rewards (4, 5), and a copy limit
 above 4; both need patches to the game's checks, and full mode online.
 
 1. (done) `core/`: deck model, validation (size/copy rules from settings), offer generator with
@@ -473,27 +473,13 @@ above 4; both need patches to the game's checks, and full mode online.
    does nothing (or cannot be played) is used up, and the deck-loading patches. Out of scope by decision:
    new skill, spell or system cards, which would need new moves, effects and sounds.
 
-17. (idea from the OCE community, 2026-12-15; not placed yet, but mod-only, so before items and status
-   cards) More control over card rewards: reroll, ban and pin, each limited per run. Only what is
-   offered changes, and offers are local, so nothing is exchanged and it works in compatible mode.
-   Each limit is a rule: a setting on the settings screen, in the fingerprint, 0 (off) by default until
-   playtested. Uses left, banned cards and pinned cards are saved with the run (a save format change),
-   and the uses could show on the score screen beside the restart count, for events.
-   - Reroll: swap the current offers for new ones. Same tier, by suggestion, and it fits: a reward's
-     tier and copy total come from the match's roll (`sts_match_tier_roll`), shared with the opponent,
-     so a reroll keeps both, or a player could fish for Rare. The new offers come from the run's saved
-     RNG and are saved before they show, so a restart is not a free reroll.
-   - Ban: a card no longer appears in rewards. Fits the pool filter (filter before rolling); a tier left
-     short falls back to its neighbour as now.
-   - Pin: keep an offered card to add to the deck later.
-   Open questions: does a reroll leave out the cards it replaces; does it restart the time limit (item
-   9); is it allowed with `offer_pick=random` (a reroll of the roulette); can only an offered card be
-   banned, or any card (from the gallery, say); does a banned card already in the deck stay; are system
-   cards banned for this run only (they are shared between characters); is a pin a reserve slot taken
-   instead of a later reward's offers, or an extra offer in later rewards; which copy count does a
-   pinned card keep; does taking it use up that reward; how many pins can be held at once. A pinned
-   card must be checked again when used (`sts_offer_is_valid`): the deck may be at the copy limit by
-   then.
+17. (idea from the OCE community, 2026-12-15; built 2026-12-16, not yet played in game) More control over
+   card rewards: reroll, ban and pin. By decision (2026-12-16): each once per run, only one per reward,
+   rewards only, none with `offer_pick=random`, and always there rather than settings, as a player can
+   choose not to use them (if events ask, one switch for all three). Only what is offered changes, and
+   offers are local, so nothing is exchanged and it works in compatible mode. How each behaves is in
+   design.md. To play: the four offers side by side with long card names, and the prompts with pad
+   button names. Open: more uses per run, for long or endless runs.
 18. (idea from the OCE community, 2026-12-15; research first, nothing placed) Card chances that depend on
    how the match went: damage dealt or taken, weather, cards used, spirit orbs crushed, and so on. Only
    reads the match, so it cannot desync it, with one catch: Giuroll replays frames on rollback, so a

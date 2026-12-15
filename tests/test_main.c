@@ -35,6 +35,7 @@ int main(void) {
     test_run_draft();
     test_run_rewards();
     test_run_save();
+    test_run_actions();
     test_run_endurance();
     test_run_adopt_rules();
     test_real_profile_cards();
