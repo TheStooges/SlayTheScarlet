@@ -118,19 +118,16 @@ static void settle_reward(sts_run *run, const sts_deck *before) {
     }
 }
 
-/* How many rare cards the draft has brought in: the deck's rare ones beyond its starter's. */
-static int drafted_rares(const sts_run *run, const sts_card_db *db, const sts_settings *settings) {
-    sts_deck starter;
+/* How many rare cards the draft has brought in: all the deck's rare ones, as starter cards are never
+ * rare (sts_card_tier). */
+static int drafted_rares(const sts_run *run, const sts_card_db *db) {
     int count = 0;
 
-    sts_settings_starter(settings, run->character, &starter);
     for (int wau = 0; wau < run->deck.count; wau++) {
         const sts_card *card = sts_card_db_find(db, run->character, run->deck.ids[wau]);
 
-        if (!card || sts_card_tier(card) != STS_RARITY_RARE)
-            continue;
-        if (!sts_deck_remove_one(&starter, card->id))
-            count++;   /* not a starter copy: drafted */
+        if (card && sts_card_tier(card) == STS_RARITY_RARE)
+            count++;
     }
     return count;
 }
@@ -139,7 +136,7 @@ static int drafted_rares(const sts_run *run, const sts_card_db *db, const sts_se
 static sts_offer_settings draft_offers(const sts_run *run, const sts_card_db *db, const sts_settings *settings) {
     sts_offer_settings cfg = settings->draft;
 
-    if (cfg.rarity && settings->draft_rare_max >= 0 && drafted_rares(run, db, settings) >= settings->draft_rare_max)
+    if (cfg.rarity && settings->draft_rare_max >= 0 && drafted_rares(run, db) >= settings->draft_rare_max)
         cfg.rarity_weights[STS_RARITY_RARE] = 0;
     return cfg;
 }

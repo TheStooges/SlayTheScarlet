@@ -7,7 +7,7 @@
 #   mod always takes names from the game.
 #
 # starter marks Spiritual Strike Talisman, Divine Raiment of the Dragon Fish, and each
-# character's starter skill and spell. In offers, the two system cards count as rare and the
+# character's starter skill and spell. In offers, the two system cards count as uncommon and the
 # skills and spells as common.
 #
 # How the draft was made: it started from card usage across about 10.6 million games
@@ -29,7 +29,7 @@ system,11,uncommon,Spell-Breaking Drug
 system,12,rare,A Penny Saved
 system,13,starter,Divine Raiment of the Dragon Fish
 system,14,rare,Sword of Scarlet Perception
-system,15,uncommon,Illness Recovery Charm
+system,15,rare,Illness Recovery Charm
 system,16,common,Frozen Frog
 system,17,common,Dragon Star
 system,18,common,Control Rod
