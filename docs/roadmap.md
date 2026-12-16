@@ -1,6 +1,6 @@
-# Roadmap
+Roadmap
 
-The findings referred to below are in `findings.md`, and how built features behave in `design.md`.
+The findings referred to below are in findings.md, and how built features behave in design.md.
 Item numbers are referred to from elsewhere, so keep them.
 
 Order (decided 2026-11-25): changes that alter the game less come sooner, changes that alter it more
@@ -10,13 +10,15 @@ After v0.6: reorganising the in-game settings (details to come from the develope
 spectator results, then rarity (15); items (6) and status and curse cards (16) much later.
 Also mod-only, not yet placed: a proper way into the mod instead of F7 (3; F7 stays for now, by
 decision, but this may change; after v0.9 the Use Card button opens it too, for pads and keyboards
-with no F7); the opponent's deck
-display, perhaps at a run's end, and run endings (12), both undecided; turning off starting over for
-events (14); one set of rules online (11), to be revisited;
-research for card chances by match conditions (18); the open community questions. Still to
-play: the set seed across machines (14), player 2 in local VS, and reroll, ban and pin (17). Changing
-the match, so after rarity and before items: deck sizes other than 20 with the add and remove rewards (4, 5), and a copy limit
-above 4; both need patches to the game's checks, and full mode online.
+with no F7); the opponent's deck display, perhaps at a run's end, and run endings (12), both undecided;
+turning off starting over for events (14); one set of rules online (11), to be revisited; research for
+card chances by match conditions (18); the open community questions.
+Still to play: the set seed across machines (14) and player 2 in local VS. Changing the match, so after
+rarity and before items: deck sizes other than 20 with the add and remove rewards (4, 5), and a copy
+limit above 4; both need patches to the game's checks, and full mode online. Scarlet cards (19), and
+the status cards they bring (16), come after those deck sizes (decided 2026-12-16). Pausing a run that
+cannot be played against an opponent without the mod comes with those deck sizes (5). estarting a run
+from after the draft (20) is mod-only and not yet placed: it needs none of these, so it can come sooner.
 
 1. (done) `core/`: deck model, validation (size/copy rules from settings), offer generator with
    pool filter, draft logic, settings, run save format, `.pf` deck reader (real profiles make
@@ -141,6 +143,39 @@ above 4; both need patches to the game's checks, and full mode online.
    spectator's record of the players.
    By decision (2026-11-15), deck sizes other than 20 are for full mode only: the game nullifies a
    deck that is not 20 cards (seen with DeckRandomizer), so a vanilla opponent would get no deck.
+   Runs between full and compatible mode (decided 2026-12-16; needed as soon as deck sizes vary): a run
+   played in full mode may later meet an opponent without the mod. The run is never converted or ended for
+   it; its deck is checked against each opponent:
+   - Full mode possible: everything works.
+   - Not possible, and the deck is one the game accepts (20 cards, at most 4 copies, no Scarlet or status
+     cards): the run is used, items (6) are off for the set, and a notice says so.
+   - Not possible, and any other deck: the run is paused. The profile's own deck goes back in the slot, and
+     a notice says why. Nothing is lost, and the run works again with the next opponent who has the mod.
+   Proposed with it: an opponent whose version or rules differ counts as "not possible" too, as those could
+   desync. In such a set rewards only swap normal cards one for one, so they cannot make the deck one that
+   has to pause, and a pinned Scarlet card waits. This is a temporary layer over the run's rules, not other
+   rules: `sts_settings_force_compatible` changes the fingerprint, which would ask to continue or start over.
+   Timing: a player can go from joining to playing in under 5 s, the time the handshake takes to give up
+   (10 hellos, 0.5 s apart), and only silence shows that a peer lacks the mod. So until full mode is
+   confirmed the opponent counts as not having it: a deck the game accepts may be in the slot, any other
+   stays out. Proposed: hellos every 0.1 s, giving up after 2 s (a later answer still counts), and only for
+   a run that would otherwise be paused, confirming the character waits until the answer or those 2 s. To
+   check: that the game sends packets often enough at character select to carry hellos at that rate, and how
+   early the first can go. Both machines must also agree on full mode before the match: if only one thinks
+   it is on, items would desync, so one side having heard the other is not enough.
+   Showing the check (idea, 2026-12-16; wording pending): a line at character select, at the bottom left
+   where "version differs" and "rules differ" show now, which it could replace. It also says why confirming
+   waits, so it goes with that short wait, not in place of it:
+   - Yellow, no answer yet: "StS: Checking opponent..."
+   - Green, full mode: "StS: Full mode"
+   - White, the run can be used: "StS: Opponent has no mod. Run in use, items off."
+   - Red, the run is paused: "StS: Opponent has no mod. Run paused, using your normal deck."
+   With another version or other rules, the last two give that as the reason instead. Red is only for a
+   paused run, as an opponent without the mod is normal. Each machine checks for itself, so the host needs no
+   message from the client, and a peer without the mod is sent nothing more than the hellos.
+   To investigate: starting the check on the join screen, while connecting, so the answer may be there before
+   character select. Hellos now wait for the first HOST_GAME or CLIENT_GAME packet, which tells the peer's
+   relation; sending them earlier must be shown to be safe with a vanilla peer and with Giuroll.
 6. Items: data-driven effects (max HP, meter gain, spirit regen rate/delay first). Can be built and
    tested offline, but by decision (2026-11-15) online they need full mode, as both machines must
    know both players' items. Ideas (2026-11-16, not yet checked for feasibility; each needs testing
@@ -155,6 +190,7 @@ above 4; both need patches to the game's checks, and full mode online.
      their own system card (the system card whose owner index in `spellcard.csv` is that
      character). Examples: Reimu's Spiritual Strike Talisman applies 100% limit instead of 60%;
      Sakuya's Stopwatch lets her attack during the time stop.
+   - Played Scarlet cards (19) would need much the same effects, so the effect code should be shared.
 7. (done for v0.2, played in game) Starting deck, as in Slay the Spire: the draft starts
    from built-in starter cards (`default_starter` in `core/settings.c`) and the picks fill the rest.
    Off by default (`[starter] enabled=false`). By decision (v0.3), the cards are not configurable,
@@ -460,6 +496,17 @@ above 4; both need patches to the game's checks, and full mode online.
    sooner (a rare pick in 82% of 20-pick drafts, against 64%). Written while runs reset for 8:3:1
    anyway, as the weights are hashed as written; for the same reason, a seed from before gives a
    different draft (as the new rarities would already).
+   Changed (2026-12-16, after 0.9.2), replacing "Bomb and Hangeki count as Rare": the two starter
+   system cards count as Uncommon (`sts_card_tier`), and Sword of Scarlet Perception and Illness
+   Recovery Charm are Rare in their place, so the system cards stay 12/6/3 and a Rare system offer is
+   Coin, Sword or Charm. Moving only Sword up first left 12/7/2, where at 8:3:1 each Rare system card
+   came up 1.17 times as often as an Uncommon one (4.15% of reward sets against 3.56%) and
+   `test_rarity_file` failed for every character. Komachi's spells 201 (Uncommon to Rare), 203
+   (Uncommon to Common) and 205 (Common to Uncommon) and Sanae's 204 (Uncommon to Rare) give each of
+   them two Rare spells, so neither has a single Rare spell left that turns up in most Rare rewards.
+   Every character now has 4 Rare cards of their own and 7 in the Rare tier. The starter has no Rare
+   card, so `draft_rare_max` counts every Rare card in the deck. None of this is in the run
+   fingerprint, so runs carry on.
 
 16. (idea, 2026-11-25; by decision, well after the open beta) Status and curse cards, as in Slay the
    Spire: universal cards, not tied to a character. Status cards bloat the deck so a hand has less to
@@ -471,7 +518,8 @@ above 4; both need patches to the game's checks, and full mode online.
    the first that is not. Hard parts, none investigated: card IDs the game does not have (a deck with an
    unknown or illegal card is silently dropped, see the findings), their art and text, how a card that
    does nothing (or cannot be played) is used up, and the deck-loading patches. Out of scope by decision:
-   new skill, spell or system cards, which would need new moves, effects and sounds.
+   new skill, spell or system cards, which would need new moves, effects and sounds. How they get into a
+   deck: Scarlet cards (19), as nobody would pick a status card for nothing.
 
 17. (idea from the OCE community, 2026-12-15; built 2026-12-16, not yet played in game) More control over
    card rewards: reroll, ban and pin. By decision (2026-12-16): each once per run, only one per reward,
@@ -494,6 +542,39 @@ above 4; both need patches to the game's checks, and full mode online.
    data only, as the match's tier roll does. Design: cards would be tagged for conditions in a data
    file like `data/rarity.csv`, for the community to balance. The same stats could also feed the score
    screen's history.
+19. (idea, 2026-12-16; by decision, after deck sizes other than 20 (4, 5)) Scarlet cards: a fourth type
+   beside system, skill and spell, for this mod's own utility cards, usable by any character. They give a
+   benefit at a price, often a status card (16), so status cards need not wait for items (6). By decision
+   (2026-12-16) a Scarlet card is always in the deck: none takes effect on the reward screen and is then
+   gone. So they are full mode only. Proposed, not decided: Scarlet cards are offered and status cards only
+   ever given, with "curse" a trait of a status card (cannot be removed, or hurts while in the hand) rather
+   than a fifth type; an on/off setting. Two families (examples only):
+   - Held: do nothing in a match, and pay off between matches, so the slot is the price. One more offer per
+     reward while held; becomes a rare card after some matches. Need a card that does nothing, which is
+     also the simplest status card.
+   - Played: used in a match. Meter now for a status card in the draws to come; spirit orbs back now for
+     slower regen after; a status card in the opponent's next draws; a limited number of uses per run,
+     then it leaves the deck. As for items: shared data only, and they must survive rollback.
+   Art and sound, by decision (2026-12-16): nothing generated with AI, if at all possible. Either reuse the
+   game's own in a new way, or the developer makes it by hand. Other games are for inspiration only, as
+   copying from them is a grey area. Reused images and sounds should be read from the player's own game
+   while it runs, as the mod does already, not copied into the mod. Existing moves' animations are reused
+   too, so item 16's limit on new moves still holds.
+   First step: a Practice mode probe of whether a card ID the game does not have can be loaded, drawn and
+   used up, and where the game gets its picture from. Also to check: a card that does nothing may still pay
+   for a spell costing several cards, so it is not fully dead; a harsher status card could refuse to. Open:
+   how often they are offered, and whether in place of a normal offer or beside it. Inspiration: Touhou 18,
+   18.5 and 19 ability cards, Slay the Spire, and Lost Branch of Legend (https://lbol.miraheze.org/wiki/Cards).
+20. (idea, 2026-12-16) Restart a run from after the draft: back to the deck the draft left, with no matches
+   played, instead of drafting again. Useful by itself, and a way to play when a run is paused (5), if the
+   drafted deck is one the game accepts. By decision, the rewards are rolled anew, so a player cannot replay
+   a run knowing what is coming: the random state must be a fresh one, not the one saved after the draft.
+   There is one save per character, so it replaces the run: pressed twice, and counted as a restart, as
+   starting over is. Reroll, ban and pin come back, as in any new run. An event that turns starting over off
+   (14) turns this off too. The drafted deck should be kept in the save (a format change):
+   `sts_run_deck_after` with index -1 works it out from the history, but only until that drops its oldest
+   match (`STS_RUN_HISTORY_MAX`, 100). Open: whether it is counted apart from starting over, and whether a
+   finished run can be restarted this way.
 
 ## Open questions
 

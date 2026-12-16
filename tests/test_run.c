@@ -28,7 +28,7 @@ static int rare_cards(const sts_run *run) {
     return count;
 }
 
-/* A draft brings in at most draft_rare_max rare cards; the starter's do not count. */
+/* A draft brings in at most draft_rare_max rare cards. */
 static void test_draft_rare_limit(void) {
     static sts_run run;
     sts_settings settings;
@@ -44,11 +44,12 @@ static void test_draft_rare_limit(void) {
     }
     CHECK_EACH_DONE();
 
-    /* The starter's Spiritual Strike Talismans and Divine Raiments count as rare, but not towards the limit. */
+    /* The starter has no rare cards (its Spiritual Strike Talismans and Divine Raiments count as
+     * uncommon), so the draft with it still brings in one. */
     settings.starter_enabled = 1;
     CHECK(sts_run_start(&run, &g_db, &settings, 6, 3) == STS_RUN_OK);
-    CHECK(rare_cards(&run) == 4);
-    CHECK(finish_draft(&run, &settings) == STS_RUN_OK && rare_cards(&run) == 5);
+    CHECK(rare_cards(&run) == 0);
+    CHECK(finish_draft(&run, &settings) == STS_RUN_OK && rare_cards(&run) == 1);
 
     /* Without a limit, every pick can be rare. */
     settings.starter_enabled = 0;

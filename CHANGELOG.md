@@ -3,6 +3,23 @@
 What changed in each release of Slay the Scarlet. Releases are on the
 [Releases page](https://github.com/TheStooges/SlayTheScarlet/releases).
 
+## Unreleased
+
+### Changed
+
+- **Spiritual Strike Talisman and Divine Raiment of the Dragon Fish count as Uncommon** in offers, in
+  place of Rare. Sword of Scarlet Perception and Illness Recovery Charm are Rare instead, so a Rare
+  offer's system card is now A Penny Saved, Sword of Scarlet Perception or Illness Recovery Charm.
+- **Komachi and Sanae each have two Rare spells**, like every other character, so the same Rare
+  spell no longer turns up in most of their Rare rewards. Komachi: Poor Fate "Short Life Expectancy"
+  is Rare, Malice Sign "Irresolute Bound Spirit" Uncommon, and Death Song "Ferriage in the Deep Fog"
+  Common. Sanae: Sea Opening "The Day the Sea Split" is Rare.
+
+### Upgrading
+
+- Runs from 0.9.2 carry on: the reward odds are unchanged. Both players should update, so that they
+  are offered from the same rarities.
+
 ## 0.9.2 - 2026-12-14
 
 ### Changed

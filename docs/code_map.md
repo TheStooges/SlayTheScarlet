@@ -639,7 +639,7 @@ Portable C, no game or Windows headers, built as the `sts_core` library and test
 | Block | Functions | Purpose |
 |---|---|---|
 | Card table | `sts_card_db_parse`, `sts_card_db_load` (internally `parse_card_line`, `split_fields`, `list_for_owner`) | Reads `cards.csv`: each card's owner, ID, type, and cost or skill slot |
-| Rarity | `sts_rarity_parse`, `sts_rarity_load`, `sts_card_tier` | Reads `rarity.csv`. Starter cards count as rare (system) or common (skills, spells) |
+| Rarity | `sts_rarity_parse`, `sts_rarity_load`, `sts_card_tier` | Reads `rarity.csv`. Starter cards count as uncommon (system) or common (skills, spells) |
 | Lookups | `sts_card_db_find`, `sts_skill_label`, `sts_deck_cards_legal` | Can this character use a card; a skill's "d236" label |
 
 ### core/offer.c / offer.h: card offers
