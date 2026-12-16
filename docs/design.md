@@ -180,12 +180,13 @@ Neither the time limit nor the pinned offer is touched by a reroll or a ban. The
 run's saved random state and are saved before they show, so a restart gives nothing back.
 
 On screen they are three slots under the offers, at the lower right, which the cursor must move to: as
-keys of their own, tried first, they were too easy to press by accident. Melee on Reroll does it at
-once; on Ban or Pin it goes back to the offers to choose one, and Weak Shot gives up choosing. A slot is
-a small button until it holds a card. The banned and the pinned card show in theirs, small, with their
-rarity's outline, and their description at the lower left when the cursor is on them. The pinned card is
-taken from its slot, so the offers themselves stay three side by side. It is dark while it cannot be
-taken: on the reward it was pinned from, or when no copy fits the deck.
+keys of their own, tried first, they were too easy to press by accident. Melee on Reroll rerolls; on Ban
+or Pin it goes back to the offers to choose one, with the slot still lit, and Weak Shot gives up
+choosing. Each needs a second press of Melee to confirm, as none can be undone. A slot is a small button
+until it holds a card. The banned and the pinned card show in theirs, small, with their rarity's
+outline, and their description at the lower left when the cursor is on them. The pinned card is taken
+from its slot, so the offers themselves stay three side by side. It is dark while it cannot be taken: on
+the reward it was pinned from, or when no copy fits the deck.
 
 ## Player 2, in local VS (built for v0.5, not yet played in game)
 

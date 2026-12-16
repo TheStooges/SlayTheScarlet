@@ -430,10 +430,11 @@ Details worth knowing:
   keeps the choices made so far and makes the rest at random.
 - **Reroll, ban and pin.** On ST_REWARD, up and down move between the offers and three slots under them
   (`move_between_rows`). `confirm_slot` rerolls, starts choosing an offer to ban or pin
-  (`g_choosing_for`), or takes the pinned offer; `use_action` calls `sts_run_use_action` and saves. Core
-  allows a reroll once per reward (`rerolled`), one pin at a time, and one ban per run
-  (`sts_run_can_use_action`). New offers come from `sts_offer_generate_instead`;
-  a pinned offer joins later rewards through `add_pinned_offer`, and shows in its slot.
+  (`g_choosing_for`), or takes the pinned offer; `press_action` asks for a second press
+  (`g_action_armed`), and `use_action` calls `sts_run_use_action` and saves. Core allows a reroll once
+  per reward (`rerolled`), one pin at a time, and one ban per run (`sts_run_can_use_action`). New offers
+  come from `sts_offer_generate_instead`; a pinned offer joins later rewards through `add_pinned_offer`,
+  and shows in its slot.
 - **The two players.** `maybe_start_reward` does player 1's reward first. When its screen closes,
   `on_result_process` calls `deck_on_result_frame` again for player 2's.
 - **Late rewards.** If the screen after the match never ran, the title and character select frames
@@ -821,7 +822,7 @@ Owns `g_state`, `g_cursor`, `g_alt_armed`, `g_dirty`, `g_error`, `g_status`.
 | Animations glue | `start_roulette`, `prepare_sweep`, `show_after_pick`, `finish_roulette`, `finish_sweep`, `on_roulette_event`, `on_sweep_event`, `tick_animations`, `roulette_for_rolled_pick` | What follows the roulette and sweep |
 | Starting rewards | `maybe_start_reward`, `start_player_reward`, `load_active_run`, `begin_match_reward`, `begin_reward_early`, `reward_waits_for_screen`, `record_skipped_reward`, `owe_reward_behind_open_screen`, `show_reward` | 3.6 and 3.7 |
 | Taking rewards | `take_reward_offer`, `commit_reward`, `commit_selected_removals`, `preview_selected_swap`, `toggle_removal`, `next_available_type`, `time_out_reward`, `time_out_reward_at`, `after_reward_taken` | |
-| Reroll, ban, pin | `slots_shown`, `offers_in_row`, `slot_under_cursor`, `move_to_slot`, `move_to_row`, `can_use_action`, `slot_card`, `use_action`, `confirm_slot`, `move_between_rows`, `move_along_slots`, `back_to_offers` | The slots under the offers, and the cursor between them |
+| Reroll, ban, pin | `slots_shown`, `offers_in_row`, `slot_under_cursor`, `move_to_slot`, `move_to_row`, `can_use_action`, `slot_card`, `use_action`, `press_action`, `confirm_slot`, `move_between_rows`, `move_along_slots`, `back_to_offers` | The slots under the offers, and the cursor between them |
 | Change list | `describe_deck_change`, `clear_deck_change` | What a reward changed, shown beside the deck |
 | Clocks | `run_tick`, `reward_seconds_left`, `deck_seconds_left` | |
 | Runs | `on_run_finished`, `discard_run`, `start_new_run`, `run_screens_from_menu`, `run_opened_from_menu`, `start_over_on_second_press`, `leave_deck_screen` | Starting over and the deck toggle only from the mod menu |

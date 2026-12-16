@@ -15,6 +15,8 @@ static int g_last_selected = 0;
 static int g_close_after_deck = 0;
 /* The ban or pin (an sts_reward_action) an offer is being chosen for, or -1. */
 static int g_choosing_for = -1;
+/* Melee was pressed once for a reroll, ban or pin: the second press does it, as none can be undone. */
+static int g_action_armed = 0;
 static int g_row_cursor = 0;   /* the offer to go back to from the slots under the offers */
 
 /* What the last reward changed, listed on the deck screen beside the card details. */
@@ -47,6 +49,7 @@ void enter_phase() {
     g_cursor = 0;
     g_alt_armed = 0;
     g_choosing_for = -1;
+    g_action_armed = 0;
     g_row_cursor = 0;
     g_dirty = 1;
     g_deck_art_dirty = 1;
@@ -401,6 +404,7 @@ static void commit_reward(const sts_replace_choice *choice) {
  * chosen yet, the roulette shows which one is taken first. */
 static void time_out_reward() {
     g_choosing_for = -1;
+    g_action_armed = 0;
     if (g_state == ST_REWARD && g_run.offer_count > 1 && g_settings.reward_roulette) {
         int index = sts_run_random_offer(&g_run);
 
@@ -816,6 +820,7 @@ static void use_action(int action) {
     sts_run_status status = sts_run_use_action(&g_run, &g_db, &g_settings, (sts_reward_action)action, index);
 
     g_choosing_for = -1;
+    g_action_armed = 0;
     g_dirty = 1;
     if (status != STS_RUN_OK) {
         set_error(tr("Reward"), sts_run_status_str(status));
@@ -835,6 +840,17 @@ static void use_action(int action) {
     SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CONFIRM);
 }
 
+/* The first press asks, with the sound of the mod's other warnings, and the second does it. */
+static void press_action(int action) {
+    if (g_action_armed) {
+        use_action(action);
+        return;
+    }
+    play_common_sound(48);
+    g_action_armed = 1;
+    g_dirty = 1;
+}
+
 /* The confirm button on a slot: takes the pinned offer, rerolls, or goes to choose what to ban or pin. */
 static void confirm_slot(int action) {
     if (g_cursor < g_run.offer_count) {
@@ -842,7 +858,7 @@ static void confirm_slot(int action) {
     } else if (!can_use_action(action)) {
         SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CANCEL);
     } else if (action == STS_ACTION_REROLL) {
-        use_action(action);
+        press_action(action);
     } else {
         g_choosing_for = action;
         move_to_row();
@@ -891,6 +907,15 @@ static void back_to_offers() {
 static void on_reward_event(screen_event event) {
     int slot = slot_under_cursor();
 
+    /* Anything but the second press answers no. Weak Shot does only that. */
+    if (g_action_armed && event != EV_CONFIRM) {
+        g_action_armed = 0;
+        g_dirty = 1;
+        if (event == EV_CANCEL) {
+            SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CANCEL);
+            return;
+        }
+    }
     switch (event) {
     case EV_LEFT:
     case EV_RIGHT:
@@ -905,7 +930,7 @@ static void on_reward_event(screen_event event) {
         break;
     case EV_CONFIRM:
         if (g_choosing_for >= 0)
-            use_action(g_choosing_for);
+            press_action(g_choosing_for);
         else if (slot >= 0)
             confirm_slot(slot);
         else
@@ -1105,6 +1130,7 @@ static int offer_x(int wau, int count) {
 #define SLOT_CARD_H 104
 #define SLOT_Y 308
 #define SLOT_CARD_Y (SLOT_Y + 27)
+#define SLOT_CHOOSING_FILL 0x50FFE080u   /* CURSOR_FILL, a little fainter */
 
 static int slot_x(int action) {
     int right = offer_x(OFFERS_ON_SCREEN - 1, OFFERS_ON_SCREEN) + OFFER_W;
@@ -1232,7 +1258,7 @@ static const char *slot_help(int action) {
     if (!can_use_action(action))
         return tr("Cannot be used on these offers.");
     switch (action) {
-    case STS_ACTION_REROLL: return tr("Replace these offers with other cards. Once per reward.");
+    case STS_ACTION_REROLL: return tr("Replace these offers with other cards of the same tier. Once per reward.");
     case STS_ACTION_BAN:
         return tr("Replace one offer with another card, and never see it again in this run. Once per run.");
     default:                return tr("Set one offer aside to take after a later match. One card at a time.");
@@ -1282,7 +1308,16 @@ static void add_reward_prompts() {
         if (slot == STS_ACTION_PIN && g_run.pinned.copies > 0)
             more = tr("This card can be taken after a later match.");
     }
-    add_key_prompts(directions, line, COLOR_GREY, more, COLOR_GREY);
+    if (g_action_armed) {
+        const char *question = g_choosing_for == STS_ACTION_BAN
+                                   ? tr("Press %s again to ban this card for the rest of the run.")
+                             : g_choosing_for == STS_ACTION_PIN
+                                   ? tr("Press %s again to pin this card for later rewards.")
+                                   : tr("Press %s again to reroll these offers.");
+
+        format_text(line, question, BUTTON_A);
+    }
+    add_key_prompts(directions, line, g_action_armed ? COLOR_RED : COLOR_GREY, more, COLOR_GREY);
 }
 
 static void rebuild_draft() {
@@ -1587,7 +1622,7 @@ static void draw_offer(const sts_offer *offer, int position, int offer_count, in
 }
 
 /* A reroll, pin or ban: its box, and the card in it with its rarity's outline.
- * While an offer is being chosen for it, its box stays lit. */
+ * While an offer is being chosen for it, its box stays lit, a little dimmer than under the cursor. */
 static void draw_slot(int action, int rarity) {
     sts_offer card;
     int has_card = slot_card(action, &card);
@@ -1597,9 +1632,10 @@ static void draw_slot(int action, int rarity) {
 
     if (action == slot_under_cursor())
         draw_cursor_box(slot_x(action), SLOT_Y, SLOT_W, height);
+    else if (action == g_choosing_for)
+        draw_box(slot_x(action), SLOT_Y, SLOT_W, height, SLOT_CHOOSING_FILL, CURSOR_BORDER);
     else
-        draw_box(slot_x(action), SLOT_Y, SLOT_W, height, 0x40FFFFFFu,
-                 action == g_choosing_for ? CURSOR_BORDER : 0x80FFFFFFu);
+        draw_box(slot_x(action), SLOT_Y, SLOT_W, height, 0x40FFFFFFu, 0x80FFFFFFu);
     if (g_has_slot_art[action]) {
         draw_box_around(sprite, 1, sprite->getPosition().x, SLOT_CARD_Y, 0,
                         rarity && entry ? rarity_border(sts_card_tier(entry)) : 0x80FFFFFFu, 0);
