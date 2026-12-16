@@ -160,17 +160,28 @@ void add_label(const char *text, SokuLib::SWRFont &font, int pos_x, int pos_y, i
     g_label_count++;
 }
 
-/* As add_label, but with the text's right edge at right_x, however long it turns out. */
-void add_label_right(const char *text, SokuLib::SWRFont &font, int right_x, int pos_y, int width, int height,
-                     unsigned color) {
+/* A label from left_x, moved right by this many halves of the width left over once its text is made: 1
+ * centres it, 2 puts it at the right. */
+static void add_label_moved(const char *text, SokuLib::SWRFont &font, int left_x, int pos_y, int width, int height,
+                            unsigned color, int halves) {
     int before = g_label_count;
 
-    add_label(text, font, right_x - width, pos_y, width, height, color);
+    add_label(text, font, left_x, pos_y, width, height, color);
     if (g_label_count > before) {
         Sprite *sprite = &g_labels[g_label_count - 1];
 
-        sprite->setPosition({right_x - (int)sprite->getSize().x, pos_y});
+        sprite->setPosition({left_x + (width - (int)sprite->getSize().x) * halves / 2, pos_y});
     }
+}
+
+void add_label_right(const char *text, SokuLib::SWRFont &font, int right_x, int pos_y, int width, int height,
+                     unsigned color) {
+    add_label_moved(text, font, right_x - width, pos_y, width, height, color, 2);
+}
+
+void add_label_centered(const char *text, SokuLib::SWRFont &font, int center_x, int pos_y, int width, int height,
+                        unsigned color) {
+    add_label_moved(text, font, center_x - width / 2, pos_y, width, height, color, 1);
 }
 
 /* ---------- key prompts that light up ----------

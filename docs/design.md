@@ -150,14 +150,14 @@ the word, as a run loaded from format 5 has none: `seed_word 1 K7Q2-MX9P` or `se
 saves still load, without a word; older ones are refused.
 
 Save format 7 adds, after the `offer_frames` line, an `actions` line: whether the reroll, the ban and
-the pin were used (0 or 1 each), whether one was used on the reward on screen, then the banned card and
-the pinned offer, each after a count of 0 or 1: `actions 0 1 1 0 1 205 1 13 0 2`. Format 6 saves still
-load, with none used, and format 5 as before.
+the pin were used (0 or 1 each), then the banned card and the pinned offer, each after a count of 0 or
+1: `actions 0 1 1 1 205 1 13 0 2`. Format 6 saves still load, with none used, and format 5 as before.
 
-## Reroll, ban and pin (built 2026-12-16, not yet played in game)
+## Reroll, ban and pin (built 2026-12-16; the slots on screen not yet played in game)
 
-By decision (2026-12-16): each can be used once per run, only one of them per reward, in rewards only
-(not the draft, which a set seed makes the same for everyone), and none with `offer_pick=random`. They
+By decision (2026-12-16): each can be used once per run, in rewards only (not the draft, which a set seed
+makes the same for everyone), and none with `offer_pick=random`. Several can be used on one reward: a
+limit of one was tried and dropped as needless. They
 are always there rather than settings, also by decision: a player who does not want them need not use
 them. So they are not in the fingerprint, and runs from before them get all three. The score screen
 shows which were used.
@@ -173,9 +173,15 @@ shows which were used.
   tier than the rest, so the two players' rewards can then differ. The only offer cannot be pinned.
 
 Neither the time limit nor the pinned offer is touched by a reroll or a ban. The new offers come from the
-run's saved random state and are saved before they show, so a restart gives nothing back. On screen each
-needs a second press, as none can be undone; the buttons are on the prompt lines that were there
-already, and four offers fit by narrowing their boxes.
+run's saved random state and are saved before they show, so a restart gives nothing back.
+
+On screen they are three slots under the offers, at the lower right, which the cursor must move to: as
+buttons of their own, tried first, they were too easy to press by accident. Melee on Reroll does it at
+once; on Ban or Pin it goes back to the offers to choose one, and Weak Shot gives up choosing. The banned
+and the pinned card then show in their slots, small, with their rarity's outline, and their description
+at the lower left when the cursor is on them. The pinned card is taken from its slot, so the offers
+themselves stay three side by side. It is dark while it cannot be taken: on the reward it was pinned
+from, or when no copy fits the deck.
 
 ## Player 2, in local VS (built for v0.5, not yet played in game)
 

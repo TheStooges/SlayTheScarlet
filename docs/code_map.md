@@ -428,10 +428,11 @@ Details worth knowing:
 - **Time limit.** `run_tick` counts `g_run.offer_frames`, saved every second. At the limit,
   `time_out_reward` (roulette first) then `time_out_reward_at` call `sts_run_reward_time_out`, which
   keeps the choices made so far and makes the rest at random.
-- **Reroll, ban and pin.** On ST_REWARD the pin, reroll and ban buttons go to `press_action`: the first
-  press asks (`g_armed_action`), the second calls `sts_run_use_action` and saves. Core allows each once
-  per run and one per reward (`sts_run_can_use_action`). New offers come from
-  `sts_offer_generate_instead`; a pinned offer joins later rewards through `add_pinned_offer`.
+- **Reroll, ban and pin.** On ST_REWARD, up and down move between the offers and three slots under them
+  (`move_between_rows`). `confirm_slot` rerolls, starts choosing an offer to ban or pin
+  (`g_choosing_for`), or takes the pinned offer; `use_action` calls `sts_run_use_action` and saves. Core
+  allows each once per run (`sts_run_can_use_action`). New offers come from `sts_offer_generate_instead`;
+  a pinned offer joins later rewards through `add_pinned_offer`, and shows in its slot.
 - **The two players.** `maybe_start_reward` does player 1's reward first. When its screen closes,
   `on_result_process` calls `deck_on_result_frame` again for player 2's.
 - **Late rewards.** If the screen after the match never ran, the title and character select frames
@@ -655,7 +656,7 @@ Portable C, no game or Windows headers, built as the `sts_core` library and test
 |---|---|---|
 | Draft | `sts_run_start` (with `random_seed_word`, `seed_from_word`), `sts_run_check_starters`, `sts_run_draft_pick` (internally `advance_draft`, `draft_offers`, `drafted_rares`) | The seed word (set or random) and the seed made from it; starter deck, then one card per pick until `size_min` |
 | After a match | `sts_run_begin_reward`, `sts_run_reward_pick`, `sts_run_random_offer`, `sts_run_reward_time_out`, `sts_run_progress` (internally `record_match`, `settle_reward`, `start_owed_rewards`, `keep_one_offer_at_random`, `finish_run`, `run_has_ended`, `random_type_of`, `removals_on_time_out`) | Records the match, rolls the reward or makes it automatically, queues owed rewards, ends the run |
-| Reroll, ban, pin | `sts_run_can_use_action`, `sts_run_use_action`, `sts_run_pinned_offer` (internally `replace_offers`, `set_offer_aside`, `cards_not_offered`, `exclude`, `roll_reward`, `add_pinned_offer`) | Changes a reward's offers, each once per run and one per reward |
+| Reroll, ban, pin | `sts_run_can_use_action`, `sts_run_use_action`, `sts_run_pinned_offer` (internally `replace_offers`, `set_offer_aside`, `cards_not_offered`, `exclude`, `roll_reward`, `add_pinned_offer`) | Changes a reward's offers, each once per run |
 | Tier roll | `sts_match_tier_roll` | A match's rarity roll from its shared seed |
 | Save format | `sts_run_serialize`, `sts_run_parse`, `sts_run_save`, `sts_run_load` (internally `checksum_matches`, `parse_run_cards`, `parse_run_details`, `read_seed_word`, `read_actions`, `read_offer`, `read_cards`, `read_int` and the like) | ASCII text with a checksum; atomic save through a `.tmp` file. Format 7 (`RUN_FORMAT_VERSION`); format 5 (`RUN_FORMAT_OLDEST`) loads without a seed word |
 | Checking and rules | `sts_run_validate` (with `offer_names_card`), `sts_run_adopt_rules`, `sts_run_rules_restorable` | Can a loaded run continue; move it onto new rules |
@@ -794,7 +795,7 @@ Owns `g_state`, `g_cursor`, `g_alt_armed`, `g_dirty`, `g_error`, `g_status`.
 ### mod/screens/screen_draw.cpp / screen_draw.h: the drawing kit
 | Block | Functions | Purpose |
 |---|---|---|
-| Fonts and labels | `init_font`, `ensure_fonts`, `big_font`, `small_font`, `add_label`, `add_label_right` | Text laid out on rebuild |
+| Fonts and labels | `init_font`, `ensure_fonts`, `big_font`, `small_font`, `add_label`, `add_label_right`, `add_label_centered` (both through `add_label_moved`) | Text laid out on rebuild |
 | Key prompts | `sound_prompt`, `add_prompts`, `add_key_prompts`, `screen_light_prompts`, `lit_button`, `starts_with`, `direction_lit`, `add_lit_prompts`, `button_name` | Grey prompts at the bottom, lit while their keys are held: directions, then Melee, Weak Shot and Strong Shot, then Dash and Use Card; "Melee (Z)" names |
 | Wrapped text | `take_line`, `count_wrapped_lines`, `add_wrapped`, `add_help`, `description_row_bytes` | Wrapping English at spaces and Japanese by bytes, never splitting a character |
 | Cards | `load_card_sprite`, `add_card_kind`, `add_card_details`, `load_skill_input_images`, `add_skill_input`, `rarity_border` | A card's image, type line, input icons, and description |
@@ -819,14 +820,14 @@ Owns `g_state`, `g_cursor`, `g_alt_armed`, `g_dirty`, `g_error`, `g_status`.
 | Animations glue | `start_roulette`, `prepare_sweep`, `show_after_pick`, `finish_roulette`, `finish_sweep`, `on_roulette_event`, `on_sweep_event`, `tick_animations`, `roulette_for_rolled_pick` | What follows the roulette and sweep |
 | Starting rewards | `maybe_start_reward`, `start_player_reward`, `load_active_run`, `begin_match_reward`, `begin_reward_early`, `reward_waits_for_screen`, `record_skipped_reward`, `owe_reward_behind_open_screen`, `show_reward` | 3.6 and 3.7 |
 | Taking rewards | `take_reward_offer`, `commit_reward`, `commit_selected_removals`, `preview_selected_swap`, `toggle_removal`, `next_available_type`, `time_out_reward`, `time_out_reward_at`, `after_reward_taken` | |
-| Reroll, ban, pin | `can_use_action`, `action_on_button`, `press_action` | The second press does it |
+| Reroll, ban, pin | `slots_shown`, `offers_in_row`, `slot_under_cursor`, `move_to_slot`, `move_to_row`, `can_use_action`, `slot_card`, `use_action`, `confirm_slot`, `move_between_rows`, `move_along_slots`, `back_to_offers` | The slots under the offers, and the cursor between them |
 | Change list | `describe_deck_change`, `clear_deck_change` | What a reward changed, shown beside the deck |
 | Clocks | `run_tick`, `reward_seconds_left`, `deck_seconds_left` | |
 | Runs | `on_run_finished`, `discard_run`, `start_new_run`, `run_screens_from_menu`, `run_opened_from_menu`, `start_over_on_second_press`, `leave_deck_screen` | Starting over and the deck toggle only from the mod menu |
 | Input | `move_offer_cursor`, `move_grid_cursor`, `take_draft_offer`, `on_draft_event`, `on_deck_event`, `on_reward_event`, `on_reward_type_event`, `on_reward_remove_event`, `on_reward_confirm_event`, `on_run_event` | One per state, dispatched by `on_run_event` |
 | Shown deck | `show_deck_cards`, `mark_deck_card` | For the score screen and the sweep |
-| Building the text | `add_reward_notice`, `add_run_progress`, `add_offers_heading`, `add_offer_card`, `add_reward_prompts`, `rebuild_draft`, `add_change_section`, `add_change_list`, `rebuild_reward_remove`, `rebuild_sweep`, `rebuild_reward_type`, `rebuild_deck`, `run_rebuild` | `rebuild_deck` also shows the run's seed word |
-| Drawing | `load_art`, `load_deck_art`, `offer_width`, `offer_x`, `draft_deck_shown`, `shown_offers`, `draw_card_box`, `draw_draft_deck`, `offers_signature`, `offers_are_new`, `highest_tier`, `draw_offer`, `draw_offers`, `draw_type_outline`, `deck_card_blocked`, `draw_deck_grid`, `run_draw` | Card images, offers with rarity effects, the deck grid |
+| Building the text | `add_reward_notice`, `add_run_progress`, `add_offers_heading`, `add_offer_card`, `add_slot`, `slot_help`, `add_offer_text`, `add_reward_prompts`, `rebuild_draft`, `add_change_section`, `add_change_list`, `rebuild_reward_remove`, `rebuild_sweep`, `rebuild_reward_type`, `rebuild_deck`, `run_rebuild` | `rebuild_deck` also shows the run's seed word |
+| Drawing | `load_art`, `load_deck_art`, `offer_x`, `draft_deck_shown`, `shown_offers`, `draw_card_box`, `draw_draft_deck`, `offers_signature`, `offers_are_new`, `highest_tier`, `draw_offer`, `draw_slot`, `draw_offers`, `draw_type_outline`, `deck_card_blocked`, `draw_deck_grid`, `run_draw` | Card images, offers with rarity effects, the deck grid |
 
 ### mod/screens/animations.cpp / animations.h
 | Block | Functions | Purpose |

@@ -521,13 +521,13 @@ from after the draft (20) is mod-only and not yet placed: it needs none of these
    new skill, spell or system cards, which would need new moves, effects and sounds. How they get into a
    deck: Scarlet cards (19), as nobody would pick a status card for nothing.
 
-17. (idea from the OCE community, 2026-12-15; built 2026-12-16, not yet played in game) More control over
-   card rewards: reroll, ban and pin. By decision (2026-12-16): each once per run, only one per reward,
-   rewards only, none with `offer_pick=random`, and always there rather than settings, as a player can
-   choose not to use them (if events ask, one switch for all three). Only what is offered changes, and
+17. (idea from the OCE community, 2026-12-15; built 2026-12-16, and the rules played in game) More control
+   over card rewards: reroll, ban and pin. By decision (2026-12-16): each once per run, any of them on the
+   same reward, rewards only, none with `offer_pick=random`, and always there rather than settings, as a
+   player can choose not to use them (if events ask, one switch for all three). After the first try in
+   game they moved from buttons of their own to slots under the offers. Only what is offered changes, and
    offers are local, so nothing is exchanged and it works in compatible mode. How each behaves is in
-   design.md. To play: the four offers side by side with long card names, and the prompts with pad
-   button names. Open: more uses per run, for long or endless runs.
+   design.md. To play: the slots. Open: more uses per run, for long or endless runs.
 18. (idea from the OCE community, 2026-12-15; research first, nothing placed) Card chances that depend on
    how the match went: damage dealt or taken, weather, cards used, spirit orbs crushed, and so on. Only
    reads the match, so it cannot desync it, with one catch: Giuroll replays frames on rollback, so a

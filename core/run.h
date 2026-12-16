@@ -40,8 +40,9 @@ typedef struct {
 /* A match's tier roll from the seed its GAME_MATCH carries, which both machines have. */
 uint32_t sts_match_tier_roll(uint32_t match_seed);
 
-/* What a player may do to a reward's offers before taking one: each once per run, and only one per
- * reward. Not settings, by decision (2026-12-16): a player who does not want them need not use them. */
+/* What a player may do to a reward's offers before taking one: each once per run, in any reward, and
+ * several on the same one if they like. Not settings, by decision (2026-12-16): a player who does not
+ * want them need not use them. */
 typedef enum {
     STS_ACTION_REROLL,  /* other offers come in place of these */
     STS_ACTION_BAN,     /* a card is never offered again in this run; another takes its place */
@@ -93,7 +94,6 @@ typedef struct {
     int restarts;           /* how many times this character's run was started over before this one */
     int offer_frames;       /* frames spent on the offers on screen; the mod counts, the core resets */
     uint8_t action_used[STS_ACTION_COUNT];   /* by sts_reward_action: used in this run */
-    int action_on_reward;   /* one was used on the reward on screen, so no more until the next */
     uint16_t banned_id;     /* only once BAN is used */
     /* The offer set aside: copies is 0 without one. Later rewards have it as their last offer, with
      * fewer copies if not all fit; here it keeps its own count. */
