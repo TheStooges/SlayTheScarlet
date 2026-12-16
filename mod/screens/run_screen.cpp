@@ -748,7 +748,7 @@ static void take_reward_offer() {
     }
 }
 
-/* ---------- reroll, ban and pin ----------
+/* ---------- reroll, pin and ban ----------
  * A row of three slots under the offers, one for each action. The cursor is on an offer of the run when
  * it is below the run's offer count, as on every offer screen: the pinned offer, the run's last, counts
  * as on its slot. Any other slot is SLOT_CURSOR of its action. */
@@ -798,7 +798,7 @@ static int slot_card(int action, sts_offer *card) {
     int pinned = sts_run_pinned_offer(&g_run);
 
     memset(card, 0, sizeof *card);
-    if (action == STS_ACTION_BAN && g_run.action_used[STS_ACTION_BAN]) {
+    if (action == STS_ACTION_BAN && g_run.times_used[STS_ACTION_BAN]) {
         card->id = g_run.banned_id;
         card->copies = 1;
     } else if (action == STS_ACTION_PIN) {
@@ -810,7 +810,7 @@ static int slot_card(int action, sts_offer *card) {
 
 /* Does it, to the offer under the cursor for a ban or a pin, and goes back to the offers. */
 static void use_action(int action) {
-    static const char *const names[STS_ACTION_COUNT] = { "reroll", "ban", "pin" };
+    static const char *const names[STS_ACTION_COUNT] = { "reroll", "pin", "ban" };
     int index = action == STS_ACTION_REROLL ? 0 : g_cursor;
     unsigned card = g_run.offers[index].id;
     sts_run_status status = sts_run_use_action(&g_run, &g_db, &g_settings, (sts_reward_action)action, index);
@@ -1096,14 +1096,21 @@ static int offer_x(int wau, int count) {
     return (SCREEN_W - total) / 2 + wau * (OFFER_W + OFFER_GAP);
 }
 
-/* The reroll, ban and pin, under the offers beside the description, each with room for a card at its own
- * size below its name. */
-#define SLOT_W 100
-#define SLOT_H 104
-#define SLOT_X(action) (300 + (action) * (SLOT_W + 10))
+/* The reroll, pin and ban, under the offers beside the description: a button with its name, which grows
+ * to hold a card at its own size. The last ends where a full row of offers does, and stays there when
+ * the row is shorter, as after a pin. */
+#define SLOT_W 80
+#define SLOT_GAP 10
+#define SLOT_EMPTY_H 26
+#define SLOT_CARD_H 104
 #define SLOT_Y 308
 #define SLOT_CARD_Y (SLOT_Y + 27)
-#define SLOT_CARD_W 45   /* an empty slot's outline, about as wide as a card */
+
+static int slot_x(int action) {
+    int right = offer_x(OFFERS_ON_SCREEN - 1, OFFERS_ON_SCREEN) + OFFER_W;
+
+    return right - (STS_ACTION_COUNT - action) * (SLOT_W + SLOT_GAP) + SLOT_GAP;
+}
 
 static Sprite g_slot_art[STS_ACTION_COUNT];
 static int g_has_slot_art[STS_ACTION_COUNT];
@@ -1199,38 +1206,36 @@ static void add_slot(int action) {
     const char *name = action == STS_ACTION_REROLL ? tr("Reroll")
                      : action == STS_ACTION_BAN ? (has_card ? tr("Banned") : tr("Ban"))
                      : (has_card ? tr("Pinned") : tr("Pin"));
-    /* The reroll never holds a card, so its name has the slot to itself. */
-    int name_y = action == STS_ACTION_REROLL ? SLOT_Y + (SLOT_H - 17) / 2 : SLOT_Y + 4;
 
-    add_label_centered(name, small_font(), SLOT_X(action) + SLOT_W / 2, name_y, SLOT_W, 20,
+    add_label_centered(name, small_font(), slot_x(action) + SLOT_W / 2, SLOT_Y + 4, SLOT_W, 20,
                        usable ? COLOR_WHITE : COLOR_GREY);
     g_has_slot_art[action] = has_card
         && load_card_sprite(&g_slot_art[action], g_run.character, card.id, 0, SLOT_CARD_Y, 1);
     if (g_has_slot_art[action]) {
         int width = (int)g_slot_art[action].getSize().x;
 
-        g_slot_art[action].setPosition({SLOT_X(action) + (SLOT_W - width) / 2, SLOT_CARD_Y});
+        g_slot_art[action].setPosition({slot_x(action) + (SLOT_W - width) / 2, SLOT_CARD_Y});
         g_slot_art[action].tint = usable ? COLOR_WHITE : CARD_BLOCKED_TINT;
     }
     if (card.copies > 1) {
         char copies[16];
 
         format_text(copies, "x%d", card.copies);
-        add_label_right(copies, small_font(), SLOT_X(action) + SLOT_W - 5, SLOT_CARD_Y, 24, 20, COLOR_GOLD);
+        add_label_right(copies, small_font(), slot_x(action) + SLOT_W - 2, SLOT_CARD_Y, 24, 20, COLOR_GOLD);
     }
 }
 
 /* What the action under the cursor does, or why it cannot be used, where a card's description goes. */
 static const char *slot_help(int action) {
-    if (g_run.action_used[action])
-        return tr("Already used in this run.");
+    if (action == STS_ACTION_REROLL && g_run.rerolled)
+        return tr("Already used on this reward.");
     if (!can_use_action(action))
         return tr("Cannot be used on these offers.");
     switch (action) {
-    case STS_ACTION_REROLL: return tr("Replace these offers with other cards. Once per run.");
+    case STS_ACTION_REROLL: return tr("Replace these offers with other cards. Once per reward.");
     case STS_ACTION_BAN:
         return tr("Replace one offer with another card, and never see it again in this run. Once per run.");
-    default:                return tr("Set one offer aside to take after a later match. Once per run.");
+    default:                return tr("Set one offer aside to take after a later match. One card at a time.");
     }
 }
 
@@ -1581,26 +1586,24 @@ static void draw_offer(const sts_offer *offer, int position, int offer_count, in
     g_art[position].draw();
 }
 
-/* A reroll, ban or pin: its box, and the card in it with its rarity's outline, or an empty outline where
- * one will go. While an offer is being chosen for it, its box stays lit. */
+/* A reroll, pin or ban: its box, and the card in it with its rarity's outline.
+ * While an offer is being chosen for it, its box stays lit. */
 static void draw_slot(int action, int rarity) {
     sts_offer card;
     int has_card = slot_card(action, &card);
     const sts_card *entry = has_card ? sts_card_db_find(&g_db, g_run.character, card.id) : NULL;
     Sprite *sprite = &g_slot_art[action];
+    int height = has_card ? SLOT_CARD_H : SLOT_EMPTY_H;
 
     if (action == slot_under_cursor())
-        draw_cursor_box(SLOT_X(action), SLOT_Y, SLOT_W, SLOT_H);
+        draw_cursor_box(slot_x(action), SLOT_Y, SLOT_W, height);
     else
-        draw_box(SLOT_X(action), SLOT_Y, SLOT_W, SLOT_H, 0x40FFFFFFu,
+        draw_box(slot_x(action), SLOT_Y, SLOT_W, height, 0x40FFFFFFu,
                  action == g_choosing_for ? CURSOR_BORDER : 0x80FFFFFFu);
     if (g_has_slot_art[action]) {
         draw_box_around(sprite, 1, sprite->getPosition().x, SLOT_CARD_Y, 0,
                         rarity && entry ? rarity_border(sts_card_tier(entry)) : 0x80FFFFFFu, 0);
         sprite->draw();
-    } else if (action != STS_ACTION_REROLL) {
-        draw_box_around(sprite, 0, SLOT_X(action) + (SLOT_W - SLOT_CARD_W) / 2, SLOT_CARD_Y, 0x18FFFFFFu,
-                        0x50FFFFFFu, 0);
     }
 }
 
