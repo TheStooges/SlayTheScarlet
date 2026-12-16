@@ -239,7 +239,7 @@ sts_db_status sts_rarity_load(const char *path, sts_card_db *db, int *err_line) 
 
 int sts_card_tier(const sts_card *card) {
     if (card->rarity == STS_RARITY_STARTER)
-        return card->type == STS_CARD_SYSTEM ? STS_RARITY_RARE : STS_RARITY_COMMON;
+        return card->type == STS_CARD_SYSTEM ? STS_RARITY_UNCOMMON : STS_RARITY_COMMON;
     return card->rarity < STS_TIER_COUNT ? card->rarity : STS_RARITY_COMMON;
 }
 

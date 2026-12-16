@@ -497,6 +497,17 @@ the draft (20) is mod-only and not yet placed: it needs none of these, so it can
    sooner (a rare pick in 82% of 20-pick drafts, against 64%). Written while runs reset for 8:3:1
    anyway, as the weights are hashed as written; for the same reason, a seed from before gives a
    different draft (as the new rarities would already).
+   Changed (2026-12-16, after 0.9.2), replacing "Bomb and Hangeki count as Rare": the two starter
+   system cards count as Uncommon (`sts_card_tier`), and Sword of Scarlet Perception and Illness
+   Recovery Charm are Rare in their place, so the system cards stay 12/6/3 and a Rare system offer is
+   Coin, Sword or Charm. Moving only Sword up first left 12/7/2, where at 8:3:1 each Rare system card
+   came up 1.17 times as often as an Uncommon one (4.15% of reward sets against 3.56%) and
+   `test_rarity_file` failed for every character. Komachi's spells 201 (Uncommon to Rare), 203
+   (Uncommon to Common) and 205 (Common to Uncommon) and Sanae's 204 (Uncommon to Rare) give each of
+   them two Rare spells, so neither has a single Rare spell left that turns up in most Rare rewards.
+   Every character now has 4 Rare cards of their own and 7 in the Rare tier. The starter has no Rare
+   card, so `draft_rare_max` counts every Rare card in the deck. None of this is in the run
+   fingerprint, so runs carry on.
 
 16. (idea, 2026-11-25; by decision, well after the open beta) Status and curse cards, as in Slay the
    Spire: universal cards, not tied to a character. Status cards bloat the deck so a hand has less to

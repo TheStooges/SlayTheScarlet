@@ -53,14 +53,15 @@ uncommon, rare or starter), built into the DLL like `cards.csv`, and the mod ref
 card has none. With rarity on (the default, for the draft and rewards), each pick first rolls a tier
 for all its offers, as in Slay the Spire, from the tier weights, then the card type and the card
 within that tier as before. Starter cards count by type (`sts_card_tier`): Spiritual Strike Talisman
-and Divine Raiment of the Dragon Fish as rare, the starter skills and spells as common. The tier
+and Divine Raiment of the Dragon Fish as uncommon (rare until 2026-12-16, see roadmap item 15), the
+starter skills and spells as common. The tier
 comes from the weights alone, whatever cards are left, and a tier with no card (or that runs out
 part way) hands over to the nearest one with a weight, the lower first (rare to uncommon, then
 common), so a pick is only short when no tier has cards left. A tier with weight 0 is never offered,
 and `sts_offer_is_valid` refuses a saved offer of one. Defaults, by decision: the draft 14:5:1
 (70/25/5 written as a ratio since 2026-12-14; 75/24/1 until 2026-12-03) with at most one rare card
-(`draft_rare_max`; worked out from the deck, so the starter's rare cards do not count and nothing is
-saved), rewards 8:3:1 (60/30/10 until
+(`draft_rare_max`; worked out from the deck, leaving out the starter's own copies, which have had no
+rare card since 2026-12-16, and nothing is saved), rewards 8:3:1 (60/30/10 until
 2026-12-14: with card_types=weighted each type gets a third of a tier, so a type with few cards in a
 tier made each of them come up more often than the tier below; with 8:3:1 none does, which
 `test_rarity_file` checks for every character and type). The settings are

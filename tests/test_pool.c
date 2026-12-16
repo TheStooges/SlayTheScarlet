@@ -201,8 +201,8 @@ void test_rarity_parse(void) {
     CHECK(sts_card_db_find(&g_db2, 16, 200)->rarity == STS_RARITY_RARE);
     CHECK(sts_card_db_find(&g_db2, 0, 0)->rarity == STS_RARITY_STARTER);
 
-    /* Offers count a starter system card as rare, and a starter skill or spell as common. */
-    CHECK(sts_card_tier(sts_card_db_find(&g_db2, 0, 0)) == STS_RARITY_RARE);
+    /* Offers count a starter system card as uncommon, and a starter skill or spell as common. */
+    CHECK(sts_card_tier(sts_card_db_find(&g_db2, 0, 0)) == STS_RARITY_UNCOMMON);
     CHECK(parse_rarity_with("Reimu,200,starter,Spirit Sign \"Fantasy Orb\"\n", &err) == STS_DB_OK);
     CHECK(sts_card_tier(sts_card_db_find(&g_db2, 0, 200)) == STS_RARITY_COMMON);
     CHECK(sts_card_tier(sts_card_db_find(&g_db2, 16, 200)) == STS_RARITY_RARE);
@@ -251,10 +251,11 @@ void test_rarity_file(void) {
     CHECK(status == STS_DB_OK);
     if (status != STS_DB_OK) return;
 
-    /* A Penny Saved is the rare system card; the two starter system cards count as rare too. */
+    /* A Penny Saved is a rare system card; the two starter system cards count as uncommon. */
     CHECK(sts_card_db_find(&g_db, 0, 12)->rarity == STS_RARITY_RARE);
     CHECK(sts_card_db_find(&g_db, 0, 0)->rarity == STS_RARITY_STARTER);
     CHECK(sts_card_db_find(&g_db, 0, 13)->rarity == STS_RARITY_STARTER);
+    CHECK(sts_card_tier(sts_card_db_find(&g_db, 0, 0)) == STS_RARITY_UNCOMMON);
 
     /* The cards marked starter are exactly the built-in starting deck's. */
     sts_settings_defaults(&defaults);

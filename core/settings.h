@@ -69,8 +69,8 @@ typedef struct {
      * weights can be set. */
     sts_offer_settings draft;
     sts_offer_settings reward;
-    /* The most rare cards a draft may bring in, -1 for no limit: once the deck holds this many beyond
-     * its starter's, no more draft picks are rare. Only code sets it. */
+    /* The most rare cards a draft may bring in, -1 for no limit: once the deck holds this many (the
+     * starter has none), no more draft picks are rare. Only code sets it. */
     int draft_rare_max;
     sts_who_picks who_picks;
     int random_chance;   /* out of 100, for STS_WHO_RANDOM */

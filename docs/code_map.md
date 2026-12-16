@@ -1,6 +1,6 @@
 # Slay the Scarlet: code map
 
-A map of the source as of 2026-12-14 (v0.9.1 and the changes after it): what each file and each block
+A map of the source as of 2026-12-16 (v0.9.2 and the changes after it): what each file and each block
 of code is for, and how they call each other. Section 3 follows the code through what a player does;
 sections 4 and 5 go file by file. Function names are as in the source, so Ctrl+Shift+F finds them.
 
@@ -635,7 +635,7 @@ Portable C, no game or Windows headers, built as the `sts_core` library and test
 | Block | Functions | Purpose |
 |---|---|---|
 | Card table | `sts_card_db_parse`, `sts_card_db_load` (internally `parse_card_line`, `split_fields`, `list_for_owner`) | Reads `cards.csv`: each card's owner, ID, type, and cost or skill slot |
-| Rarity | `sts_rarity_parse`, `sts_rarity_load`, `sts_card_tier` | Reads `rarity.csv`. Starter cards count as rare (system) or common (skills, spells) |
+| Rarity | `sts_rarity_parse`, `sts_rarity_load`, `sts_card_tier` | Reads `rarity.csv`. Starter cards count as uncommon (system) or common (skills, spells) |
 | Lookups | `sts_card_db_find`, `sts_skill_label`, `sts_deck_cards_legal` | Can this character use a card; a skill's "d236" label |
 
 ### core/offer.c / offer.h: card offers
