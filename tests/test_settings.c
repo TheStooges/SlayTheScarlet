@@ -257,7 +257,6 @@ static void test_settings_fingerprint(void) {
     HASH_DIFFERS(draft.weights[STS_CARD_SPELL], 2);
     HASH_DIFFERS(who_picks, STS_WHO_WINNER);
     HASH_DIFFERS(action_use, STS_USE_NEVER);
-    HASH_DIFFERS(action_use, STS_USE_ALWAYS);
 #undef HASH_DIFFERS
 }
 
@@ -639,7 +638,7 @@ static void test_settings_rewrite(void) {
         static const char *const keys[][2] = {
             {"draft", "show_deck"}, {"draft", "card_types"}, {"starter", "enabled"}, {"reward", "mode"},
             {"reward", "who_picks"}, {"reward", "offer_pick"}, {"reward", "card_types"}, {"reward", "replacement"},
-            {"reward", "skip_reroll_pin"},
+            {"reward", "deck_manipulation"},
             {"reward", "time_limit"}, {"reward", "roulette"}, {"netplay", "share_changes"},
             {"netplay", "spectator_changes"}, {"netplay", "rule_warnings"}, {"run", "allow_rule_changes"},
             {"run", "ends"}, {"run", "ends_after"},
@@ -929,7 +928,7 @@ static void test_settings_file_matches_screen(void) {
     static const char *const screen[][2] = {
         {"draft", "show_deck"}, {"draft", "card_types"}, {"starter", "enabled"}, {"reward", "mode"},
         {"reward", "who_picks"}, {"reward", "card_types"}, {"reward", "offer_pick"}, {"reward", "replacement"},
-        {"reward", "skip_reroll_pin"},
+        {"reward", "deck_manipulation"},
         {"reward", "time_limit"}, {"reward", "roulette"}, {"netplay", "share_changes"},
         {"netplay", "spectator_changes"}, {"netplay", "rule_warnings"}, {"run", "ends"}, {"run", "ends_after"},
         {"run", "seed"},

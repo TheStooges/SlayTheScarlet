@@ -24,7 +24,7 @@ static const named_value g_offer_picks[] = {
     {"choose", STS_OFFER_PICK_CHOOSE}, {"random", STS_OFFER_PICK_RANDOM}, {NULL, 0}
 };
 static const named_value g_action_uses[] = {
-    {"never", STS_USE_NEVER}, {"once_per_run", STS_USE_ONCE}, {"always", STS_USE_ALWAYS}, {NULL, 0}
+    {"never", STS_USE_NEVER}, {"once_per_run", STS_USE_ONCE}, {NULL, 0}
 };
 static const named_value g_sound_modes[] = {
     {"off", STS_CARD_SOUNDS_OFF}, {"use_card", STS_CARD_SOUNDS_USE_CARD}, {"automatic", STS_CARD_SOUNDS_AUTOMATIC},
@@ -287,7 +287,7 @@ static const setting_def g_setting_defs[] = {
     INT_SETTING("reward", "rare_weight", USE_CODE_ONLY, reward.rarity_weights[STS_RARITY_RARE], 0, 100),
     NAMED_SETTING("reward", "offer_pick", USE_RULE, offer_pick, g_offer_picks),
     NAMED_SETTING("reward", "replacement", USE_RULE, reward.replace, g_replace),
-    NAMED_SETTING("reward", "skip_reroll_pin", USE_RULE, action_use, g_action_uses),
+    NAMED_SETTING("reward", "deck_manipulation", USE_RULE, action_use, g_action_uses),
     NAMED_SETTING("reward", "time_limit", USE_RULE, time_limit, g_time_limits),
     BOOL_SETTING("reward", "roulette", USE_PREFERENCE, reward_roulette),
     BOOL_SETTING("netplay", "share_changes", USE_PREFERENCE, share_changes),

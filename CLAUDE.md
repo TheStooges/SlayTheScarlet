@@ -35,7 +35,7 @@ them with `sts_settings_parse_all`.
 - When you get an offer after a match: win or lose / only if you win / only if you lose / at random
 - Which offered card comes in: player chooses / random
 - Replacement control: player chooses specific cards / chooses by type (system, skill, spell) / random
-- Skip, reroll and pin on a reward: never / each once per run / always, as one setting
+- Deck manipulation (skip, reroll, pin and ban on a reward): each once per run / never
 - Offer copy counts: fixed 1 or random (e.g. 2x A / 4x B / 1x C)
 - Opponent visibility of picks: dropped by decision (2026-11-25). Seeing the changes afterwards
   (`[netplay] share_changes`, v0.6) is enough; live picks would be much work for little gain.

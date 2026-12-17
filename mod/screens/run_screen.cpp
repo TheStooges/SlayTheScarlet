@@ -764,17 +764,18 @@ static int slot_column(int action) {
     return action == STS_ACTION_PIN ? 1 : action == STS_ACTION_BAN ? 2 : 0;
 }
 
-/* Those the rules never allow have no slot, but a card pinned before the rules changed keeps its own. */
+/* With the actions off, only a card pinned before the rules changed has a slot, so that it can be taken. */
 static int slot_shown(int action) {
-    return action == STS_ACTION_BAN || g_settings.action_use != STS_USE_NEVER
-        || (action == STS_ACTION_PIN && g_run.pinned.copies > 0);
+    return g_settings.action_use != STS_USE_NEVER || (action == STS_ACTION_PIN && g_run.pinned.copies > 0);
 }
 
-/* The slot of a column, its top or bottom one. For an empty column, the nearest to its right. */
+/* The slot of a column, its top or bottom one; with the actions off, the pinned card's. */
 static int slot_in_column(int column, int bottom) {
-    if (column == 0 && slot_shown(STS_ACTION_SKIP))
+    if (g_settings.action_use == STS_USE_NEVER)
+        return STS_ACTION_PIN;
+    if (column == 0)
         return bottom ? STS_ACTION_REROLL : STS_ACTION_SKIP;
-    return column < 2 && slot_shown(STS_ACTION_PIN) ? STS_ACTION_PIN : STS_ACTION_BAN;
+    return column == 1 ? STS_ACTION_PIN : STS_ACTION_BAN;
 }
 
 /* A pin and a ban are for one offer, chosen first. */
@@ -784,7 +785,8 @@ static int action_needs_offer(int action) {
 
 /* Shown for a reward the player chooses from, and while the roulette picks for one whose time ran out. */
 static int slots_shown() {
-    return (g_state == ST_REWARD || g_state == ST_ROULETTE) && g_settings.offer_pick == STS_OFFER_PICK_CHOOSE;
+    return (g_state == ST_REWARD || g_state == ST_ROULETTE) && g_settings.offer_pick == STS_OFFER_PICK_CHOOSE
+        && slot_shown(STS_ACTION_PIN);
 }
 
 /* The offers side by side: all of them but the pinned one, which has its slot. */
@@ -1312,21 +1314,9 @@ static const char *slot_help(int action) {
     }
 }
 
-/* How often, for the line under that. NULL for a skip that is always there. */
-static const char *slot_limit(int action) {
-    if (action == STS_ACTION_BAN || g_settings.action_use != STS_USE_ALWAYS)
-        return tr("Once per run.");
-    return action == STS_ACTION_REROLL ? tr("Once per reward.")
-         : action == STS_ACTION_PIN ? tr("One card at a time.") : NULL;
-}
-
 /* Why it cannot be used now. */
 static const char *slot_blocked(int action) {
-    if (action == STS_ACTION_REROLL && g_settings.action_use == STS_USE_ALWAYS && g_run.rerolled)
-        return tr("Already used on this reward.");
-    if (g_run.times_used[action] && (action == STS_ACTION_BAN || g_settings.action_use != STS_USE_ALWAYS))
-        return tr("Already used in this run.");
-    return tr("Cannot be used on these offers.");
+    return g_run.times_used[action] ? tr("Already used in this run.") : tr("Cannot be used on these offers.");
 }
 
 /* What the action under the cursor does and how often, or why it cannot be used, where a card's description
@@ -1338,7 +1328,7 @@ static void add_slot_help(int action) {
 
     add_wrapped(text, small_font(), 24, OFFER_Y + 236, 270, 17, SLOT_HELP_COLUMNS, at_spaces, 5, COLOR_WHITE);
     if (usable)
-        add_wrapped(slot_limit(action), small_font(), 24,
+        add_wrapped(tr("Once per run."), small_font(), 24,
                     OFFER_Y + 236 + 17 * count_wrapped_lines(text, SLOT_HELP_COLUMNS, at_spaces), 270, 17,
                     SLOT_HELP_COLUMNS, at_spaces, 1, COLOR_WHITE);
 }

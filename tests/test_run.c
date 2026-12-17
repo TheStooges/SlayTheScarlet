@@ -737,7 +737,7 @@ static int runs_equal(const sts_run *first, const sts_run *second) {
         || first->offer_frames != second->offer_frames || first->has_rules != second->has_rules
         || (first->has_rules && !rules_equal(&first->rules, &second->rules))
         || memcmp(first->times_used, second->times_used, sizeof first->times_used) != 0
-        || first->rerolled != second->rerolled || first->banned_id != second->banned_id
+        || first->banned_id != second->banned_id
         || first->pinned.id != second->pinned.id || first->pinned.type != second->pinned.type
         || first->pinned.copies != second->pinned.copies
         || first->history_count != second->history_count || first->history_forgotten != second->history_forgotten)
@@ -925,7 +925,6 @@ static void test_save_text(const sts_run *run) {
         CHECK(loaded.seed_word[0] != 0 && loaded.deck.count > 0 && loaded.pinned.copies == 0);
         for (int action = 0; action < STS_ACTION_COUNT; action++)
             CHECK(!loaded.times_used[action]);
-        CHECK(!loaded.rerolled);
 
         length = drop_line(broken, length - 15, "seed_word ");
         length = sign_as_format(broken, length, sizeof broken, '5');
@@ -1724,67 +1723,34 @@ static void test_skip(void) {
     CHECK(run.phase == STS_PHASE_FINISHED && sts_run_validate(&run, &g_db, &settings) == STS_RUN_OK);
 }
 
-/* How often the skip, the reroll and the pin can be used is a setting: never, once per run by default, or
- * always. The ban is once per run whatever it says. */
+/* Deck manipulation is a setting: once per run by default, or never. */
 static void test_action_use_setting(void) {
     static sts_run run;
     static sts_run before;
-    static sts_run loaded;
     sts_settings never;
     sts_settings once;
-    sts_settings always;
     int line = 0;
 
     CHECK(parse_ini(RANDOM_REMOVAL, &once, &line) == STS_SETTINGS_OK && once.action_use == STS_USE_ONCE);
-    CHECK(parse_ini(RANDOM_REMOVAL "skip_reroll_pin=never\n", &never, &line) == STS_SETTINGS_OK);
-    CHECK(parse_ini(RANDOM_REMOVAL "skip_reroll_pin=always\n", &always, &line) == STS_SETTINGS_OK);
+    CHECK(parse_ini(RANDOM_REMOVAL "deck_manipulation=always\n", &never, &line) == STS_SETTINGS_BAD_VALUE);
+    CHECK(parse_ini(RANDOM_REMOVAL "deck_manipulation=never\n", &never, &line) == STS_SETTINGS_OK);
 
     run_with_offers(&run, &never, 4, 21);
     before = run;
-    for (int action = 0; action < STS_ACTION_COUNT; action++)
-        if (action != STS_ACTION_BAN)
-            CHECK(sts_run_use_action(&run, &g_db, &never, (sts_reward_action)action, 0) == STS_RUN_BAD_ARGUMENT);
+    for (int action = 0; action < STS_ACTION_COUNT; action++) {
+        CHECK(!sts_run_can_use_action(&run, &never, (sts_reward_action)action, 0));
+        CHECK(sts_run_use_action(&run, &g_db, &never, (sts_reward_action)action, 0) == STS_RUN_BAD_ARGUMENT);
+    }
     CHECK(runs_equal(&run, &before));
-    CHECK(sts_run_use_action(&run, &g_db, &never, STS_ACTION_BAN, 0) == STS_RUN_OK);
 
-    /* Always: a skip on every reward, and one reroll on each, even after a restart. */
-    run_with_offers(&run, &always, 4, 21);
-    before = run;
-    for (int reward = 1; reward <= 6; reward++) {
-        CHECK(sts_run_use_action(&run, &g_db, &always, STS_ACTION_REROLL, 0) == STS_RUN_OK);
-        CHECK(save_and_load(&run, &loaded) && runs_equal(&run, &loaded));
-        CHECK(!sts_run_can_use_action(&loaded, &always, STS_ACTION_REROLL, 0));
-        CHECK(sts_run_use_action(&run, &g_db, &always, STS_ACTION_SKIP, 0) == STS_RUN_OK);
-        CHECK(run.times_used[STS_ACTION_REROLL] == reward && run.times_used[STS_ACTION_SKIP] == reward);
-        CHECK(decks_equal(&run.deck, &before.deck));
-        next_reward(&run, &always);
-    }
-    CHECK(sts_run_use_action(&run, &g_db, &always, STS_ACTION_BAN, 0) == STS_RUN_OK);
-    CHECK(!sts_run_can_use_action(&run, &always, STS_ACTION_BAN, 0));
-
-    /* A pin again and again, but only once the card pinned before is taken. */
-    for (int pins = 1; pins <= 4; pins++) {
-        CHECK(sts_run_use_action(&run, &g_db, &always, STS_ACTION_PIN, 0) == STS_RUN_OK);
-        CHECK(run.times_used[STS_ACTION_PIN] == pins && !sts_run_can_use_action(&run, &always, STS_ACTION_PIN, 0));
-        CHECK(sts_run_use_action(&run, &g_db, &always, STS_ACTION_SKIP, 0) == STS_RUN_OK);
-        next_reward(&run, &always);
-        int index = sts_run_pinned_offer(&run);
-        CHECK(index > 0 && !sts_run_can_use_action(&run, &always, STS_ACTION_PIN, 0));
-        CHECK(save_and_load(&run, &loaded) && sts_run_validate(&loaded, &g_db, &always) == STS_RUN_OK);
-        CHECK(sts_run_reward_pick(&run, &g_db, &always, index, NULL) == STS_RUN_OK && run.pinned.copies == 0);
-        next_reward(&run, &always);
-    }
-
-    /* What was used counts once the rules allow only one, and a card pinned before they allow none can still
-     * be taken. */
-    CHECK(sts_run_use_action(&run, &g_db, &always, STS_ACTION_PIN, 0) == STS_RUN_OK);
-    CHECK(sts_run_adopt_rules(&run, &g_db, &once) == STS_RUN_OK);
-    CHECK(!sts_run_can_use_action(&run, &once, STS_ACTION_SKIP, 0));
+    /* A card pinned before the rules turn them off can still be taken. */
+    CHECK(sts_run_use_action(&run, &g_db, &once, STS_ACTION_PIN, 0) == STS_RUN_OK);
     CHECK(sts_run_adopt_rules(&run, &g_db, &never) == STS_RUN_OK);
     CHECK(sts_run_reward_pick(&run, &g_db, &never, 0, NULL) == STS_RUN_OK);
     next_reward(&run, &never);
-    CHECK(sts_run_pinned_offer(&run) > 0);
-    CHECK(sts_run_reward_pick(&run, &g_db, &never, sts_run_pinned_offer(&run), NULL) == STS_RUN_OK);
+    int index = sts_run_pinned_offer(&run);
+    CHECK(index > 0 && sts_run_reward_pick(&run, &g_db, &never, index, NULL) == STS_RUN_OK);
+    CHECK(run.pinned.copies == 0);
 }
 
 /* All but the skip on one reward, in every order: the banned card and the one set aside stay off it, and the

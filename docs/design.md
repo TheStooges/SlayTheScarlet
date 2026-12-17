@@ -46,7 +46,7 @@ the screen, the rules a run saves, and rewriting the file all read that table.
 
 No compatibility before the open beta (by decision, 2026-11-28): a `settings.ini` with settings that are
 gone is refused, and run saves load only in the current format (`RUN_FORMAT_VERSION`). The fingerprint
-hashes every rule, always, but for `[reward] skip_reroll_pin`: added after the open beta began, it is
+hashes every rule, always, but for `[reward] deck_manipulation`: added after the open beta began, it is
 hashed only when it is not the default, so that runs from v0.9.2 carry on. Runs may reset between beta
 versions, and the README says so.
 
@@ -152,9 +152,8 @@ the word, as a run loaded from format 5 has none: `seed_word 1 K7Q2-MX9P` or `se
 saves still load, without a word; older ones are refused.
 
 Save format 7 adds, after the `offer_frames` line, an `actions` line: how often the reroll, the pin, the
-ban and the skip were used, whether the reward on screen was rerolled (0 or 1), then the banned card and
-the pinned offer, each after a count of 0 or 1: `actions 1 1 1 0 0 1 205 1 13 0 2`. Format 6 saves still
-load, with none used, and format 5 as before.
+ban and the skip were used, then the banned card and the pinned offer, each after a count of 0 or 1:
+`actions 1 1 1 0 1 205 1 13 0 2`. Format 6 saves still load, with none used, and format 5 as before.
 
 ## Skip, reroll, pin and ban (built 2026-12-16; the skip 2026-12-17, not yet played in game)
 
@@ -162,13 +161,12 @@ By decision (2026-12-17): each once per run, in rewards only (not the draft, whi
 same for everyone), and none with `offer_pick=random`. Several can be used on one reward. One action per
 reward was tried first and dropped. The score screen shows which were used.
 
-How often the skip, the reroll and the pin can be used is one rule, `[reward] skip_reroll_pin`: `never`
-(no buttons for them), `once_per_run` (each of them; the default), or `always`. Always means a skip on
-any reward, one reroll on each reward, and a new pin once the card pinned before is taken. The ban stays
-once per run and is not a setting, also by decision: a new ban replacing the last one would be too much,
-and a player who does not want it need not use it. At the default the rule is not in the fingerprint, so
-runs from before it get all four. If the rules change to `never` while a card is pinned, its slot stays
-until it is taken.
+Whether they can be used is one rule, `[reward] deck_manipulation`: `once_per_run` (the default) or
+`never` (no buttons). `always` was tried, as a skip on any reward, one reroll on each and a new pin once
+the last was taken, and dropped (2026-12-18): too strong, and a ban can only be once per run, since a
+new ban replacing the last would be too much. At the default the rule is not in the fingerprint, so runs
+from before it get all four. If the rules change to `never` while a card is pinned, its slot stays until
+it is taken.
 
 - Skip: the reward ends with nothing taken and the deck as it was. A pinned card stays pinned, and an
   owed reward comes up next, as after taking an offer.

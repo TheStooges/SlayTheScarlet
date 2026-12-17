@@ -325,7 +325,6 @@ static void decide_reward(sts_run *run, const sts_card_db *db, const sts_setting
 
     *outcome = STS_REWARD_NONE;
     run->rolled_count = 0;
-    run->rerolled = 0;
     switch (settings->who_picks) {
     case STS_WHO_BOTH:   gets_offer = 1; break;
     case STS_WHO_WINNER: gets_offer = won != 0; break;
@@ -385,7 +384,6 @@ static void finish_run(sts_run *run) {
         settle_reward(run, &run->deck);
     run->offer_count = 0;
     run->offer_frames = 0;
-    run->rerolled = 0;
     run->owed_count = 0;
     run->phase = STS_PHASE_FINISHED;
 }
@@ -426,7 +424,6 @@ static void end_reward(sts_run *run, const sts_card_db *db, const sts_settings *
     settle_reward(run, before);
     run->offer_count = 0;
     run->offer_frames = 0;
-    run->rerolled = 0;
     run->phase = STS_PHASE_READY;
     start_owed_rewards(run, db, settings);
 }
@@ -466,21 +463,11 @@ int sts_run_pinned_offer(const sts_run *run) {
     return -1;
 }
 
-/* No more of the action for now: in this run, or if it is always allowed, until the next reward (a reroll)
- * or until the pinned card is taken (a pin). */
-static int action_used_up(const sts_run *run, const sts_settings *settings, sts_reward_action action) {
-    sts_action_use use = action == STS_ACTION_BAN ? STS_USE_ONCE : settings->action_use;
-
-    if (use != STS_USE_ALWAYS)
-        return use == STS_USE_NEVER || run->times_used[action] > 0;
-    return action == STS_ACTION_REROLL ? run->rerolled : action == STS_ACTION_PIN && run->pinned.copies > 0;
-}
-
 int sts_run_can_use_action(const sts_run *run, const sts_settings *settings, sts_reward_action action, int index) {
     int pinned = sts_run_pinned_offer(run);
 
     if (run->phase != STS_PHASE_REWARD || settings->offer_pick != STS_OFFER_PICK_CHOOSE
-        || action_used_up(run, settings, action))
+        || settings->action_use == STS_USE_NEVER || run->times_used[action])
         return 0;
     if (action == STS_ACTION_SKIP)
         return 1;
@@ -534,7 +521,6 @@ sts_run_status sts_run_use_action(sts_run *run, const sts_card_db *db, const sts
     updated.times_used[action]++;
     switch (action) {
     case STS_ACTION_REROLL:
-        updated.rerolled = 1;
         /* The pinned offer, always the last, stays. */
         done = replace_offers(&updated, db, settings, 0, run->offer_count - (sts_run_pinned_offer(run) >= 0));
         break;
@@ -699,10 +685,9 @@ size_t sts_run_serialize(const sts_run *run, char *buf, size_t cap) {
         PUT("seed_word 0\n");
     PUT("restarts %d\n", run->restarts);
     PUT("offer_frames %d\n", run->offer_frames);
-    /* How often each action was used, whether this reward was rerolled, then the banned card and the
-     * pinned offer, each after a count. */
-    PUT("actions %d %d %d %d %d", run->times_used[STS_ACTION_REROLL], run->times_used[STS_ACTION_PIN],
-        run->times_used[STS_ACTION_BAN], run->times_used[STS_ACTION_SKIP], run->rerolled);
+    /* How often each action was used, then the banned card and the pinned offer, each after a count. */
+    PUT("actions %d %d %d %d", run->times_used[STS_ACTION_REROLL], run->times_used[STS_ACTION_PIN],
+        run->times_used[STS_ACTION_BAN], run->times_used[STS_ACTION_SKIP]);
     if (run->times_used[STS_ACTION_BAN])
         PUT(" 1 %u", (unsigned)run->banned_id);
     else
@@ -866,8 +851,7 @@ static int read_actions(reader *stream, sts_run *out) {
     for (int action = 0; action < STS_ACTION_COUNT; action++)
         if (!read_int(stream, 1000000000, &out->times_used[action]))
             return 0;
-    if (!read_int(stream, 1, &out->rerolled) || !read_int(stream, 1, &count)
-        || count != out->times_used[STS_ACTION_BAN])
+    if (!read_int(stream, 1, &count) || count != out->times_used[STS_ACTION_BAN])
         return 0;
     if (count) {
         if (!read_int(stream, 0xFFFF, &value))

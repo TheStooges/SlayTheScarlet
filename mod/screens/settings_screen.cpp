@@ -149,12 +149,10 @@ static int build_menu_rows(int menu, settings_row *rows) {
         add_value_help(row, "choose", tr("Choose cards: pick exactly which cards leave."));
         add_value_help(row, "by_type", tr("Choose a type: random cards of the chosen type leave."));
         add_value_help(row, "random", tr("Random: the cards that leave are chosen at random."));
-        row = add_row("reward", "skip_reroll_pin", tr("Skip, Reroll, and Pin"), NULL);
-        add_value_help(row, "never", tr("Never: Skip, Reroll, and Pin cannot be used."));
-        add_value_help(row, "once_per_run", tr("Once per run: each of them can be used once in a run."));
-        add_value_help(row, "always",
-                       tr("Always: on any reward. One reroll on each reward, and one card pinned at a time."));
-        add_help_line(row, tr("Ban can be used once per run either way."));
+        row = add_row("reward", "deck_manipulation", tr("Deck manipulation"), NULL);
+        add_value_help(row, "once_per_run",
+                       tr("Once per run: Skip, Reroll, Pin, and Ban can each be used once in a run."));
+        add_value_help(row, "never", tr("Never: Skip, Reroll, Pin, and Ban cannot be used."));
         row = add_row("reward", "time_limit", tr("Time limit"), NULL);
         add_value_help(row, "true",
                        tr("On: 30 seconds to take an offer. When time runs out, what is left is chosen at random."));
@@ -254,7 +252,6 @@ static const char *choice_text(const char *raw) {
     if (strcmp(raw, "one_of_each") == 0) return tr("One of each");
     if (strcmp(raw, "never") == 0) return tr("Never");
     if (strcmp(raw, "once_per_run") == 0) return tr("Once per run");
-    if (strcmp(raw, "always") == 0) return tr("Always");
     if (strcmp(raw, "endless") == 0) return tr("Endless");
     if (strcmp(raw, "matches") == 0) return tr("After matches");
     if (strcmp(raw, "wins") == 0) return tr("After wins");
