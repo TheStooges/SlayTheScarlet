@@ -149,16 +149,12 @@ static int build_menu_rows(int menu, settings_row *rows) {
         add_value_help(row, "choose", tr("Choose cards: pick exactly which cards leave."));
         add_value_help(row, "by_type", tr("Choose a type: random cards of the chosen type leave."));
         add_value_help(row, "random", tr("Random: the cards that leave are chosen at random."));
-        row = add_row("reward", "skip", tr("Skipping rewards"), NULL);
-        add_value_help(row, "never", tr("Never: one of the offers must be taken."));
-        add_value_help(row, "once_per_run", tr("Once per run: one reward can be skipped, keeping the deck as it is."));
-        add_value_help(row, "always", tr("Always: any reward can be skipped, keeping the deck as it is."));
-        row = add_row("reward", "reroll", tr("Rerolling rewards"), NULL);
-        add_value_help(row, "never", tr("Never: the offers cannot be rerolled."));
-        add_value_help(row, "once_per_run",
-                       tr("Once per run: one reward can be rerolled into other cards of the same tier."));
+        row = add_row("reward", "skip_reroll_pin", tr("Skip, Reroll, and Pin"), NULL);
+        add_value_help(row, "never", tr("Never: Skip, Reroll, and Pin cannot be used."));
+        add_value_help(row, "once_per_run", tr("Once per run: each of them can be used once in a run."));
         add_value_help(row, "always",
-                       tr("Always: every reward can be rerolled once, into other cards of the same tier."));
+                       tr("Always: on any reward. One reroll on each reward, and one card pinned at a time."));
+        add_help_line(row, tr("Ban can be used once per run either way."));
         row = add_row("reward", "time_limit", tr("Time limit"), NULL);
         add_value_help(row, "true",
                        tr("On: 30 seconds to take an offer. When time runs out, what is left is chosen at random."));

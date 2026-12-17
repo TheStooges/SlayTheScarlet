@@ -40,10 +40,9 @@ typedef struct {
 /* A match's tier roll from the seed its GAME_MATCH carries, which both machines have. */
 uint32_t sts_match_tier_roll(uint32_t match_seed);
 
-/* What a player may do to a reward's offers instead of just taking one: each once per run (the skip and
- * the reroll as often as settings skip_use and reroll_use say), several on the same reward if they like.
- * A save lists them in this order. The pin and the ban are not settings, by decision (2026-12-16): a
- * player who does not want them need not use them. */
+/* What a player may do to a reward's offers instead of just taking one: the ban once per run, the others as
+ * often as settings action_use says, several on the same reward if they like. A save lists them in this
+ * order. The ban is not a setting, by decision (2026-12-16): a player who does not want it need not use it. */
 typedef enum {
     STS_ACTION_REROLL,  /* other offers come in place of these */
     STS_ACTION_PIN,     /* an offer is set aside, and comes back beside later rewards' until taken */
@@ -173,7 +172,7 @@ int sts_run_progress(const sts_run *run, const sts_settings *settings);
 
 /* 1 if the action can be used now, on offer `index` (REROLL and SKIP are about them all and ignore it):
  * offers wait after a match for the player to choose from (not offer_pick random), and it was not used
- * in this run (for SKIP and REROLL, as the settings say). The pinned offer cannot be banned, and the only offer cannot
+ * up (BAN: once per run; the others as action_use says). The pinned offer cannot be banned, and the only offer cannot
  * be pinned, as one must be left to take. */
 int sts_run_can_use_action(const sts_run *run, const sts_settings *settings, sts_reward_action action, int index);
 

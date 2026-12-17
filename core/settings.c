@@ -177,8 +177,7 @@ void sts_settings_defaults(sts_settings *settings) {
     settings->reward.copy_odds = STS_COPY_ODDS_TAPERING;
 
     settings->who_picks = STS_WHO_BOTH;
-    settings->skip_use = STS_USE_ONCE;
-    settings->reroll_use = STS_USE_ONCE;
+    settings->action_use = STS_USE_ONCE;
     settings->random_chance = 50;
     settings->time_limit = STS_TIME_LIMIT_DEFAULT;
     settings->allow_rule_changes = 0;
@@ -288,8 +287,7 @@ static const setting_def g_setting_defs[] = {
     INT_SETTING("reward", "rare_weight", USE_CODE_ONLY, reward.rarity_weights[STS_RARITY_RARE], 0, 100),
     NAMED_SETTING("reward", "offer_pick", USE_RULE, offer_pick, g_offer_picks),
     NAMED_SETTING("reward", "replacement", USE_RULE, reward.replace, g_replace),
-    NAMED_SETTING("reward", "skip", USE_RULE, skip_use, g_action_uses),
-    NAMED_SETTING("reward", "reroll", USE_RULE, reroll_use, g_action_uses),
+    NAMED_SETTING("reward", "skip_reroll_pin", USE_RULE, action_use, g_action_uses),
     NAMED_SETTING("reward", "time_limit", USE_RULE, time_limit, g_time_limits),
     BOOL_SETTING("reward", "roulette", USE_PREFERENCE, reward_roulette),
     BOOL_SETTING("netplay", "share_changes", USE_PREFERENCE, share_changes),
@@ -816,11 +814,9 @@ uint32_t sts_settings_hash(const sts_settings *settings) {
     hash = hash_int(hash, settings->time_limit);
     hash = hash_int(hash, (int)strlen(settings->seed));
     hash = sts_fnv1a(hash, settings->seed, strlen(settings->seed));
-    /* Left out at their defaults, so that runs from before these settings (v0.9.2) keep their fingerprint. */
-    if (settings->skip_use != STS_USE_ONCE || settings->reroll_use != STS_USE_ONCE) {
-        hash = hash_int(hash, (int)settings->skip_use);
-        hash = hash_int(hash, (int)settings->reroll_use);
-    }
+    /* Left out at its default, so that runs from before the setting (v0.9.2) keep their fingerprint. */
+    if (settings->action_use != STS_USE_ONCE)
+        hash = hash_int(hash, (int)settings->action_use);
     return hash;
 }
 

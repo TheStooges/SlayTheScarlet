@@ -46,9 +46,9 @@ the screen, the rules a run saves, and rewriting the file all read that table.
 
 No compatibility before the open beta (by decision, 2026-11-28): a `settings.ini` with settings that are
 gone is refused, and run saves load only in the current format (`RUN_FORMAT_VERSION`). The fingerprint
-hashes every rule, always, but for `[reward] skip` and `reroll`: added after the open beta began, they
-are hashed only when either is not the default, so that runs from v0.9.2 carry on. Runs may reset
-between beta versions, and the README says so.
+hashes every rule, always, but for `[reward] skip_reroll_pin`: added after the open beta began, it is
+hashed only when it is not the default, so that runs from v0.9.2 carry on. Runs may reset between beta
+versions, and the README says so.
 
 Rarity (roadmap item 15, built after v0.6.1): every card has a rarity in `data/rarity.csv` (common,
 uncommon, rare or starter), built into the DLL like `cards.csv`, and the mod refuses to start if a
@@ -158,20 +158,23 @@ load, with none used, and format 5 as before.
 
 ## Skip, reroll, pin and ban (built 2026-12-16; the skip 2026-12-17, not yet played in game)
 
-By decision (2026-12-17): each once per run (the skip and the reroll by default: see below), in rewards
-only (not the draft, which a set seed makes the same for everyone), and none with `offer_pick=random`.
-Several can be used on one reward. One action per reward, and pins without limit but one card at a time,
-were tried first and dropped. The pin and the ban are always there rather than settings, also by
-decision: a player who does not want them need not use them. So they are not in the fingerprint, and
-runs from before them get all four. The score screen shows which were used.
+By decision (2026-12-17): each once per run, in rewards only (not the draft, which a set seed makes the
+same for everyone), and none with `offer_pick=random`. Several can be used on one reward. One action per
+reward was tried first and dropped. The score screen shows which were used.
 
-- Skip: the reward ends with nothing taken and the deck as it was. How often is a rule, `[reward] skip`:
-  `never` (its button is left out, and Reroll moves up), `once_per_run` (the default), or `always`. A
-  pinned card stays pinned, and an owed reward comes up next, as after taking an offer.
-- Reroll: how often is a rule too, `[reward] reroll`, with the same values: `always` is once on every
-  reward, not again and again on one. Every offer is replaced by other cards of the same tier with the
-  same total of copies, or the nearest they can take, so what the match gave both players (its tier and
-  total) stays shared. The cards replaced come back only if their tier has no others left.
+How often the skip, the reroll and the pin can be used is one rule, `[reward] skip_reroll_pin`: `never`
+(no buttons for them), `once_per_run` (each of them; the default), or `always`. Always means a skip on
+any reward, one reroll on each reward, and a new pin once the card pinned before is taken. The ban stays
+once per run and is not a setting, also by decision: a new ban replacing the last one would be too much,
+and a player who does not want it need not use it. At the default the rule is not in the fingerprint, so
+runs from before it get all four. If the rules change to `never` while a card is pinned, its slot stays
+until it is taken.
+
+- Skip: the reward ends with nothing taken and the deck as it was. A pinned card stays pinned, and an
+  owed reward comes up next, as after taking an offer.
+- Reroll: every offer is replaced by other cards of the same tier with the same total of copies, or the
+  nearest they can take, so what the match gave both players (its tier and total) stays shared. The
+  cards replaced come back only if their tier has no others left.
 - Ban: the offer is replaced at once, by a card of the same tier and copies, and is not offered again in
   the run. It cannot be undone or moved to another card. Copies already in the deck stay. System cards
   are banned for that run only.

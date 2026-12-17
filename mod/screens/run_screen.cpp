@@ -758,29 +758,23 @@ static void take_reward_offer() {
  * the pinned offer, the run's last, counts as on its slot. Any other slot is SLOT_CURSOR of its action. */
 #define SLOT_CURSOR(action) (STS_OFFER_MAX + (action))
 #define SLOT_COLUMNS 3
+#define SLOT_HELP_COLUMNS 36   /* bytes of help text in a line, left of the slots */
 
 static int slot_column(int action) {
     return action == STS_ACTION_PIN ? 1 : action == STS_ACTION_BAN ? 2 : 0;
 }
 
-/* A skip or a reroll the rules never allow has no slot. Without the skip the reroll moves up. */
+/* Those the rules never allow have no slot, but a card pinned before the rules changed keeps its own. */
 static int slot_shown(int action) {
-    if (action == STS_ACTION_SKIP)
-        return g_settings.skip_use != STS_USE_NEVER;
-    return action != STS_ACTION_REROLL || g_settings.reroll_use != STS_USE_NEVER;
+    return action == STS_ACTION_BAN || g_settings.action_use != STS_USE_NEVER
+        || (action == STS_ACTION_PIN && g_run.pinned.copies > 0);
 }
 
-/* The slot of a column, the bottom one or the top. With neither a skip nor a reroll, the first column is
- * empty, and the pin stands in for it. */
+/* The slot of a column, its top or bottom one. For an empty column, the nearest to its right. */
 static int slot_in_column(int column, int bottom) {
-    int first = bottom ? STS_ACTION_REROLL : STS_ACTION_SKIP;
-    int second = bottom ? STS_ACTION_SKIP : STS_ACTION_REROLL;
-
-    if (column == 2)
-        return STS_ACTION_BAN;
-    if (column == 0 && slot_shown(first))
-        return first;
-    return column == 0 && slot_shown(second) ? second : STS_ACTION_PIN;
+    if (column == 0 && slot_shown(STS_ACTION_SKIP))
+        return bottom ? STS_ACTION_REROLL : STS_ACTION_SKIP;
+    return column < 2 && slot_shown(STS_ACTION_PIN) ? STS_ACTION_PIN : STS_ACTION_BAN;
 }
 
 /* A pin and a ban are for one offer, chosen first. */
@@ -914,9 +908,9 @@ static void move_between_rows(screen_event event) {
         g_row_cursor = g_cursor;
         /* Up wraps round to the bottom. */
         move_to_slot(slot_in_column((2 * g_cursor + 1) * SLOT_COLUMNS / (2 * count), event == EV_UP));
-    } else if (slot == STS_ACTION_SKIP && event == EV_DOWN && slot_shown(STS_ACTION_REROLL)) {
+    } else if (slot == STS_ACTION_SKIP && event == EV_DOWN) {
         move_to_slot(STS_ACTION_REROLL);
-    } else if (slot == STS_ACTION_REROLL && event == EV_UP && slot_shown(STS_ACTION_SKIP)) {
+    } else if (slot == STS_ACTION_REROLL && event == EV_UP) {
         move_to_slot(STS_ACTION_SKIP);
     } else if (count > 0) {
         move_to_row();
@@ -928,11 +922,14 @@ static void move_between_rows(screen_event event) {
 
 static void move_along_slots(screen_event event) {
     int step = event == EV_RIGHT ? 1 : SLOT_COLUMNS - 1;
-    int column = (slot_column(slot_under_cursor()) + step) % SLOT_COLUMNS;
+    int from = slot_column(slot_under_cursor());
+    int column = (from + step) % SLOT_COLUMNS;
 
-    /* Past an empty first column. */
-    if (column == 0 && !slot_shown(STS_ACTION_SKIP) && !slot_shown(STS_ACTION_REROLL))
+    /* Past any empty columns. */
+    while (slot_column(slot_in_column(column, 0)) != column)
         column = (column + step) % SLOT_COLUMNS;
+    if (column == from)
+        return;
     move_to_slot(slot_in_column(column, 0));
     SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_MOVE);
 }
@@ -1188,7 +1185,7 @@ static int slot_x(int action) {
 }
 
 static int slot_y(int action) {
-    return action == STS_ACTION_REROLL && slot_shown(STS_ACTION_SKIP) ? SLOT_Y + SLOT_EMPTY_H + SLOT_GAP : SLOT_Y;
+    return action == STS_ACTION_REROLL ? SLOT_Y + SLOT_EMPTY_H + SLOT_GAP : SLOT_Y;
 }
 
 static Sprite g_slot_art[STS_ACTION_COUNT];
@@ -1305,25 +1302,45 @@ static void add_slot(int action) {
     }
 }
 
-/* What the action under the cursor does, or why it cannot be used, where a card's description goes. */
+/* What an action does. */
 static const char *slot_help(int action) {
-    if (action == STS_ACTION_REROLL && g_settings.reroll_use == STS_USE_ALWAYS && g_run.rerolled)
-        return tr("Already used on this reward.");
-    if (!can_use_action(action))
-        return g_run.times_used[action] ? tr("Already used in this run.") : tr("Cannot be used on these offers.");
     switch (action) {
-    case STS_ACTION_SKIP:
-        return g_settings.skip_use == STS_USE_ALWAYS
-            ? tr("Take none of these offers and keep your deck as it is.")
-            : tr("Take none of these offers and keep your deck as it is. Once per run.");
-    case STS_ACTION_REROLL:
-        return g_settings.reroll_use == STS_USE_ALWAYS
-            ? tr("Replace these offers with other cards of the same tier. Once per reward.")
-            : tr("Replace these offers with other cards of the same tier. Once per run.");
-    case STS_ACTION_BAN:
-        return tr("Replace one offer with another card, and never see it again in this run. Once per run.");
-    default:                return tr("Set one offer aside to take after a later match. Once per run.");
+    case STS_ACTION_SKIP:   return tr("Take none of these offers and keep your deck as it is.");
+    case STS_ACTION_REROLL: return tr("Replace these offers with other cards of the same tier.");
+    case STS_ACTION_BAN:    return tr("Replace one offer with another card, and never see it again in this run.");
+    default:                return tr("Set one offer aside to take after a later match.");
     }
+}
+
+/* How often, for the line under that. NULL for a skip that is always there. */
+static const char *slot_limit(int action) {
+    if (action == STS_ACTION_BAN || g_settings.action_use != STS_USE_ALWAYS)
+        return tr("Once per run.");
+    return action == STS_ACTION_REROLL ? tr("Once per reward.")
+         : action == STS_ACTION_PIN ? tr("One card at a time.") : NULL;
+}
+
+/* Why it cannot be used now. */
+static const char *slot_blocked(int action) {
+    if (action == STS_ACTION_REROLL && g_settings.action_use == STS_USE_ALWAYS && g_run.rerolled)
+        return tr("Already used on this reward.");
+    if (g_run.times_used[action] && (action == STS_ACTION_BAN || g_settings.action_use != STS_USE_ALWAYS))
+        return tr("Already used in this run.");
+    return tr("Cannot be used on these offers.");
+}
+
+/* What the action under the cursor does and how often, or why it cannot be used, where a card's description
+ * goes. */
+static void add_slot_help(int action) {
+    int usable = can_use_action(action);
+    int at_spaces = !game_is_japanese();
+    const char *text = usable ? slot_help(action) : slot_blocked(action);
+
+    add_wrapped(text, small_font(), 24, OFFER_Y + 236, 270, 17, SLOT_HELP_COLUMNS, at_spaces, 5, COLOR_WHITE);
+    if (usable)
+        add_wrapped(slot_limit(action), small_font(), 24,
+                    OFFER_Y + 236 + 17 * count_wrapped_lines(text, SLOT_HELP_COLUMNS, at_spaces), 270, 17,
+                    SLOT_HELP_COLUMNS, at_spaces, 1, COLOR_WHITE);
 }
 
 /* Below the offers on the left: the description of the card under the cursor, in a slot too, or what the
@@ -1333,8 +1350,7 @@ static void add_offer_text(const sts_offer *offers, int offer_count) {
     sts_offer card;
 
     if (slot >= 0 && !slot_card(slot, &card)) {
-        add_wrapped(slot_help(slot), small_font(), 24, OFFER_Y + 236, 270, 17, 36, !game_is_japanese(), 6,
-                    COLOR_WHITE);
+        add_slot_help(slot);
         return;
     }
     if (slot < 0) {

@@ -466,14 +466,14 @@ int sts_run_pinned_offer(const sts_run *run) {
     return -1;
 }
 
-/* No more of the action for now: in this run, or for a reroll on every reward, on this one. */
+/* No more of the action for now: in this run, or if it is always allowed, until the next reward (a reroll)
+ * or until the pinned card is taken (a pin). */
 static int action_used_up(const sts_run *run, const sts_settings *settings, sts_reward_action action) {
-    sts_action_use use = action == STS_ACTION_SKIP ? settings->skip_use
-                       : action == STS_ACTION_REROLL ? settings->reroll_use : STS_USE_ONCE;
+    sts_action_use use = action == STS_ACTION_BAN ? STS_USE_ONCE : settings->action_use;
 
-    if (use == STS_USE_ALWAYS)
-        return action == STS_ACTION_REROLL && run->rerolled;
-    return use == STS_USE_NEVER || run->times_used[action] > 0;
+    if (use != STS_USE_ALWAYS)
+        return use == STS_USE_NEVER || run->times_used[action] > 0;
+    return action == STS_ACTION_REROLL ? run->rerolled : action == STS_ACTION_PIN && run->pinned.copies > 0;
 }
 
 int sts_run_can_use_action(const sts_run *run, const sts_settings *settings, sts_reward_action action, int index) {
