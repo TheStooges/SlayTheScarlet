@@ -87,9 +87,10 @@ character's progress. Starting over and deleting both need two presses. The deck
 only shows the deck: starting over and starting or stopping the deck are only on the F7 menu, so a
 run's deck stays the same between the games of a set, apart from its offers.
 
-Under the offers are four buttons, each usable once per run: Skip leaves your deck as it is, Reroll
-swaps the offers for other cards, Pin sets one aside to take after a later match, and Ban replaces one
-and keeps it from being offered again. They are not there when the offered card is picked at random.
+Under the offers are four buttons, each usable once per run (the settings can allow Skip and Reroll
+on every reward, or never): Skip leaves your deck as it is, Reroll swaps the offers for other cards,
+Pin sets one aside to take after a later match, and Ban replaces one and keeps it from being offered
+again. They are not there when the offered card is picked at random.
 
 An offer is saved, so closing the game brings back the same cards, not new ones. If the connection
 drops during an offer, the game goes back to the title with the offer still on screen, and the
@@ -156,8 +157,8 @@ Open the mod's menu (Use Card or F7) and choose **Settings**, under the characte
 - **Draft:** a starting deck, and which card types are offered.
 - **Rewards:** whether there are offers at all, when you get one (after every match, only if you
   win, or only if you lose), whether you choose the card that comes in or it is picked at random,
-  what leaves the deck (cards you choose, a type you choose, or random cards), a time limit, and
-  which card types are offered.
+  what leaves the deck (cards you choose, a type you choose, or random cards), how often a reward
+  can be skipped or rerolled, a time limit, and which card types are offered.
 - **Runs:** a set seed, when a run ends (never, or after a number of matches, wins, or losses),
   which deck slot is used, and whether a deck continues after a rule change.
 - **Netplay:** sharing deck changes with your opponent, showing them when spectating, and warning

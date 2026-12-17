@@ -737,7 +737,7 @@ static int runs_equal(const sts_run *first, const sts_run *second) {
         || first->offer_frames != second->offer_frames || first->has_rules != second->has_rules
         || (first->has_rules && !rules_equal(&first->rules, &second->rules))
         || memcmp(first->times_used, second->times_used, sizeof first->times_used) != 0
-        || first->banned_id != second->banned_id
+        || first->rerolled != second->rerolled || first->banned_id != second->banned_id
         || first->pinned.id != second->pinned.id || first->pinned.type != second->pinned.type
         || first->pinned.copies != second->pinned.copies
         || first->history_count != second->history_count || first->history_forgotten != second->history_forgotten)
@@ -925,6 +925,7 @@ static void test_save_text(const sts_run *run) {
         CHECK(loaded.seed_word[0] != 0 && loaded.deck.count > 0 && loaded.pinned.copies == 0);
         for (int action = 0; action < STS_ACTION_COUNT; action++)
             CHECK(!loaded.times_used[action]);
+        CHECK(!loaded.rerolled);
 
         length = drop_line(broken, length - 15, "seed_word ");
         length = sign_as_format(broken, length, sizeof broken, '5');
@@ -1091,6 +1092,7 @@ static void test_history(void) {
     result.rounds_won = 2;
     result.rounds_lost = 1;
     result.opponent = 14;
+    result.tier_roll = 0;
     CHECK(sts_run_begin_reward(&run, &g_db, &settings, &result, &out) == STS_RUN_OK && out == STS_REWARD_OFFERS);
     CHECK(run.history_count == 1 && run.history[0].pending && run.history[0].won == 1);
     CHECK(run.history[0].rounds_won == 2 && run.history[0].rounds_lost == 1 && run.history[0].opponent == 14);
@@ -1722,6 +1724,66 @@ static void test_skip(void) {
     CHECK(run.phase == STS_PHASE_FINISHED && sts_run_validate(&run, &g_db, &settings) == STS_RUN_OK);
 }
 
+/* How often a reward can be skipped is a setting: once per run by default, never, or always. */
+static void test_skip_setting(void) {
+    static sts_run run;
+    static sts_run before;
+    static sts_run loaded;
+    sts_settings settings;
+    sts_settings once;
+    int line = 0;
+
+    CHECK(parse_ini(RANDOM_REMOVAL, &once, &line) == STS_SETTINGS_OK && once.skip_use == STS_USE_ONCE);
+    CHECK(parse_ini(RANDOM_REMOVAL "skip=never\n", &settings, &line) == STS_SETTINGS_OK);
+    run_with_offers(&run, &settings, 4, 21);
+    before = run;
+    CHECK(sts_run_use_action(&run, &g_db, &settings, STS_ACTION_SKIP, 0) == STS_RUN_BAD_ARGUMENT);
+    CHECK(runs_equal(&run, &before) && sts_run_can_use_action(&run, &settings, STS_ACTION_REROLL, 0));
+
+    CHECK(parse_ini(RANDOM_REMOVAL "skip=always\n", &settings, &line) == STS_SETTINGS_OK);
+    run_with_offers(&run, &settings, 4, 21);
+    before = run;
+    for (int skips = 1; skips <= 5; skips++) {
+        CHECK(sts_run_use_action(&run, &g_db, &settings, STS_ACTION_SKIP, 0) == STS_RUN_OK);
+        CHECK(run.times_used[STS_ACTION_SKIP] == skips && decks_equal(&run.deck, &before.deck));
+        CHECK(save_and_load(&run, &loaded) && runs_equal(&run, &loaded));
+        CHECK(sts_run_validate(&loaded, &g_db, &settings) == STS_RUN_OK);
+        next_reward(&run, &settings);
+    }
+
+    /* Skips already made count once the rules allow only one. */
+    CHECK(sts_run_adopt_rules(&run, &g_db, &once) == STS_RUN_OK);
+    CHECK(!sts_run_can_use_action(&run, &once, STS_ACTION_SKIP, 0));
+}
+
+/* So is how often the offers can be rerolled, always being once on every reward. */
+static void test_reroll_setting(void) {
+    static sts_run run;
+    static sts_run loaded;
+    sts_settings settings;
+    int line = 0;
+
+    CHECK(parse_ini(RANDOM_REMOVAL "reroll=never\n", &settings, &line) == STS_SETTINGS_OK);
+    run_with_offers(&run, &settings, 4, 21);
+    CHECK(sts_run_use_action(&run, &g_db, &settings, STS_ACTION_REROLL, 0) == STS_RUN_BAD_ARGUMENT);
+    CHECK(run.times_used[STS_ACTION_REROLL] == 0 && sts_run_can_use_action(&run, &settings, STS_ACTION_SKIP, 0));
+
+    CHECK(parse_ini(RANDOM_REMOVAL "reroll=always\nskip=always\n", &settings, &line) == STS_SETTINGS_OK);
+    run_with_offers(&run, &settings, 4, 21);
+    for (int reward = 1; reward <= 6; reward++) {
+        CHECK(sts_run_use_action(&run, &g_db, &settings, STS_ACTION_REROLL, 0) == STS_RUN_OK);
+        CHECK(run.times_used[STS_ACTION_REROLL] == reward);
+        /* Not twice on one reward, even after a restart. */
+        CHECK(save_and_load(&run, &loaded) && runs_equal(&run, &loaded));
+        CHECK(!sts_run_can_use_action(&loaded, &settings, STS_ACTION_REROLL, 0));
+        if (reward % 2)
+            CHECK(sts_run_reward_pick(&run, &g_db, &settings, 0, NULL) == STS_RUN_OK);
+        else
+            CHECK(sts_run_use_action(&run, &g_db, &settings, STS_ACTION_SKIP, 0) == STS_RUN_OK);
+        next_reward(&run, &settings);
+    }
+}
+
 /* All but the skip on one reward, in every order: the banned card and the one set aside stay off it, and the
  * pinned one comes back with the next. */
 static void test_actions_together(void) {
@@ -1917,6 +1979,8 @@ void test_run_actions(void) {
     test_actions_allowed();
     test_actions_once();
     test_skip();
+    test_skip_setting();
+    test_reroll_setting();
     test_actions_together();
     test_reroll();
     test_ban();

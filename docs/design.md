@@ -44,9 +44,11 @@ Every setting is one row of `g_setting_defs` in `core/settings.c`: its section a
 code-only, a rule (which runs save), or a preference, its kind, its field, and its step range. Parsing,
 the screen, the rules a run saves, and rewriting the file all read that table.
 
-No compatibility before the open beta (by decision, 2026-11-28): a `settings.ini` with settings that
-are gone is refused, and run saves load only in the current format (`RUN_FORMAT_VERSION`). The
-fingerprint hashes every rule, always. Runs may reset between beta versions, and the README says so.
+No compatibility before the open beta (by decision, 2026-11-28): a `settings.ini` with settings that are
+gone is refused, and run saves load only in the current format (`RUN_FORMAT_VERSION`). The fingerprint
+hashes every rule, always, but for `[reward] skip` and `reroll`: added after the open beta began, they
+are hashed only when either is not the default, so that runs from v0.9.2 carry on. Runs may reset
+between beta versions, and the README says so.
 
 Rarity (roadmap item 15, built after v0.6.1): every card has a rarity in `data/rarity.csv` (common,
 uncommon, rare or starter), built into the DLL like `cards.csv`, and the mod refuses to start if a
@@ -150,23 +152,26 @@ the word, as a run loaded from format 5 has none: `seed_word 1 K7Q2-MX9P` or `se
 saves still load, without a word; older ones are refused.
 
 Save format 7 adds, after the `offer_frames` line, an `actions` line: how often the reroll, the pin, the
-ban and the skip were used, then the banned card and the pinned offer, each after a count of 0 or 1:
-`actions 1 1 1 0 1 205 1 13 0 2`. Format 6 saves still load, with none used, and format 5 as before.
+ban and the skip were used, whether the reward on screen was rerolled (0 or 1), then the banned card and
+the pinned offer, each after a count of 0 or 1: `actions 1 1 1 0 0 1 205 1 13 0 2`. Format 6 saves still
+load, with none used, and format 5 as before.
 
 ## Skip, reroll, pin and ban (built 2026-12-16; the skip 2026-12-17, not yet played in game)
 
-By decision (2026-12-17): each once per run, in rewards only (not the draft, which a set seed makes the
-same for everyone), and none with `offer_pick=random`. Several can be used on one reward. One action per
-reward, and limits of each one's own (a reroll once per reward, one card pinned at a time), were tried
-first and dropped. They are always there rather than settings, also by decision: a player who does not
-want them need not use them. So they are not in the fingerprint, and runs from before them get all four.
-The score screen shows which were used.
+By decision (2026-12-17): each once per run (the skip and the reroll by default: see below), in rewards
+only (not the draft, which a set seed makes the same for everyone), and none with `offer_pick=random`.
+Several can be used on one reward. One action per reward, and pins without limit but one card at a time,
+were tried first and dropped. The pin and the ban are always there rather than settings, also by
+decision: a player who does not want them need not use them. So they are not in the fingerprint, and
+runs from before them get all four. The score screen shows which were used.
 
-- Skip: the reward ends with nothing taken and the deck as it was. A pinned card stays pinned, and an
-  owed reward comes up next, as after taking an offer.
-- Reroll: every offer is replaced by other cards of the same tier with the same total of copies, or the
-  nearest they can take, so what the match gave both players (its tier and total) stays shared. The
-  cards replaced come back only if their tier has no others left.
+- Skip: the reward ends with nothing taken and the deck as it was. How often is a rule, `[reward] skip`:
+  `never` (its button is left out, and Reroll moves up), `once_per_run` (the default), or `always`. A
+  pinned card stays pinned, and an owed reward comes up next, as after taking an offer.
+- Reroll: how often is a rule too, `[reward] reroll`, with the same values: `always` is once on every
+  reward, not again and again on one. Every offer is replaced by other cards of the same tier with the
+  same total of copies, or the nearest they can take, so what the match gave both players (its tier and
+  total) stays shared. The cards replaced come back only if their tier has no others left.
 - Ban: the offer is replaced at once, by a card of the same tier and copies, and is not offered again in
   the run. It cannot be undone or moved to another card. Copies already in the deck stay. System cards
   are banned for that run only.

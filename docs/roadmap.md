@@ -523,12 +523,12 @@ from after the draft (20) is mod-only and not yet placed: it needs none of these
 
 17. (idea from the OCE community, 2026-12-15; built 2026-12-16, and played in game; the skip added
    2026-12-17, not yet played) More control over card rewards: skip, reroll, pin and ban. By decision
-   (2026-12-17): each once per run, any of them on the same reward, rewards only, none with
-   `offer_pick=random`, and always there rather than settings, as a player can choose not to use them
-   (if events ask, one switch for all four). After the first try in game they moved from keys of their
-   own to slots under the offers. Only what is offered changes, and offers are local, so nothing is
-   exchanged and it works in compatible mode. How each behaves is in design.md. Open: more uses per run,
-   for long or endless runs.
+   (2026-12-17): each once per run (the skip and the reroll each by a setting: never, once per run by
+   default, or always), any of them on the same reward, rewards only, none with `offer_pick=random`, and
+   the pin and the ban always there rather than settings, as a player can choose not to use them. After
+   the first try in game they moved from keys of their own to slots under the offers. Only what is
+   offered changes, and offers are local, so nothing is exchanged and it works in compatible mode. How
+   each behaves is in design.md. Open: more pins and bans per run, for long or endless runs.
 18. (idea from the OCE community, 2026-12-15; research first, nothing placed) Card chances that depend on
    how the match went: damage dealt or taken, weather, cards used, spirit orbs crushed, and so on. Only
    reads the match, so it cannot desync it, with one catch: Giuroll replays frames on rollback, so a
