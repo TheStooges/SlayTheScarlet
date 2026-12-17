@@ -87,9 +87,13 @@ character's progress. Starting over and deleting both need two presses. The deck
 only shows the deck: starting over and starting or stopping the deck are only on the F7 menu, so a
 run's deck stays the same between the games of a set, apart from its offers.
 
-An offer cannot be skipped. It is saved, so closing the game brings back the same cards, not new
-ones. If the connection drops during an offer, the game goes back to the title with the offer still
-on screen, and the game's network menu appears once you have taken it.
+Under the offers are four buttons, each usable once per run: Skip leaves your deck as it is, Reroll
+swaps the offers for other cards, Pin sets one aside to take after a later match, and Ban replaces one
+and keeps it from being offered again. They are not there when the offered card is picked at random.
+
+An offer is saved, so closing the game brings back the same cards, not new ones. If the connection
+drops during an offer, the game goes back to the title with the offer still on screen, and the
+game's network menu appears once you have taken or skipped it.
 
 Runs are endless unless they are set to end after a number of matches, wins, or losses (up to 20;
 matches count, not rounds). Then the match that ends the run gives no offer: the run ends and shows

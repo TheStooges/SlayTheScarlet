@@ -15,7 +15,7 @@ static int g_last_selected = 0;
 static int g_close_after_deck = 0;
 /* The ban or pin (an sts_reward_action) an offer is being chosen for, or -1. */
 static int g_choosing_for = -1;
-/* Melee was pressed once for a reroll, ban or pin: the second press does it, as none can be undone. */
+/* Melee was pressed once for a skip, reroll, pin or ban: the second press does it, as none can be undone. */
 static int g_action_armed = 0;
 static int g_row_cursor = 0;   /* the offer to go back to from the slots under the offers */
 
@@ -752,11 +752,26 @@ static void take_reward_offer() {
     }
 }
 
-/* ---------- reroll, pin and ban ----------
- * A row of three slots under the offers, one for each action. The cursor is on an offer of the run when
- * it is below the run's offer count, as on every offer screen: the pinned offer, the run's last, counts
- * as on its slot. Any other slot is SLOT_CURSOR of its action. */
+/* ---------- skip, reroll, pin and ban ----------
+ * A slot for each action, in three columns under the offers: skip with reroll below it, pin, and ban.
+ * The cursor is on an offer of the run when it is below the run's offer count, as on every offer screen:
+ * the pinned offer, the run's last, counts as on its slot. Any other slot is SLOT_CURSOR of its action. */
 #define SLOT_CURSOR(action) (STS_OFFER_MAX + (action))
+#define SLOT_COLUMNS 3
+
+static int slot_column(int action) {
+    return action == STS_ACTION_PIN ? 1 : action == STS_ACTION_BAN ? 2 : 0;
+}
+
+/* The top slot of a column. */
+static int slot_in_column(int column) {
+    return column == 1 ? STS_ACTION_PIN : column == 2 ? STS_ACTION_BAN : STS_ACTION_SKIP;
+}
+
+/* A pin and a ban are for one offer, chosen first. */
+static int action_needs_offer(int action) {
+    return action == STS_ACTION_PIN || action == STS_ACTION_BAN;
+}
 
 /* Shown for a reward the player chooses from, and while the roulette picks for one whose time ran out. */
 static int slots_shown() {
@@ -812,10 +827,12 @@ static int slot_card(int action, sts_offer *card) {
     return card->copies > 0;
 }
 
-/* Does it, to the offer under the cursor for a ban or a pin, and goes back to the offers. */
+/* Does it, to the offer under the cursor for a ban or a pin, and goes back to the offers, or on from the
+ * reward after a skip. */
 static void use_action(int action) {
-    static const char *const names[STS_ACTION_COUNT] = { "reroll", "pin", "ban" };
-    int index = action == STS_ACTION_REROLL ? 0 : g_cursor;
+    static const char *const names[STS_ACTION_COUNT] = { "reroll", "pin", "ban", "skip" };
+    int index = action_needs_offer(action) ? g_cursor : 0;
+    sts_deck before = g_run.deck;
     unsigned card = g_run.offers[index].id;
     sts_run_status status = sts_run_use_action(&g_run, &g_db, &g_settings, (sts_reward_action)action, index);
 
@@ -828,11 +845,15 @@ static void use_action(int action) {
         return;
     }
     g_error[0] = 0;
-    if (action == STS_ACTION_REROLL) {
-        slog("reroll used");
+    if (!action_needs_offer(action)) {
+        slog("%s used", names[action]);
     } else {
         slog("%s used on card %u", names[action], card);
         g_row_cursor = g_cursor;   /* stays where the offer was chosen */
+    }
+    if (action == STS_ACTION_SKIP) {
+        after_reward_taken(&before, 0);
+        return;
     }
     /* Saved before the new offers show, so a restart does not give the action back. */
     save_run();
@@ -851,13 +872,13 @@ static void press_action(int action) {
     g_dirty = 1;
 }
 
-/* The confirm button on a slot: takes the pinned offer, rerolls, or goes to choose what to ban or pin. */
+/* The confirm button on a slot: takes the pinned offer, skips or rerolls, or goes to choose what to ban or pin. */
 static void confirm_slot(int action) {
     if (g_cursor < g_run.offer_count) {
         take_reward_offer();
     } else if (!can_use_action(action)) {
         SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CANCEL);
-    } else if (action == STS_ACTION_REROLL) {
+    } else if (!action_needs_offer(action)) {
         press_action(action);
     } else {
         g_choosing_for = action;
@@ -866,25 +887,36 @@ static void confirm_slot(int action) {
     }
 }
 
-/* Up and down go between the offers and the slots, to the slot nearest the offer. */
-static void move_between_rows() {
+/* Up and down go between the offers and the slots, to the column nearest the offer, and between the skip
+ * and the reroll below it. */
+static void move_between_rows(screen_event event) {
     int count = offers_in_row(g_run.offer_count);
+    int slot = slot_under_cursor();
 
-    if (!slots_shown() || g_choosing_for >= 0 || count == 0)
+    if (!slots_shown() || g_choosing_for >= 0)
         return;
-    if (slot_under_cursor() >= 0) {
+    if (slot < 0) {
+        int action = slot_in_column((2 * g_cursor + 1) * SLOT_COLUMNS / (2 * count));
+
+        g_row_cursor = g_cursor;
+        /* Up wraps round to the bottom. */
+        move_to_slot(action == STS_ACTION_SKIP && event == EV_UP ? STS_ACTION_REROLL : action);
+    } else if (slot == STS_ACTION_SKIP && event == EV_DOWN) {
+        move_to_slot(STS_ACTION_REROLL);
+    } else if (slot == STS_ACTION_REROLL && event == EV_UP) {
+        move_to_slot(STS_ACTION_SKIP);
+    } else if (count > 0) {
         move_to_row();
     } else {
-        g_row_cursor = g_cursor;
-        move_to_slot((2 * g_cursor + 1) * STS_ACTION_COUNT / (2 * count));
+        return;
     }
     SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_MOVE);
 }
 
 static void move_along_slots(screen_event event) {
-    int step = event == EV_RIGHT ? 1 : STS_ACTION_COUNT - 1;
+    int step = event == EV_RIGHT ? 1 : SLOT_COLUMNS - 1;
 
-    move_to_slot((slot_under_cursor() + step) % STS_ACTION_COUNT);
+    move_to_slot(slot_in_column((slot_column(slot_under_cursor()) + step) % SLOT_COLUMNS));
     SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_MOVE);
 }
 
@@ -902,7 +934,7 @@ static void back_to_offers() {
     SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CANCEL);
 }
 
-/* There is no way out of a reward except taking one: it is saved, so a restart comes
+/* There is no way out of a reward except taking one or skipping it: it is saved, so a restart comes
  * back to the same offers. */
 static void on_reward_event(screen_event event) {
     int slot = slot_under_cursor();
@@ -926,7 +958,7 @@ static void on_reward_event(screen_event event) {
         break;
     case EV_UP:
     case EV_DOWN:
-        move_between_rows();
+        move_between_rows(event);
         break;
     case EV_CONFIRM:
         if (g_choosing_for >= 0)
@@ -1121,7 +1153,7 @@ static int offer_x(int wau, int count) {
     return (SCREEN_W - total) / 2 + wau * (OFFER_W + OFFER_GAP);
 }
 
-/* The reroll, pin and ban, under the offers beside the description: a button with its name, which grows
+/* The skip, reroll, pin and ban, under the offers beside the description: a button with its name, which grows
  * to hold a card at its own size. The last ends where a full row of offers does, and stays there when
  * the row is shorter, as after a pin. */
 #define SLOT_W 80
@@ -1135,7 +1167,11 @@ static int offer_x(int wau, int count) {
 static int slot_x(int action) {
     int right = offer_x(OFFERS_ON_SCREEN - 1, OFFERS_ON_SCREEN) + OFFER_W;
 
-    return right - (STS_ACTION_COUNT - action) * (SLOT_W + SLOT_GAP) + SLOT_GAP;
+    return right - (SLOT_COLUMNS - slot_column(action)) * (SLOT_W + SLOT_GAP) + SLOT_GAP;
+}
+
+static int slot_y(int action) {
+    return action == STS_ACTION_REROLL ? SLOT_Y + SLOT_EMPTY_H + SLOT_GAP : SLOT_Y;
 }
 
 static Sprite g_slot_art[STS_ACTION_COUNT];
@@ -1229,11 +1265,12 @@ static void add_slot(int action) {
     sts_offer card;
     int has_card = slot_card(action, &card);
     int usable = can_use_action(action) || (action == STS_ACTION_PIN && sts_run_pinned_offer(&g_run) >= 0);
-    const char *name = action == STS_ACTION_REROLL ? tr("Reroll")
+    const char *name = action == STS_ACTION_SKIP ? tr("Skip")
+                     : action == STS_ACTION_REROLL ? tr("Reroll")
                      : action == STS_ACTION_BAN ? (has_card ? tr("Banned") : tr("Ban"))
                      : (has_card ? tr("Pinned") : tr("Pin"));
 
-    add_label_centered(name, small_font(), slot_x(action) + SLOT_W / 2, SLOT_Y + 4, SLOT_W, 20,
+    add_label_centered(name, small_font(), slot_x(action) + SLOT_W / 2, slot_y(action) + 4, SLOT_W, 20,
                        usable ? COLOR_WHITE : COLOR_GREY);
     g_has_slot_art[action] = has_card
         && load_card_sprite(&g_slot_art[action], g_run.character, card.id, 0, SLOT_CARD_Y, 1);
@@ -1253,15 +1290,16 @@ static void add_slot(int action) {
 
 /* What the action under the cursor does, or why it cannot be used, where a card's description goes. */
 static const char *slot_help(int action) {
-    if (action == STS_ACTION_REROLL && g_run.rerolled)
-        return tr("Already used on this reward.");
+    if (g_run.times_used[action])
+        return tr("Already used in this run.");
     if (!can_use_action(action))
         return tr("Cannot be used on these offers.");
     switch (action) {
-    case STS_ACTION_REROLL: return tr("Replace these offers with other cards of the same tier. Once per reward.");
+    case STS_ACTION_SKIP:   return tr("Take none of these offers and keep your deck as it is. Once per run.");
+    case STS_ACTION_REROLL: return tr("Replace these offers with other cards of the same tier. Once per run.");
     case STS_ACTION_BAN:
         return tr("Replace one offer with another card, and never see it again in this run. Once per run.");
-    default:                return tr("Set one offer aside to take after a later match. One card at a time.");
+    default:                return tr("Set one offer aside to take after a later match. Once per run.");
     }
 }
 
@@ -1313,6 +1351,8 @@ static void add_reward_prompts() {
                                    ? tr("Press %s again to ban this card for the rest of the run.")
                              : g_choosing_for == STS_ACTION_PIN
                                    ? tr("Press %s again to pin this card for later rewards.")
+                             : slot == STS_ACTION_SKIP
+                                   ? tr("Press %s again to skip this reward.")
                                    : tr("Press %s again to reroll these offers.");
 
         format_text(line, question, BUTTON_A);
@@ -1621,7 +1661,7 @@ static void draw_offer(const sts_offer *offer, int position, int offer_count, in
     g_art[position].draw();
 }
 
-/* A reroll, pin or ban: its box, and the card in it with its rarity's outline.
+/* A skip, reroll, pin or ban: its box, and the card in it with its rarity's outline.
  * While an offer is being chosen for it, its box stays lit, a little dimmer than under the cursor. */
 static void draw_slot(int action, int rarity) {
     sts_offer card;
@@ -1631,11 +1671,11 @@ static void draw_slot(int action, int rarity) {
     int height = has_card ? SLOT_CARD_H : SLOT_EMPTY_H;
 
     if (action == slot_under_cursor())
-        draw_cursor_box(slot_x(action), SLOT_Y, SLOT_W, height);
+        draw_cursor_box(slot_x(action), slot_y(action), SLOT_W, height);
     else if (action == g_choosing_for)
-        draw_box(slot_x(action), SLOT_Y, SLOT_W, height, SLOT_CHOOSING_FILL, CURSOR_BORDER);
+        draw_box(slot_x(action), slot_y(action), SLOT_W, height, SLOT_CHOOSING_FILL, CURSOR_BORDER);
     else
-        draw_box(slot_x(action), SLOT_Y, SLOT_W, height, 0x40FFFFFFu, 0x80FFFFFFu);
+        draw_box(slot_x(action), slot_y(action), SLOT_W, height, 0x40FFFFFFu, 0x80FFFFFFu);
     if (g_has_slot_art[action]) {
         draw_box_around(sprite, 1, sprite->getPosition().x, SLOT_CARD_Y, 0,
                         rarity && entry ? rarity_border(sts_card_tier(entry)) : 0x80FFFFFFu, 0);

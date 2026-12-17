@@ -737,7 +737,7 @@ static int runs_equal(const sts_run *first, const sts_run *second) {
         || first->offer_frames != second->offer_frames || first->has_rules != second->has_rules
         || (first->has_rules && !rules_equal(&first->rules, &second->rules))
         || memcmp(first->times_used, second->times_used, sizeof first->times_used) != 0
-        || first->rerolled != second->rerolled || first->banned_id != second->banned_id
+        || first->banned_id != second->banned_id
         || first->pinned.id != second->pinned.id || first->pinned.type != second->pinned.type
         || first->pinned.copies != second->pinned.copies
         || first->history_count != second->history_count || first->history_forgotten != second->history_forgotten)
@@ -925,7 +925,6 @@ static void test_save_text(const sts_run *run) {
         CHECK(loaded.seed_word[0] != 0 && loaded.deck.count > 0 && loaded.pinned.copies == 0);
         for (int action = 0; action < STS_ACTION_COUNT; action++)
             CHECK(!loaded.times_used[action]);
-        CHECK(!loaded.rerolled);
 
         length = drop_line(broken, length - 15, "seed_word ");
         length = sign_as_format(broken, length, sizeof broken, '5');
@@ -1576,7 +1575,7 @@ void test_run_save(void) {
     test_save_files(&run);
 }
 
-/* ---------- reroll, ban and pin ---------- */
+/* ---------- reroll, pin, ban and skip ---------- */
 
 #define RANDOM_REMOVAL "[reward]\nreplacement=random\n"
 
@@ -1628,8 +1627,9 @@ static void test_actions_allowed(void) {
 
     sts_settings_defaults(&settings);
     run_with_offers(&run, &settings, 3, 5);
-    CHECK(sts_run_can_use_action(&run, &settings, STS_ACTION_REROLL, -1));
-    for (int action = STS_ACTION_PIN; action < STS_ACTION_COUNT; action++) {
+    CHECK(sts_run_can_use_action(&run, &settings, STS_ACTION_REROLL, -1)
+          && sts_run_can_use_action(&run, &settings, STS_ACTION_SKIP, -1));
+    for (int action = STS_ACTION_PIN; action <= STS_ACTION_BAN; action++) {
         CHECK(sts_run_can_use_action(&run, &settings, (sts_reward_action)action, 0));
         CHECK(!sts_run_can_use_action(&run, &settings, (sts_reward_action)action, -1)
               && !sts_run_can_use_action(&run, &settings, (sts_reward_action)action, run.offer_count));
@@ -1652,8 +1652,8 @@ static void test_actions_allowed(void) {
     CHECK(runs_equal(&run, &before));
 }
 
-/* A reroll once per reward, a pin once the last pinned card is taken, and a ban once per run. */
-static void test_actions_again(void) {
+/* Each once per run, on one reward or spread over several. */
+static void test_actions_once(void) {
     static sts_run run;
     static sts_run loaded;
     sts_settings settings;
@@ -1661,32 +1661,22 @@ static void test_actions_again(void) {
 
     CHECK(parse_ini(RANDOM_REMOVAL, &settings, &line) == STS_SETTINGS_OK);
     run_with_offers(&run, &settings, 6, 11);
-    for (int reward = 1; reward <= 6; reward++) {
-        int first = reward == 1;
-
-        CHECK(sts_run_use_action(&run, &g_db, &settings, STS_ACTION_REROLL, 0) == STS_RUN_OK);
-        CHECK(sts_run_use_action(&run, &g_db, &settings, STS_ACTION_PIN, 0) == STS_RUN_OK);
-        CHECK(sts_run_can_use_action(&run, &settings, STS_ACTION_BAN, 0) == first);
-        if (first)
-            CHECK(sts_run_use_action(&run, &g_db, &settings, STS_ACTION_BAN, 0) == STS_RUN_OK);
-        CHECK(run.times_used[STS_ACTION_REROLL] == 2 * reward - 1 && run.times_used[STS_ACTION_PIN] == reward
-              && run.times_used[STS_ACTION_BAN] == 1);
+    for (int used = 0; used < STS_ACTION_COUNT; used++) {
+        CHECK(sts_run_use_action(&run, &g_db, &settings, (sts_reward_action)used, 0) == STS_RUN_OK);
         CHECK(sts_run_validate(&run, &g_db, &settings) == STS_RUN_OK);
-        /* A restart gives none of them back. */
+        /* A restart does not give it back. */
         CHECK(save_and_load(&run, &loaded) && runs_equal(&run, &loaded));
+        run = loaded;
+        /* Taking the pinned card does not allow another pin. Skipping has ended the reward by itself. */
+        if (used != STS_ACTION_SKIP) {
+            int pinned = sts_run_pinned_offer(&run);
+            CHECK(sts_run_reward_pick(&run, &g_db, &settings, pinned >= 0 ? pinned : 0, NULL) == STS_RUN_OK);
+        }
+        next_reward(&run, &settings);
         for (int action = 0; action < STS_ACTION_COUNT; action++)
-            CHECK(!sts_run_can_use_action(&loaded, &settings, (sts_reward_action)action, 0));
-        CHECK(sts_run_reward_pick(&run, &g_db, &settings, 0, NULL) == STS_RUN_OK);
-
-        /* The next reward can be rerolled, but with the card still pinned no other can be. */
-        next_reward(&run, &settings);
-        CHECK(sts_run_use_action(&run, &g_db, &settings, STS_ACTION_REROLL, 0) == STS_RUN_OK);
-        CHECK(!sts_run_can_use_action(&run, &settings, STS_ACTION_PIN, 0));
-        CHECK(!sts_run_can_use_action(&run, &settings, STS_ACTION_BAN, 0));
-        CHECK(sts_run_reward_pick(&run, &g_db, &settings, sts_run_pinned_offer(&run), NULL) == STS_RUN_OK);
-        next_reward(&run, &settings);
-        CHECK(sts_run_can_use_action(&run, &settings, STS_ACTION_PIN, 0));
+            CHECK(sts_run_can_use_action(&run, &settings, (sts_reward_action)action, 0) == (action > used));
     }
+    CHECK(run.pinned.copies == 0);
 
     /* A new run has them all again. */
     run_with_offers(&run, &settings, 6, 12);
@@ -1694,10 +1684,48 @@ static void test_actions_again(void) {
         CHECK(sts_run_can_use_action(&run, &settings, (sts_reward_action)action, 0));
 }
 
-/* All three on one reward, in every order: the banned card and the one set aside stay off it, and the
+/* A skip ends the reward with the deck as it was, and goes on as taking one does. */
+static void test_skip(void) {
+    static sts_run run;
+    static sts_run before;
+    sts_settings settings;
+    sts_reward_outcome out;
+    int line = 0;
+
+    CHECK(parse_ini(RANDOM_REMOVAL, &settings, &line) == STS_SETTINGS_OK);
+    run_with_offers(&run, &settings, 4, 21);
+    CHECK(sts_run_use_action(&run, &g_db, &settings, STS_ACTION_PIN, 0) == STS_RUN_OK);
+    before = run;
+    CHECK(sts_run_use_action(&run, &g_db, &settings, STS_ACTION_SKIP, -1) == STS_RUN_OK);
+    CHECK(run.phase == STS_PHASE_READY && run.offer_count == 0 && run.offer_frames == 0);
+    CHECK(decks_equal(&run.deck, &before.deck) && run.times_used[STS_ACTION_SKIP] == 1);
+    CHECK(run.history_count == 1 && !run.history[0].pending && run.history[0].added_count == 0
+          && run.history[0].removed_count == 0);
+    CHECK(sts_run_validate(&run, &g_db, &settings) == STS_RUN_OK);
+    /* The pinned card waits for the next reward. */
+    next_reward(&run, &settings);
+    CHECK(sts_run_pinned_offer(&run) == 3 && run.pinned.id == before.pinned.id);
+
+    /* An owed reward comes up after it. */
+    run_with_offers(&run, &settings, 4, 22);
+    CHECK(begin_reward(&run, &g_db, &settings, 0, &out) == STS_RUN_OK && run.owed_count == 1);
+    CHECK(sts_run_use_action(&run, &g_db, &settings, STS_ACTION_SKIP, 0) == STS_RUN_OK);
+    CHECK(run.phase == STS_PHASE_REWARD && run.owed_count == 0 && run.offer_count == 3);
+    CHECK(!run.history[0].pending && run.history[1].pending);
+    CHECK(!sts_run_can_use_action(&run, &settings, STS_ACTION_SKIP, 0));
+
+    /* So does the end of the run. */
+    CHECK(parse_ini(RANDOM_REMOVAL "[run]\nends=matches\nends_after=2\n", &settings, &line) == STS_SETTINGS_OK);
+    run_with_offers(&run, &settings, 4, 23);
+    CHECK(begin_reward(&run, &g_db, &settings, 1, &out) == STS_RUN_OK && run.owed_count == 1);
+    CHECK(sts_run_use_action(&run, &g_db, &settings, STS_ACTION_SKIP, 0) == STS_RUN_OK);
+    CHECK(run.phase == STS_PHASE_FINISHED && sts_run_validate(&run, &g_db, &settings) == STS_RUN_OK);
+}
+
+/* All but the skip on one reward, in every order: the banned card and the one set aside stay off it, and the
  * pinned one comes back with the next. */
 static void test_actions_together(void) {
-    static const sts_reward_action orders[6][STS_ACTION_COUNT] = {
+    static const sts_reward_action orders[6][3] = {
         { STS_ACTION_REROLL, STS_ACTION_BAN, STS_ACTION_PIN }, { STS_ACTION_REROLL, STS_ACTION_PIN, STS_ACTION_BAN },
         { STS_ACTION_BAN, STS_ACTION_REROLL, STS_ACTION_PIN }, { STS_ACTION_BAN, STS_ACTION_PIN, STS_ACTION_REROLL },
         { STS_ACTION_PIN, STS_ACTION_REROLL, STS_ACTION_BAN }, { STS_ACTION_PIN, STS_ACTION_BAN, STS_ACTION_REROLL }
@@ -1712,7 +1740,7 @@ static void test_actions_together(void) {
         run_with_offers(&run, &settings, seed % STS_NUM_CHARACTERS, (uint64_t)seed);
         int tier = tier_of_offer(&run, 0);
 
-        for (int step = 0; step < STS_ACTION_COUNT; step++) {
+        for (int step = 0; step < 3; step++) {
             CHECK_EACH(sts_run_use_action(&run, &g_db, &settings, orders[seed % 6][step], 1) == STS_RUN_OK);
             CHECK_EACH(sts_run_validate(&run, &g_db, &settings) == STS_RUN_OK);
             CHECK_EACH(run.offer_count == (run.pinned.copies > 0 ? 2 : 3));
@@ -1887,7 +1915,8 @@ static void test_pin(void) {
 
 void test_run_actions(void) {
     test_actions_allowed();
-    test_actions_again();
+    test_actions_once();
+    test_skip();
     test_actions_together();
     test_reroll();
     test_ban();

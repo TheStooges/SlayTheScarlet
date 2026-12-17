@@ -149,21 +149,21 @@ seed is made from the word either way, the same hash as a set seed). The line ho
 the word, as a run loaded from format 5 has none: `seed_word 1 K7Q2-MX9P` or `seed_word 0`. Format 5
 saves still load, without a word; older ones are refused.
 
-Save format 7 adds, after the `offer_frames` line, an `actions` line: how often the reroll, the pin and
-the ban were used, whether the reward on screen was rerolled (0 or 1), then the banned card and the
-pinned offer, each after a count of 0 or 1: `actions 3 1 1 0 1 205 1 13 0 2`. Format 6 saves still load,
-with none used, and format 5 as before.
+Save format 7 adds, after the `offer_frames` line, an `actions` line: how often the reroll, the pin, the
+ban and the skip were used, then the banned card and the pinned offer, each after a count of 0 or 1:
+`actions 1 1 1 0 1 205 1 13 0 2`. Format 6 saves still load, with none used, and format 5 as before.
 
-## Reroll, pin and ban (built 2026-12-16, played in game)
+## Skip, reroll, pin and ban (built 2026-12-16; the skip 2026-12-17, not yet played in game)
 
-By decision (2026-12-16): in rewards only (not the draft, which a set seed makes the same for everyone),
-and none with `offer_pick=random`. How each works is its limit, so there is none per run on top (tried
-first, as was one action per reward, and both dropped as needless): a reroll once per reward, one card
-pinned at a time, and one card banned per run. Several can be used on one reward. They are always there
-rather than settings, also by decision: a player who does not want them need not use them. So they are
-not in the fingerprint, and runs from before them get all three. The score screen shows how often each
-was used.
+By decision (2026-12-17): each once per run, in rewards only (not the draft, which a set seed makes the
+same for everyone), and none with `offer_pick=random`. Several can be used on one reward. One action per
+reward, and limits of each one's own (a reroll once per reward, one card pinned at a time), were tried
+first and dropped. They are always there rather than settings, also by decision: a player who does not
+want them need not use them. So they are not in the fingerprint, and runs from before them get all four.
+The score screen shows which were used.
 
+- Skip: the reward ends with nothing taken and the deck as it was. A pinned card stays pinned, and an
+  owed reward comes up next, as after taking an offer.
 - Reroll: every offer is replaced by other cards of the same tier with the same total of copies, or the
   nearest they can take, so what the match gave both players (its tier and total) stays shared. The
   cards replaced come back only if their tier has no others left.
@@ -171,22 +171,22 @@ was used.
   the run. It cannot be undone or moved to another card. Copies already in the deck stay. System cards
   are banned for that run only.
 - Pin: the offer leaves the screen and one of the others is taken as usual. From the next reward on it
-  is an extra offer, the last one, until taken, which uses up that reward and lets another be pinned. It
-  keeps its copy count; a reward where fewer fit shows that many, and one where none fit leaves it out.
-  It can be of another tier than the rest, so the two players' rewards can then differ. The only offer
-  cannot be pinned.
+  is an extra offer, the last one, until taken, which uses up that reward. It keeps its copy count; a
+  reward where fewer fit shows that many, and one where none fit leaves it out. It can be of another
+  tier than the rest, so the two players' rewards can then differ. The only offer cannot be pinned.
 
 Neither the time limit nor the pinned offer is touched by a reroll or a ban. The new offers come from the
 run's saved random state and are saved before they show, so a restart gives nothing back.
 
-On screen they are three slots under the offers, at the lower right, which the cursor must move to: as
-keys of their own, tried first, they were too easy to press by accident. Melee on Reroll rerolls; on Ban
-or Pin it goes back to the offers to choose one, with the slot still lit, and Weak Shot gives up
-choosing. Each needs a second press of Melee to confirm, as none can be undone. A slot is a small button
-until it holds a card. The banned and the pinned card show in theirs, small, with their rarity's
-outline, and their description at the lower left when the cursor is on them. The pinned card is taken
-from its slot, so the offers themselves stay three side by side. It is dark while it cannot be taken: on
-the reward it was pinned from, or when no copy fits the deck.
+On screen they are slots in three columns under the offers, at the lower right (skip with reroll below
+it, pin, ban), which the cursor must move to: as keys of their own, tried first, they were too easy to
+press by accident. Melee on Skip or Reroll does it; on Ban or Pin it goes back to the offers to choose
+one, with the slot still lit, and Weak Shot gives up choosing. Each needs a second press of Melee to
+confirm, as none can be undone. A slot is a small button until it holds a card. The banned and the
+pinned card show in theirs, small, with their rarity's outline, and their description at the lower left
+when the cursor is on them. The pinned card is taken from its slot, so the offers themselves stay three
+side by side. It is dark while it cannot be taken: on the reward it was pinned from, or when no copy
+fits the deck.
 
 ## Player 2, in local VS (built for v0.5, not yet played in game)
 

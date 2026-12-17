@@ -40,13 +40,14 @@ typedef struct {
 /* A match's tier roll from the seed its GAME_MATCH carries, which both machines have. */
 uint32_t sts_match_tier_roll(uint32_t match_seed);
 
-/* What a player may do to a reward's offers before taking one, several on the same reward if they like.
- * In the order of their slots on screen. Not settings, by decision (2026-12-16): a player who does not
- * want them need not use them. */
+/* What a player may do to a reward's offers instead of just taking one: each once per run, several on
+ * the same reward if they like. A save lists them in this order. Not settings, by decision (2026-12-16):
+ * a player who does not want them need not use them. */
 typedef enum {
-    STS_ACTION_REROLL,  /* other offers come in place of these: once per reward */
-    STS_ACTION_PIN,     /* an offer is set aside, and comes back beside later rewards' until taken: one at a time */
-    STS_ACTION_BAN,     /* a card is never offered again in this run; another takes its place: once per run */
+    STS_ACTION_REROLL,  /* other offers come in place of these */
+    STS_ACTION_PIN,     /* an offer is set aside, and comes back beside later rewards' until taken */
+    STS_ACTION_BAN,     /* a card is never offered again in this run; another takes its place */
+    STS_ACTION_SKIP,    /* the reward ends with nothing taken and the deck as it was */
     STS_ACTION_COUNT
 } sts_reward_action;
 
@@ -94,7 +95,6 @@ typedef struct {
     int restarts;           /* how many times this character's run was started over before this one */
     int offer_frames;       /* frames spent on the offers on screen; the mod counts, the core resets */
     int times_used[STS_ACTION_COUNT];   /* by sts_reward_action: how often in this run */
-    int rerolled;           /* the reward on screen was, so not again until the next */
     uint16_t banned_id;     /* only once BAN is used */
     /* The offer set aside: copies is 0 without one. Later rewards have it as their last offer, with
      * fewer copies if not all fit; here it keeps its own count. */
@@ -169,15 +169,17 @@ sts_run_status sts_run_begin_reward(sts_run *run, const sts_card_db *db, const s
  * last. Matches owed after it do not count yet. */
 int sts_run_progress(const sts_run *run, const sts_settings *settings);
 
-/* 1 if the action can be used now, on offer `index` (REROLL is about them all and ignores it): offers
- * wait after a match for the player to choose from (not offer_pick random), these were not rerolled
- * already, no card is banned (for BAN) or still pinned (for PIN). The pinned offer cannot be banned, and
- * the only offer cannot be pinned, as one must be left to take. */
+/* 1 if the action can be used now, on offer `index` (REROLL and SKIP are about them all and ignore it): offers
+ * wait after a match for the player to choose from (not offer_pick random), and it was not used
+ * in this run. The pinned offer cannot be banned, and the only offer cannot be pinned, as one must be
+ * left to take. */
 int sts_run_can_use_action(const sts_run *run, const sts_settings *settings, sts_reward_action action, int index);
 
 /* Uses it. New offers keep the tier and the total of copies of the ones they replace, so what the
  * match gave its two players stays the same, and come from the run's random state. A reroll leaves
- * the pinned offer alone. On an error nothing changes. */
+ * the pinned offer alone. SKIP ends the reward as sts_run_reward_pick does, so the run may be READY, in
+ * REWARD with an owed reward's offers, or FINISHED; a pinned card stays pinned. On an error nothing
+ * changes. */
 sts_run_status sts_run_use_action(sts_run *run, const sts_card_db *db, const sts_settings *settings,
                                   sts_reward_action action, int index);
 
