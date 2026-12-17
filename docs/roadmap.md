@@ -344,12 +344,19 @@ the draft (20) is mod-only and not yet placed: it needs none of these, so it can
    typed in like the seed or stepped. Matches count, not rounds. The run keeps totals of matches
    won and rounds, since a run ending after wins or losses can outlast its history of 100; the
    score screen uses them.
-   Open: a fifth way, a tournament ("Waunament"). Events follow a strict format, usually double
+   Built (2026-12-17, not yet played in game): ending after sets, and the setting split in three: `ends`
+   (endless, matches, sets), `ends_count` (all, won, lost) and `ends_after`. By decision a set has no
+   length: it is the matches against one opponent until they disconnect, and the player is asked before
+   the last one ends the run (`design.md`, Sets). Endless stays the default. To check in game: that the
+   title sees each kind of disconnect, reconnecting by both the network menu and InGameHostlist, the
+   opponent's name on both sides, and the settings rows and new screen in both languages.
+   Open: a fifth way, a tournament ("Waunament"). Ending after 2 sets lost now covers most of it; what
+   follows is what was thought before sets were built, where they differ. Events follow a strict format, usually double
    elimination, first to 2, with grand finals first to 3 and a bracket reset first to 2. The run
    would count sets rather than matches, and end after 2 lost sets. To be designed before building.
    Thinking so far (2026-11-30):
-   - A set is the matches against one opponent, known by their profile name (`profile1name`, which
-     the history already keeps). It is decided once either player has won 2 matches (3 in grand
+   - A set is the matches against one opponent, known by their profile name (`profile1name`; the
+     run's save keeps it for the set being played, while the history has only the character). It is decided once either player has won 2 matches (3 in grand
      finals), and the next match against that name starts a new set, so meeting twice (winners,
      then losers) needs nothing more. A match that drops part way has no result and already does
      not count, so a set's score stays right.

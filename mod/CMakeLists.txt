@@ -39,6 +39,7 @@ add_library(SlayTheScarlet MODULE
   screens/score_screen.cpp
   screens/screen.cpp
   screens/screen_draw.cpp
+  screens/set_screen.cpp
   screens/settings_screen.cpp
   net/netlog.cpp
   net/peers.cpp

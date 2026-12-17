@@ -80,8 +80,14 @@ static const named_value g_time_limits[] = {
     {"false", 0}, {"true", STS_TIME_LIMIT_ON}, {NULL, 0}
 };
 static const named_value g_run_ends[] = {
-    {"endless", STS_RUN_ENDS_NEVER}, {"matches", STS_RUN_ENDS_MATCHES}, {"wins", STS_RUN_ENDS_WINS},
-    {"losses", STS_RUN_ENDS_LOSSES}, {NULL, 0}
+    {"endless", STS_RUN_ENDS_NEVER}, {"matches", STS_RUN_ENDS_MATCHES}, {"sets", STS_RUN_ENDS_SETS}, {NULL, 0}
+};
+static const named_value g_run_counts[] = {
+    {"all", STS_RUN_COUNTS_ALL}, {"won", STS_RUN_COUNTS_WON}, {"lost", STS_RUN_COUNTS_LOST}, {NULL, 0}
+};
+/* Values [run] ends had up to v0.9.2, which still load: ends=matches, with this ends_count. */
+static const named_value g_old_run_ends[] = {
+    {"wins", STS_RUN_COUNTS_WON}, {"losses", STS_RUN_COUNTS_LOST}, {NULL, 0}
 };
 static const named_value g_bool[] = {
     {"false", 0}, {"true", 1}, {NULL, 0}
@@ -179,6 +185,7 @@ void sts_settings_defaults(sts_settings *settings) {
     settings->allow_rule_changes = 0;
     settings->run_deck = 1;
     settings->run_ends = STS_RUN_ENDS_NEVER;
+    settings->run_ends_count = STS_RUN_COUNTS_ALL;
     settings->run_ends_after = STS_RUN_ENDS_AFTER_DEFAULT;
     settings->draft_show_deck = 1;
     settings->reward_roulette = 1;
@@ -289,6 +296,7 @@ static const setting_def g_setting_defs[] = {
     BOOL_SETTING("netplay", "spectator_changes", USE_PREFERENCE, spectator_changes),
     BOOL_SETTING("netplay", "rule_warnings", USE_PREFERENCE, rule_warnings),
     NAMED_SETTING("run", "ends", USE_RULE, run_ends, g_run_ends),
+    NAMED_SETTING("run", "ends_count", USE_RULE, run_ends_count, g_run_counts),
     INT_SETTING("run", "ends_after", USE_RULE, run_ends_after, 1, STS_RUN_ENDS_AFTER_MAX),
     {"run", "seed", USE_RULE, KIND_SEED, FIELD(seed), NULL, 0, 0, 1, NO_FIELD, NO_FIELD},
     BOOL_SETTING("run", "allow_rule_changes", USE_PREFERENCE, allow_rule_changes),
@@ -466,12 +474,22 @@ static void format_value(const setting_ref *ref, char *out, size_t size) {
         snprintf(out, size, "%s", text);
 }
 
+static int is_run_ends(const char *section, const char *key) {
+    return strcmp(section, "run") == 0 && strcmp(key, "ends") == 0;
+}
+
 /* Returns -1 for an unknown key, else success (1) or a bad value (0). */
 static int set_key(sts_settings *settings, const char *section, const char *key, const char *value) {
     setting_ref ref;
+    int count;
 
     if (!find_setting_to_change(settings, section, key, &ref))
         return -1;
+    if (is_run_ends(section, key) && find_named(value, g_old_run_ends, &count)) {
+        settings->run_ends = STS_RUN_ENDS_MATCHES;
+        settings->run_ends_count = (sts_run_counts)count;
+        return 1;
+    }
     return set_from_text(&ref, value);
 }
 
@@ -787,6 +805,16 @@ static uint32_t hash_starter_list(uint32_t hash, const sts_starter_list *list) {
     return hash;
 }
 
+/* When a run ends and what counts, as one number: 0 for never, then matches (all, won, lost) and sets
+ * (the same). The first four are what v0.9.2 hashed, so runs from then keep their fingerprint. */
+static int hashed_run_ends(const sts_settings *settings) {
+    switch (settings->run_ends) {
+    case STS_RUN_ENDS_MATCHES: return 1 + (int)settings->run_ends_count;
+    case STS_RUN_ENDS_SETS:    return 4 + (int)settings->run_ends_count;
+    default:                   return 0;
+    }
+}
+
 uint32_t sts_settings_hash(const sts_settings *settings) {
     uint32_t hash = STS_FNV_START;
 
@@ -803,7 +831,7 @@ uint32_t sts_settings_hash(const sts_settings *settings) {
         hash = hash_starter_list(hash, &settings->starter[character]);
     hash = hash_int(hash, settings->random_chance);
     hash = hash_int(hash, (int)settings->offer_pick);
-    hash = hash_int(hash, (int)settings->run_ends);
+    hash = hash_int(hash, hashed_run_ends(settings));
     if (settings->run_ends != STS_RUN_ENDS_NEVER)
         hash = hash_int(hash, settings->run_ends_after);
     hash = hash_int(hash, settings->time_limit);
@@ -824,18 +852,14 @@ int sts_settings_get(const sts_settings *settings, const char *section, const ch
 }
 
 sts_settings_status sts_settings_set(sts_settings *settings, const char *section, const char *key, const char *value) {
-    char copy[MAX_LINE];
-    setting_ref ref;
-    size_t length = strlen(value);
-
-    if (length >= sizeof copy)
+    if (strlen(value) >= MAX_LINE)
         return STS_SETTINGS_BAD_VALUE;
-    memcpy(copy, value, length + 1);
     /* A bad value leaves the settings as they were, even one that failed part way. */
     sts_settings trial = *settings;
-    if (!find_setting_to_change(&trial, section, key, &ref))
+    int result = set_key(&trial, section, key, value);
+    if (result < 0)
         return STS_SETTINGS_UNKNOWN_KEY;
-    if (!set_from_text(&ref, copy))
+    if (!result)
         return STS_SETTINGS_BAD_VALUE;
     *settings = trial;
     return STS_SETTINGS_OK;
@@ -1077,16 +1101,21 @@ typedef struct {
     int present[SETTING_COUNT];          /* the settings the file lists */
     int section_seen[SECTION_COUNT];
     size_t section_end[SECTION_COUNT];   /* where each section's last setting ends */
+    int old_run_ends;                    /* [run] ends has a value from before ends_count */
     output_text out;
 } rewrite_state;
 
-/* 1 if a setting's value is not the file's, with its new value in new_value. */
+/* 1 if a setting's value is not the file's, with its new value in new_value. An old [run] ends line also
+ * stood for ends_count, so both are written afresh. */
 static int value_changed(const rewrite_state *state, int index, char *new_value) {
     const setting_def *def = &g_setting_defs[index];
     char old_value[VALUE_SIZE];
 
     sts_settings_get(state->original, def->section, def->key, old_value, VALUE_SIZE);
     sts_settings_get(state->settings, def->section, def->key, new_value, VALUE_SIZE);
+    if (state->old_run_ends
+        && (is_run_ends(def->section, def->key) || def->field == FIELD(run_ends_count)))
+        return 1;
     return strcmp(old_value, new_value) != 0;
 }
 
@@ -1140,6 +1169,20 @@ static void put_line_with_value(output_text *out, const char *text, const text_l
     put_bytes(out, text + line->end, line->next - line->end);
 }
 
+/* 1 if this [run] ends line holds one of g_old_run_ends. */
+static int holds_old_run_ends(const char *text, const text_line *line) {
+    char copy[MAX_LINE];
+    size_t length = line->end - line->start;
+    int count;
+
+    if (length >= MAX_LINE)
+        return 0;
+    memcpy(copy, text + line->start, length);
+    copy[length] = 0;
+    char *equals = strchr(copy, '=');
+    return equals && find_named(trim(equals + 1), g_old_run_ends, &count);
+}
+
 /* First pass: which settings the file lists, and where each section's last setting ends. */
 static void find_present_settings(rewrite_state *state, const char *text, size_t len) {
     int section = -1;
@@ -1158,6 +1201,8 @@ static void find_present_settings(rewrite_state *state, const char *text, size_t
 
             if (index >= 0)
                 state->present[index] = 1;
+            if (is_run_ends(g_sections[section], key))
+                state->old_run_ends = holds_old_run_ends(text, &line);
             state->section_end[section] = line.next;
         }
         pos = line.next;

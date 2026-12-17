@@ -161,16 +161,22 @@ static int build_menu_rows(int menu, settings_row *rows) {
         add_help_line(row, tr("Accepts letters, digits, hyphens, and underscores."));
         row = add_row("run", "ends", tr("Run ends"), NULL);
         add_value_help(row, "endless", tr("Endless: the run goes on until you start over."));
-        add_value_help(row, "matches", tr("After matches: the run ends after a set number of matches."));
-        add_value_help(row, "wins", tr("After wins: the run ends after a set number of matches won."));
-        add_value_help(row, "losses", tr("After losses: the run ends after a set number of matches lost."));
-        add_help_line(row, tr("The last match gives no offer, and the final score is shown."));
+        add_value_help(row, "matches", tr("After matches: the run ends after a chosen number of matches."));
+        add_value_help(row, "matches", tr("The last match gives no offer, and the final score is shown."));
+        add_value_help(row, "sets", tr("After sets: the run ends after a chosen number of sets."));
+        add_value_help(row, "sets", tr("A set is every match against one opponent until you disconnect."));
+        add_value_help(row, "sets", tr("After the last set, you are asked before the run ends."));
         if (g_settings_edit.run_ends != STS_RUN_ENDS_NEVER) {
-            row = add_row("run", "ends_after",
-                          g_settings_edit.run_ends == STS_RUN_ENDS_WINS ? tr("Number of wins")
-                          : g_settings_edit.run_ends == STS_RUN_ENDS_LOSSES ? tr("Number of losses")
-                          : tr("Number of matches"), NULL);
-            add_help_line(row, tr("From 1 to 20. Counts matches, not rounds."));
+            int sets = g_settings_edit.run_ends == STS_RUN_ENDS_SETS;
+
+            row = add_row("run", "ends_count", sets ? tr("Which sets count") : tr("Which matches count"), NULL);
+            add_value_help(row, "all", sets ? tr("All: every set counts, ties too.") : tr("All: every match counts."));
+            add_value_help(row, "won", sets ? tr("Won: only sets where you won more matches than you lost.")
+                                            : tr("Won: only matches you won."));
+            add_value_help(row, "lost", sets ? tr("Lost: only sets where you lost more matches than you won.")
+                                             : tr("Lost: only matches you lost."));
+            row = add_row("run", "ends_after", sets ? tr("Number of sets") : tr("Number of matches"), NULL);
+            add_help_line(row, sets ? tr("From 1 to 20.") : tr("From 1 to 20. Counts matches, not rounds."));
         }
         row = add_row("run", "deck", tr("Deck slot"),
                       tr("Which of the character's four decks the mod's deck replaces while in use."));
@@ -247,8 +253,10 @@ static const char *choice_text(const char *raw) {
     if (strcmp(raw, "one_of_each") == 0) return tr("One of each");
     if (strcmp(raw, "endless") == 0) return tr("Endless");
     if (strcmp(raw, "matches") == 0) return tr("After matches");
-    if (strcmp(raw, "wins") == 0) return tr("After wins");
-    if (strcmp(raw, "losses") == 0) return tr("After losses");
+    if (strcmp(raw, "sets") == 0) return tr("After sets");
+    if (strcmp(raw, "all") == 0) return tr("All");
+    if (strcmp(raw, "won") == 0) return tr("Won");
+    if (strcmp(raw, "lost") == 0) return tr("Lost");
     return NULL;
 }
 
@@ -451,7 +459,7 @@ static void describe_problem(sts_settings_problem problem, const sts_settings_pr
     case STS_PROBLEM_NONE:
         return;
     case STS_PROBLEM_RUN_ENDS_AFTER:
-        format_bounded(out, size, tr("The number of matches, wins, or losses must be from 1 to %d."),
+        format_bounded(out, size, tr("The number of matches or sets must be from 1 to %d."),
                        STS_RUN_ENDS_AFTER_MAX);
         break;
     /* The rest are about settings only code sets (sts_settings_in_file): the player cannot cause them or

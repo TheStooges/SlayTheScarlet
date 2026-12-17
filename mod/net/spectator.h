@@ -50,6 +50,8 @@ int share_own_side();
 
 /* A side's profile name online, as the game shows it, or empty. */
 void share_profile_name(int side, char *name, size_t size);
+/* The same for this player's opponent. */
+void share_opponent_name(char *name, size_t size);
 
 /* This player's own change since the last match. Returns 0 if their deck did not change. */
 int share_own_change(int *character, sts_deck *added, sts_deck *removed);

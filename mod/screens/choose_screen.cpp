@@ -73,7 +73,7 @@ static void open_character(int character) {
         set_error(character_label(character), sts_run_status_str(status));
         return;
     }
-    enter_phase();
+    open_run();
 }
 
 void go_to_chooser_at(int cursor) {

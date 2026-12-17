@@ -81,6 +81,7 @@ typedef enum {
     ST_SWEEP,           /* cards that left at random, shown by the cursor running over the deck */
     ST_RULES,           /* the run was made under other rules: continue or start over? */
     ST_RULES_RESTORE,   /* going back to the run's own rules: what settings.ini would change */
+    ST_SET_OVER,        /* the run's last set may be over: end the run or play on? */
     ST_SETTINGS,        /* settings.ini as a list to change */
     ST_SETTINGS_CONFIRM,/* saving would change the rules of saved runs: save anyway? */
     ST_SCORE,           /* a finished run: its results and each match */
@@ -262,6 +263,9 @@ void match_reward_begun();
 void match_owe_waiting_reward(int player);
 /* The match earned no offer: the result menu closes without appearing. */
 void match_earned_no_offer();
+/* A player's run came back into use as the game started: the set it was left in is looked at, as on each
+ * return to the title. */
+void match_check_set(int player);
 
 /* screen.cpp: what every screen shares. */
 extern screen_state g_state;
@@ -286,6 +290,8 @@ int alt_twice();
  * and the reward flow after a match. */
 /* Shows g_run as its phase calls for: the draft, the deck or offers, or a finished run's score. */
 void enter_phase();
+/* As enter_phase, for a run being opened: first asks whether its last set is over, if it is in it. */
+void open_run();
 /* Starts a new run for this character, in place of any it has, and shows it. */
 void start_new_run(int character);
 /* The run just ended: its deck stops being used. */
@@ -319,6 +325,9 @@ void maybe_start_reward();
 /* A match whose screen after it was skipped: its reward starts without a screen and is saved, so its
  * offers come up after the next match, as an owed reward's do. Player 1 only (online). */
 void record_skipped_reward();
+/* Back on the title, at `now` in seconds: the selected player's run in use has left its set (cut_off: in
+ * the middle of this match, or NULL). If that may have been the run's last set, the player is asked. */
+void leave_set(const sts_match_result *cut_off, uint32_t now);
 /* On the win quote: the reward starts at once, and waits for the screen after the match to show it. */
 void begin_reward_early();
 int reward_waits_for_screen();
@@ -397,6 +406,12 @@ void on_rules_event(screen_event event);
 void on_rules_restore_event(screen_event event);
 void rules_rebuild();
 void rules_draw();
+
+/* set_screen.cpp: whether g_run's last set is over (ST_SET_OVER). */
+void open_set_screen();
+void on_set_event(screen_event event);
+void set_rebuild();
+void set_draw();
 
 /* changes_screen.cpp: the Deck changes screens (ST_OPPONENT, ST_WATCH). opponent_tick runs each frame:
  * it waits for the opponent, and closes the screen when its time is up. */

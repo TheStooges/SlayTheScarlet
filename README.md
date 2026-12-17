@@ -91,10 +91,18 @@ An offer cannot be skipped. It is saved, so closing the game brings back the sam
 ones. If the connection drops during an offer, the game goes back to the title with the offer still
 on screen, and the game's network menu appears once you have taken it.
 
-Runs are endless unless they are set to end after a number of matches, wins, or losses (up to 20;
-matches count, not rounds). Then the match that ends the run gives no offer: the run ends and shows
-its score, with your wins and losses and what each match's offer changed. Choosing a match
-shows the deck as it was after it: cards it brought in are outlined in green, and the ones it took
+Runs are endless unless they are set to end after a number of matches or sets (up to 20), counting all of
+them, only those you won, or only those you lost. Matches count, not rounds. In a run that ends after
+matches, the last one gives no offer.
+
+A set is every match against one opponent until you disconnect. Whoever won more matches won the set; a
+tie counts only when all sets count. If you reconnect to the same opponent within 10 minutes, or the
+connection dropped during a match, the set goes on. After what may be the last set, the main menu asks
+whether it is over before ending the run. If you say it is not, you can play on against the same
+opponent, but a match against anyone else ends the run and is not counted.
+
+When a run ends it shows its score, with your wins and losses and what each match's offer changed.
+Choosing a match shows the deck as it was after it: cards it brought in are outlined in green, and the ones it took
 out are shown beside them in red. The deck slot goes back to your own deck, and the score can still
 be viewed from the F7 menu until you start that character over.
 
@@ -154,7 +162,7 @@ Open the mod's menu (Use Card or F7) and choose **Settings**, under the characte
   win, or only if you lose), whether you choose the card that comes in or it is picked at random,
   what leaves the deck (cards you choose, a type you choose, or random cards), a time limit, and
   which card types are offered.
-- **Runs:** a set seed, when a run ends (never, or after a number of matches, wins, or losses),
+- **Runs:** a set seed, when a run ends (never, or after a number of matches or sets),
   which deck slot is used, and whether a deck continues after a rule change.
 - **Netplay:** sharing deck changes with your opponent, showing them when spectating, and warning
   when your opponent's rules or set seed differ from yours.

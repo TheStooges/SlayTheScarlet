@@ -54,8 +54,10 @@ void describe_match(const sts_run *run, int index, char *result, size_t result_s
     card_list(record->removed, record->removed_count, removed, sizeof removed);
     if (record->pending)
         format_bounded(change, change_size, "%s", tr("Reward still to come"));
-    else if (final_match)
-        change[0] = 0;   /* no offer, which goes without saying */
+    /* The last match of a run that ends after sets had its offer. Of any other, none, which goes without
+     * saying. */
+    else if (final_match && !record->added_count && !record->removed_count)
+        change[0] = 0;
     /* What left is shown as cards on the score screen, so the line only names what came in. */
     else if (record->added_count)
         format_bounded(change, change_size, tr("In: %s"), added);

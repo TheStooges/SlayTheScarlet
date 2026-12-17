@@ -80,7 +80,7 @@ static void carry_on_under_new_rules() {
     /* The run that was in use before the rules changed goes back into use. */
     if (rules_changed_character() == g_run.character && g_run.phase != STS_PHASE_DRAFT)
         activate_run_deck();
-    enter_phase();
+    open_run();
 }
 
 /* First shows what settings.ini would change, and which other runs it would affect. */
@@ -112,7 +112,7 @@ static void go_back_to_run_rules() {
     }
     slog("run for character %d continues under its own rules again", g_run.character);
     SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CONFIRM);
-    enter_phase();
+    open_run();
 }
 
 static void start_over_from_rules() {

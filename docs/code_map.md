@@ -1,6 +1,6 @@
 # Slay the Scarlet: code map
 
-A map of the source as of 2026-12-16 (v0.9.2 and the changes after it): what each file and each block
+A map of the source as of 2026-12-17 (v0.9.2 and the changes after it): what each file and each block
 of code is for, and how they call each other. Section 3 follows the code through what a player does;
 sections 4 and 5 go file by file. Function names are as in the source, so Ctrl+Shift+F finds them.
 
@@ -222,6 +222,7 @@ stateDiagram-v2
     ST_CHOOSE --> ST_REWARD : open a character, offers waiting
     ST_CHOOSE --> ST_SCORE : open a finished run
     ST_CHOOSE --> ST_RULES : run made under other rules
+    ST_CHOOSE --> ST_SET_OVER : open a run in its last set
     ST_CHOOSE --> ST_SETTINGS : Settings
     ST_CHOOSE --> ST_GALLERY_KINDS : Gallery
     ST_CHOOSE --> ST_CLOSED : cancel
@@ -252,6 +253,12 @@ stateDiagram-v2
     ST_RULES_RESTORE --> ST_DECK : settings.ini rewritten
     ST_RULES --> ST_DRAFT : start over
     ST_RULES --> ST_CHOOSE : back
+    ST_RULES --> ST_SET_OVER : the run is in its last set
+
+    ST_CLOSED --> ST_SET_OVER : back on the title after the run's last set
+    ST_SET_OVER --> ST_SCORE : end the run
+    ST_SET_OVER --> ST_CLOSED : not over (opened on the title)
+    ST_SET_OVER --> ST_DECK : not over (opened from the menu)
 
     ST_SETTINGS --> ST_SETTINGS_CONFIRM : saving changes saved runs' rules
     ST_SETTINGS_CONFIRM --> ST_SETTINGS
@@ -277,6 +284,7 @@ Which file owns which states:
 | `ST_CHOOSE` | `choose_screen.cpp` | `go_to_chooser`, `go_to_chooser_at` |
 | `ST_DRAFT`, `ST_DECK`, `ST_REWARD`, `ST_REWARD_TYPE`, `ST_REWARD_REMOVE`, `ST_REWARD_CONFIRM`, `ST_ROULETTE`, `ST_SWEEP` | `run_screen.cpp` (the animations themselves in `animations.cpp`) | `enter_phase`, `start_new_run`, `maybe_start_reward` |
 | `ST_RULES`, `ST_RULES_RESTORE` | `rules_screen.cpp` | `open_rules_screen` |
+| `ST_SET_OVER` | `set_screen.cpp` | `open_set_screen` (from `leave_set` and `open_run`) |
 | `ST_SETTINGS`, `ST_SETTINGS_CONFIRM` | `settings_screen.cpp` | `open_settings` |
 | `ST_SCORE` (and the finished run's deck screen) | `score_screen.cpp` | `open_score` |
 | `ST_GALLERY_KINDS`, `ST_GALLERY_CHARACTERS`, `ST_GALLERY_CARDS` | `gallery.cpp` | `open_gallery` |
@@ -297,7 +305,9 @@ flowchart LR
     LOAD -->|"loaded"| VAL["sts_run_validate"]
     VAL -->|"rules changed"| RS["open_rules_screen<br/>rules_screen.cpp"]
     VAL -->|"other problem"| ERR["set_error"]
-    VAL -->|"ok"| EP
+    VAL -->|"ok"| OR["open_run"]
+    OR -->|"in its last set"| SET["open_set_screen<br/>set_screen.cpp"]
+    OR -->|"otherwise"| EP
 
     NEW --> START["sts_run_start: seed word (set or random),<br/>starter deck, first offers"]
     START --> DISC["discard_run: count the old run as started over,<br/>stop its run deck"]
@@ -432,6 +442,14 @@ Details worth knowing:
   `on_result_process` calls `deck_on_result_frame` again for player 2's.
 - **Late rewards.** If the screen after the match never ran, the title and character select frames
   (`deck_on_title_frame`, `deck_on_select_frame`) also call `finish_match` and `maybe_start_reward`.
+- **Sets.** Core groups matches into sets by opponent (`sts_opponent`, filled in by `note_opponents` as a
+  battle starts). Each counted match goes on with the set being played or closes it and starts another
+  (`set_goes_on`, `close_set`). Any scene a set is played from marks it unchecked
+  (`note_away_from_title`); back on the title, once any offer is taken, `check_sets_left` calls
+  `leave_set` for each player. That saves when the players parted and whether a match was cut off
+  (`sts_run_leave_set`), and if it may have been the run's last set (`sts_run_in_last_set`), asks
+  (`ST_SET_OVER`): `sts_run_end_at_set` or `sts_run_keep_set`. A run resumed at start-up is checked the same
+  way (`match_check_set`). A match against someone else after the last set ends the run uncounted.
 
 ---
 
@@ -556,7 +574,7 @@ flowchart LR
 
     OR["open_rules_screen<br/>rules_screen.cpp"] --> TRY["sts_run_adopt_rules on a copy:<br/>can it carry on?"]
     TRY --> OPTS["Back, Carry on, Go back to the run's rules, Start over"]
-    OPTS -->|"Carry on"| CO["carry_on_under_new_rules:<br/>sts_run_adopt_rules, save_run, enter_phase"]
+    OPTS -->|"Carry on"| CO["carry_on_under_new_rules:<br/>sts_run_adopt_rules, save_run, open_run"]
     OPTS -->|"Go back"| ASK["ask_to_go_back_to_run_rules:<br/>describe_rule_changes, runs_following_other_rules"]
     ASK --> GB["go_back_to_run_rules:<br/>restore_rules rewrites settings.ini"]
     OPTS -->|"Start over, pressed twice"| SO["start_new_run"]
@@ -650,9 +668,10 @@ Portable C, no game or Windows headers, built as the `sts_core` library and test
 | Block | Functions | Purpose |
 |---|---|---|
 | Draft | `sts_run_start` (with `random_seed_word`, `seed_from_word`), `sts_run_check_starters`, `sts_run_draft_pick` (internally `advance_draft`, `draft_offers`, `drafted_rares`) | The seed word (set or random) and the seed made from it; starter deck, then one card per pick until `size_min` |
-| After a match | `sts_run_begin_reward`, `sts_run_reward_pick`, `sts_run_random_offer`, `sts_run_reward_time_out`, `sts_run_progress` (internally `record_match`, `settle_reward`, `start_owed_rewards`, `keep_one_offer_at_random`, `finish_run`, `run_has_ended`, `random_type_of`, `removals_on_time_out`) | Records the match, rolls the reward or makes it automatically, queues owed rewards, ends the run |
+| After a match | `sts_run_begin_reward`, `sts_run_reward_pick`, `sts_run_random_offer`, `sts_run_reward_time_out`, `sts_run_progress` (internally `record_match`, `settle_reward`, `start_owed_rewards`, `keep_one_offer_at_random`, `finish_run`, `count_towards_end`, `run_has_ended`, `random_type_of`, `removals_on_time_out`) | Records the match, rolls the reward or makes it automatically, queues owed rewards, ends the run |
+| Sets | `sts_run_leave_set`, `sts_run_in_last_set`, `sts_run_keep_set`, `sts_run_end_at_set` (internally `set_goes_on`, `close_set`) | Which set a match belongs to, when one is over, and ending a run after sets |
 | Tier roll | `sts_match_tier_roll` | A match's rarity roll from its shared seed |
-| Save format | `sts_run_serialize`, `sts_run_parse`, `sts_run_save`, `sts_run_load` (internally `checksum_matches`, `parse_run_cards`, `parse_run_details`, `read_seed_word`, `read_cards`, `read_int` and the like) | ASCII text with a checksum; atomic save through a `.tmp` file. Format 6 (`RUN_FORMAT_VERSION`); format 5 (`RUN_FORMAT_OLDEST`) loads without a seed word |
+| Save format | `sts_run_serialize`, `sts_run_parse`, `sts_run_save`, `sts_run_load` (internally `checksum_matches`, `parse_run_cards`, `parse_run_details`, `read_seed_word`, `read_sets`, `hex_digit`, `read_cards`, `read_int` and the like) | ASCII text with a checksum; atomic save through a `.tmp` file. Format 7 (`RUN_FORMAT_VERSION`); format 6 loads without sets, and format 5 (`RUN_FORMAT_OLDEST`) without a seed word either |
 | Checking and rules | `sts_run_validate`, `sts_run_adopt_rules`, `sts_run_rules_restorable` | Can a loaded run continue; move it onto new rules |
 | History | `sts_run_deck_after` | The deck at any point of the run, worked out backwards |
 
@@ -660,14 +679,14 @@ Portable C, no game or Windows headers, built as the `sts_core` library and test
 | Block | Functions | Purpose |
 |---|---|---|
 | Defaults | `sts_settings_defaults` (with `default_starter`, `default_offer_style`) | Every setting's default and the built-in starter lists |
-| The setting table | `find_named`, `setting_index`, `find_setting`, `find_setting_to_change`, `set_from_text`, `format_value` | One table of every setting by section and key, used by parsing, the screen, and saving |
+| The setting table | `find_named`, `setting_index`, `find_setting`, `find_setting_to_change`, `set_from_text`, `set_key` (with `is_run_ends`), `format_value` | One table of every setting by section and key, used by parsing, the screen, and saving. `set_key` also takes the `[run] ends` values from before `ends_count` |
 | Parsing | `sts_settings_parse`, `sts_settings_parse_all`, `sts_settings_load` (with `parse_line`, `parse_text`) | Reads the ini. `_all` also takes code-only settings, for tests |
 | What the file may hold | `sts_settings_in_file`, `sts_settings_value_offered` | Keeps settings.ini 1-to-1 with the settings screen |
 | Checking | `sts_settings_check`, `sts_settings_validate`, `sts_settings_starter`, `sts_settings_draft_length`, `sts_settings_force_compatible` | Why settings cannot work; the compatible-mode rules |
-| Fingerprint | `sts_settings_hash`, `sts_settings_equal` | Rules compared across saves and machines |
+| Fingerprint | `sts_settings_hash` (with `hashed_run_ends`), `sts_settings_equal` | Rules compared across saves and machines |
 | For the screen | `sts_settings_get`, `sts_settings_set`, `sts_settings_step` (with `step_number`, `step_named`, `name_count`, `step_card_types`) | One setting by name: read, set, next or previous value |
 | Saving a run's rules | `sts_settings_rule_count`, `sts_settings_rule_text`, `sts_settings_set_rule` | Rules one by one as `section.key=value` |
-| Rewriting the file | `sts_settings_rewrite` (with `find_present_settings`, `copy_line`, `value_changed`, `put_missing_after`, `put_missing_sections`, `classify_line`, `put_line_with_value`) | Changes only the values that differ, keeping comments and layout |
+| Rewriting the file | `sts_settings_rewrite` (with `find_present_settings`, `holds_old_run_ends`, `copy_line`, `value_changed`, `put_missing_after`, `put_missing_sections`, `classify_line`, `put_line_with_value`) | Changes only the values that differ, keeping comments and layout |
 
 ### core/state.c / state.h: what lasts between runs
 `sts_state_init`, `sts_state_restarts`, `sts_state_add_restart` count runs started over per character
@@ -771,6 +790,7 @@ Owns `g_dir`, `g_data_ok`, `g_db`, `g_settings`, `g_run`. `load_data` (3.1), `sa
 |---|---|---|
 | Reward due | `match_reward_due`, `match_reward_is_new`, `match_result`, `match_take_reward`, `match_reward_begun`, `match_owe_waiting_reward`, `match_earned_no_offer` | The state run_screen.cpp asks about |
 | Ending a match | `match_tier_roll`, `finish_match` | Result and tier roll for each player who played a run deck |
+| Sets | `match_check_set`, `note_away_from_title`, `check_sets_left`, `note_opponents`, `seconds_now` | 3.6: who each match is against, and leaving a set on the title |
 | Scene frames | `deck_on_title_frame`, `deck_on_select_frame`, `deck_on_net_select_frame`, `deck_on_battle_frame`, `log_battle_side`, `deck_on_result_frame` | Called by main.cpp's hooks |
 | Result menu | `deck_take_result_skip`, `deck_log_result_close` | Closing the menu when a match earned no offer |
 | Online | `deck_on_win_quote_frame`, `deck_on_skipped_result` | 3.7 |
@@ -810,9 +830,10 @@ Owns `g_state`, `g_cursor`, `g_alt_armed`, `g_dirty`, `g_error`, `g_status`.
 ### mod/screens/run_screen.cpp: the run's screens and the reward flow
 | Block | Functions | Purpose |
 |---|---|---|
-| Phase | `enter_phase`, `show_deck`, `on_reward_screen`, `set_deck_status`, `start_deck_timer` | Which screen the run's phase shows |
+| Phase | `enter_phase`, `open_run`, `show_deck`, `on_reward_screen`, `set_deck_status`, `start_deck_timer` | Which screen the run's phase shows |
 | Animations glue | `start_roulette`, `prepare_sweep`, `show_after_pick`, `finish_roulette`, `finish_sweep`, `on_roulette_event`, `on_sweep_event`, `tick_animations`, `roulette_for_rolled_pick` | What follows the roulette and sweep |
 | Starting rewards | `maybe_start_reward`, `start_player_reward`, `load_active_run`, `begin_match_reward`, `begin_reward_early`, `reward_waits_for_screen`, `record_skipped_reward`, `owe_reward_behind_open_screen`, `show_reward` | 3.6 and 3.7 |
+| Sets | `leave_set` | 3.6: the run in use has left its set; asks if it was the last |
 | Taking rewards | `take_reward_offer`, `commit_reward`, `commit_selected_removals`, `preview_selected_swap`, `toggle_removal`, `next_available_type`, `time_out_reward`, `time_out_reward_at`, `after_reward_taken` | |
 | Change list | `describe_deck_change`, `clear_deck_change` | What a reward changed, shown beside the deck |
 | Clocks | `run_tick`, `reward_seconds_left`, `deck_seconds_left` | |
@@ -851,6 +872,12 @@ screen.
 | Opening | `open_rules_screen`, `rule_table_rows_shown` | Works out which choices are possible |
 | Choices | `carry_on_under_new_rules`, `ask_to_go_back_to_run_rules`, `go_back_to_run_rules`, `start_over_from_rules` | 3.10 |
 | Input and drawing | `on_rules_event`, `on_rules_restore_event`, `rebuild_rules`, `rebuild_rules_restore`, `rules_rebuild`, `rules_draw` | |
+
+### mod/screens/set_screen.cpp
+| Block | Functions | Purpose |
+|---|---|---|
+| Opening and choices | `open_set_screen`, `go_on_with_set`, `end_run_at_set` | Is the run's last set over? |
+| Input and drawing | `on_set_event`, `set_rebuild`, `set_draw` | |
 
 ### mod/screens/settings_screen.cpp
 | Block | Functions | Purpose |
@@ -901,7 +928,7 @@ screen.
 |---|---|---|
 | GAME_MATCH | `spectator_install`, `read_side`, `read_game_match`, `log_ids`, `spectator_on_match`, `spectator_on_sent_match`, `spectator_on_replay_request` | The decks each match started with: the base for changes and the fallback |
 | Received changes | `arriving_change_match`, `changes_on_received`, `changes_on_connection_end`, `for_coming_match`, `spectator_next_change`, `spectator_side_status` | Kept per side for the coming match, with a status saying why none will come |
-| Players sharing | `online_player`, `share_active`, `share_opponent_finished`, `share_opponent_change`, `own_character`, `own_change`, `share_note_opponent_left`, `share_opponent_left_since`, `share_own_side`, `share_profile_name`, `share_own_change`, `share_send_finished` | For the `ST_OPPONENT` screen |
+| Players sharing | `online_player`, `share_active`, `share_opponent_finished`, `share_opponent_change`, `own_character`, `own_change`, `share_note_opponent_left`, `share_opponent_left_since`, `share_own_side`, `share_profile_name`, `share_opponent_name`, `share_own_change`, `share_send_finished` | For the `ST_OPPONENT` screen |
 | Sending | `spectator_player_frame`, with `send_match_status` | 3.8 |
 | Fallback notice | `add_cards`, `build_notice`, `faded`, `draw_cards`, `spectator_render_battle` | Small cards at the start of the battle |
 
@@ -942,6 +969,7 @@ MSVC, `mod/` as `SlayTheScarlet.dll`. A new mod file goes in the list in `mod/CM
 | You want to change... | Start in |
 |---|---|
 | What counts as a match for a reward | `deck_on_battle_frame`, `finish_match` (match.cpp) |
+| When a set is over | `set_goes_on`, `sts_run_leave_set` (core/run.c), `check_sets_left` (match.cpp) |
 | When an offer is given, and what it does | `sts_run_begin_reward`, `sts_run_reward_pick` (core/run.c) |
 | Which cards are offered | `sts_offer_generate` (core/offer.c) |
 | A new setting | `core/settings.c` (the table, defaults, hash), `data/settings.ini`, `build_menu_rows` (settings_screen.cpp), ja.txt, and the screen lists in `tests/test_settings.c` |

@@ -58,6 +58,13 @@ void enter_phase() {
     }
 }
 
+void open_run() {
+    if (sts_run_in_last_set(&g_run, &g_settings))
+        open_set_screen();
+    else
+        enter_phase();
+}
+
 /* The deck screen, whatever the phase. With offers waiting it leads on to them. */
 static void show_deck() {
     enter_phase();
@@ -180,6 +187,11 @@ static void owe_reward_behind_open_screen(int new_match) {
     if (status == STS_RUN_OK)
         save_run();
     g_dirty = 1;
+    /* The match was against someone new after the run's last set, so the run was over before it. */
+    if (outcome == STS_REWARD_FINISHED) {
+        on_run_finished();
+        enter_phase();
+    }
 }
 
 static int load_active_run();
@@ -234,11 +246,27 @@ static int load_active_run() {
     if (status == STS_RUN_OK)
         status = sts_run_validate(&g_run, &g_db, &g_settings);
     if (status != STS_RUN_OK) {
-        slog("reward skipped, the run could not be loaded: %s", sts_run_status_str(status));
+        slog("the run in use could not be loaded, so it gets no reward and its set is not looked at: %s",
+             sts_run_status_str(status));
         return 0;
     }
     load_card_text(run_deck_character());
     return 1;
+}
+
+void leave_set(const sts_match_result *cut_off, uint32_t now) {
+    if (run_deck_character() < 0 || !load_active_run())
+        return;
+    if (sts_run_leave_set(&g_run, cut_off, now)) {
+        slog("player %d left a set at %d-%d, %s", g_player + 1, g_run.set.won, g_run.set.matches - g_run.set.won,
+             g_run.set.status == STS_SET_CUT_OFF ? "during a match" : "between matches");
+        save_run();
+    }
+    if (sts_run_in_last_set(&g_run, &g_settings) && g_run.set.status != STS_SET_KEPT) {
+        g_status[0] = 0;
+        g_close_after_deck = 1;
+        open_set_screen();
+    }
 }
 
 /* Begins the reward for the match just played, and saves it. An offer still waiting from before is
@@ -945,25 +973,25 @@ static const sts_offer *shown_offers(int *count) {
     return g_run.offers;
 }
 
-/* The match whose offer is on screen, and how far the run has come towards its end. */
+/* The match whose offer is on screen (or the set, for a run that ends after sets), and how far the run
+ * has come towards its end. */
 static void add_run_progress(char *line, size_t size) {
     int match = g_run.matches_played - g_run.owed_count;
     int progress = sts_run_progress(&g_run, &g_settings);
 
-    switch (g_settings.run_ends) {
-    case STS_RUN_ENDS_MATCHES:
-        format_bounded(line, size, tr("Match %d of %d"), match, g_settings.run_ends_after);
-        break;
-    case STS_RUN_ENDS_WINS:
-        format_bounded(line, size, tr("Match %d   Wins %d of %d"), match, progress, g_settings.run_ends_after);
-        break;
-    case STS_RUN_ENDS_LOSSES:
-        format_bounded(line, size, tr("Match %d   Losses %d of %d"), match, progress, g_settings.run_ends_after);
-        break;
-    default:
+    int sets = g_settings.run_ends == STS_RUN_ENDS_SETS;
+    int number = sets ? g_run.sets_played + 1 : match;
+
+    if (g_settings.run_ends == STS_RUN_ENDS_NEVER)
         format_bounded(line, size, tr("Match %d"), match);
-        break;
-    }
+    else if (g_settings.run_ends_count == STS_RUN_COUNTS_ALL)
+        format_bounded(line, size, sets ? tr("Set %d of %d") : tr("Match %d of %d"), number, g_settings.run_ends_after);
+    else if (g_settings.run_ends_count == STS_RUN_COUNTS_WON)
+        format_bounded(line, size, sets ? tr("Set %d   Won %d of %d") : tr("Match %d   Wins %d of %d"), number,
+                       progress, g_settings.run_ends_after);
+    else
+        format_bounded(line, size, sets ? tr("Set %d   Lost %d of %d") : tr("Match %d   Losses %d of %d"), number,
+                       progress, g_settings.run_ends_after);
 }
 
 /* What the offers are for, and where the run is: the match on the reward screen, the pick and the deck

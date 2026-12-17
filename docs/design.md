@@ -135,19 +135,51 @@ numbering). Version 1 and 2 saves loaded with these empty at the time; they no l
 format 6). Older releases refuse a newer save as from a different version.
 
 Save format 5 adds to the `matches` line the run's totals: matches won, rounds won, and rounds lost,
-over every match, forgotten ones too. A run can end after a number of matches, wins, or losses
-(`[run] ends` and `ends_after`, up to 20; matches count, not rounds), and one that ends after wins
-or losses can last longer than the history, so the end and the score screen use the totals, not the
+over every match, forgotten ones too. A run can end after a number of matches, of any kind, won, or lost
+(`[run] ends`, `ends_count` and `ends_after`, up to 20; matches count, not rounds), and one that counts
+only wins or losses can last longer than the history, so the end and the score screen use the totals, not the
 history. What counts towards the end is the match whose reward is on screen and those before it:
 a match owed behind it counts once its own reward comes up, and it is that match which ends the run
-and gives no offer. No match is taken in after the one that ends the run. `ends_after` is part of the
-fingerprint only while the run ends, so changing it on an endless run changes no rules.
+and gives no offer. No match is taken in after the one that ends the run. `ends_count` and
+`ends_after` are part of the fingerprint only while the run ends, so changing them on an endless run
+changes no rules. Up to v0.9.2 `ends` was `endless`, `matches`, `wins` or `losses`: the last two still load,
+as `matches` with `ends_count` won or lost, with the fingerprint they had, and are written the new way the
+next time the settings screen saves.
 
 Save format 6 adds, after the `seed` line, the run's `seed_word`: the set seed it was started with,
 or the random word made for it, which the deck screen shows so the draft can be played again (the
 seed is made from the word either way, the same hash as a set seed). The line holds a count before
 the word, as a run loaded from format 5 has none: `seed_word 1 K7Q2-MX9P` or `seed_word 0`. Format 5
 saves still load, without a word; older ones are refused.
+
+Save format 7 adds, after the `offer_frames` line, `sets` (over, won, lost) and `set`, the one being
+played: its matches and those won, how it stands, when the players parted, whether it is online, and
+the opponent's profile name in hex. Formats 5 and 6 still load, with no sets. Sets are kept for every run,
+so a run can take on rules that count them.
+
+## Sets (2026-12-17, not yet played in game)
+
+By decision, a set is the matches against one opponent until the two disconnect, at least one. There is
+no set length ("first to"): nothing says when a set is over, and a dropped connection looks the same as
+leaving. So the mod guesses where a mistake only moves the count by one, and asks where it would end
+the run:
+
+- **The last match gives its offer**, unlike a run ending after matches, as no one knows it is the last
+  until it is too late to hold the offer back. At worst its card is never played.
+- **Disconnecting** always leads to the title. The set is then left, not closed: the next match decides.
+  Against the same opponent (by profile name, taken on trust), the set goes on if they parted in the
+  middle of a match, or if the match starts within 10 minutes (`STS_SET_RECONNECT_SECONDS`). Later, or
+  against anyone else, it is a new set. Offline, nothing can drop, so leaving ends the set.
+- **Whoever won more matches won the set.** A tie counts only under `ends_count=all`.
+- **The last set:** on the title (after any offer), the player is asked whether it is over. "Not over"
+  keeps the deck in use for that opponent, however much later; opening the run from the F7 menu asks
+  again, so it can be ended then. The cursor starts there, and cancel means it too, since ending cannot be
+  undone. Closing the game instead asks at the next start.
+- **A match against someone else** after that shows the last set was over, so the run had ended: the
+  match is not counted, and the score shows.
+
+A player can say "not over" when it was. That is accepted: a run is the player's own, and they can
+already start over.
 
 ## Player 2, in local VS (built for v0.5, not yet played in game)
 

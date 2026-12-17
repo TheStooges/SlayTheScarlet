@@ -26,6 +26,14 @@ typedef enum {
  * offer and a reconnect without taking it. */
 #define STS_RUN_OWED_MAX 32
 
+/* Who a match was against, to tell one set from the next. */
+#define STS_OPPONENT_NAME_SIZE 32
+
+typedef struct {
+    int online;                          /* only online can a set be picked up again after the players part */
+    char name[STS_OPPONENT_NAME_SIZE];   /* their profile's name, taken on trust; empty for the computer */
+} sts_opponent;
+
 /* How a match went, from this player's side. */
 typedef struct {
     int won;
@@ -35,6 +43,8 @@ typedef struct {
     /* Picks the rarity of the reward's offers. The mod makes one per match, the same for both its
      * players: online from the match's seed (sts_match_tier_roll), so both machines agree. */
     uint32_t tier_roll;
+    sts_opponent against;
+    uint32_t started_at;   /* when the match began, in seconds of the clock sts_run_leave_set is given */
 } sts_match_result;
 
 /* A match's tier roll from the seed its GAME_MATCH carries, which both machines have. */
@@ -60,6 +70,27 @@ typedef struct {
     uint16_t removed[STS_RUN_CHANGE_MAX];
 } sts_match_record;
 
+/* How the set being played stands. */
+typedef enum {
+    STS_SET_PLAYING,   /* the players are still connected, as far as is known (or there is no set) */
+    STS_SET_LEFT,      /* they parted between matches, so it is probably over */
+    STS_SET_CUT_OFF,   /* they parted during a match, so it probably is not */
+    STS_SET_KEPT       /* the player said it is not over */
+} sts_set_status;
+
+/* A set left between matches goes on if its next match starts this soon after, against the same
+ * opponent: they reconnected. Any later, it is a new set. */
+#define STS_SET_RECONNECT_SECONDS (10 * 60)
+
+/* The set being played: the matches against one opponent until the players disconnect, at least one. */
+typedef struct {
+    int matches;   /* 0 for no set */
+    int won;
+    sts_opponent against;
+    sts_set_status status;
+    uint32_t left_at;   /* when they parted, unless PLAYING */
+} sts_set;
+
 typedef struct {
     uint32_t settings_hash;
     int character;
@@ -69,6 +100,12 @@ typedef struct {
     int matches_won;        /* of matches_played */
     int rounds_won;         /* over every match played, for the score */
     int rounds_lost;
+    /* Sets that are over. A tied one is neither won nor lost. Kept whatever the settings, so a run can
+     * take on rules that count them. */
+    int sets_played;
+    int sets_won;
+    int sets_lost;
+    sts_set set;            /* the one being played */
     sts_rng rng;
     sts_deck deck;
     sts_offer offers[STS_OFFER_MAX];
@@ -142,16 +179,35 @@ typedef enum {
 /* Call once when a match ends, from READY or REWARD. The match joins the history and the totals. From
  * REWARD the offers on screen stay, the match's reward is owed until they are taken, and *outcome is
  * OFFERS. The match that ends the run gives no offer and finishes it, when its reward comes up (at
- * once, or once the offers before it are taken). Returns STS_RUN_WRONG_PHASE from DRAFT or FINISHED,
- * after the match that ends the run, or when STS_RUN_OWED_MAX rewards are already owed, leaving
- * *outcome as NONE and the run as it was. */
+ * once, or once the offers before it are taken). The match goes on with the set being played or, if that
+ * set is over, starts a new one; but if the set before it was the last of a run that ends after sets, the
+ * run was already over: this match is not counted, and *outcome is FINISHED. Returns STS_RUN_WRONG_PHASE
+ * from DRAFT or FINISHED, after the match that ends the run, or when STS_RUN_OWED_MAX rewards are already
+ * owed, leaving *outcome as NONE and the run as it was. */
 sts_run_status sts_run_begin_reward(sts_run *run, const sts_card_db *db, const sts_settings *settings,
                                     const sts_match_result *result, sts_reward_outcome *outcome);
 
-/* How far the run has come towards its end: the matches, wins or losses (as settings run_ends counts
- * them; matches for an endless run) up to and including the match whose reward is on screen or came
- * last. Matches owed after it do not count yet. */
+/* How far the run has come towards its end: the matches or sets that count (as settings run_ends and
+ * run_ends_count say; every match for an endless run). Matches count up to and including the one whose
+ * reward is on screen or came last, and not those owed after it; sets count once they are over. */
 int sts_run_progress(const sts_run *run, const sts_settings *settings);
+
+/* ---------- sets ---------- */
+
+/* The player is back where no match can follow straight on (the title screen): they and their opponent
+ * have parted, at `now` in seconds. cut_off, if not NULL, is an online match that never finished, with
+ * only who it was against and when it started; if it belonged to the set being played, that set is
+ * probably not over. Returns 1 if the set changed, so the run needs saving. */
+int sts_run_leave_set(sts_run *run, const sts_match_result *cut_off, uint32_t now);
+
+/* 1 if the set being played would be the run's last, once over: the run ends after sets, and this one
+ * makes up the number. Only the player knows whether it is over, so they are asked. */
+int sts_run_in_last_set(const sts_run *run, const sts_settings *settings);
+
+/* Their answers. Not over: the set goes on with the next match against the same opponent, however much
+ * later. Over: the set is counted and the run is FINISHED, giving up any offers still waiting. */
+void sts_run_keep_set(sts_run *run);
+void sts_run_end_at_set(sts_run *run);
 
 /* What a REPLACE removes. Only the field matching settings.reward.replace is read. */
 typedef struct {

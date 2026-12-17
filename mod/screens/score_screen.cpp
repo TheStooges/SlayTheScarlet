@@ -145,7 +145,11 @@ static void add_score_summary() {
 
     format_text(line, tr("%s: the run is over"), character_label(g_run.character));
     add_label(line, big_font(), 20, 16, 600, 30, COLOR_WHITE);
-    format_text(line, tr("Won %d of %d matches."), g_run.matches_won, g_run.matches_played);
+    if (g_run.has_rules && g_run.rules.run_ends == STS_RUN_ENDS_SETS)
+        format_text(line, tr("Won %d of %d sets, %d of %d matches."), g_run.sets_won, g_run.sets_played,
+                    g_run.matches_won, g_run.matches_played);
+    else
+        format_text(line, tr("Won %d of %d matches."), g_run.matches_won, g_run.matches_played);
     add_label(line, big_font(), 40, 52, 560, 28, COLOR_GOLD);
     format_text(line, tr("Rounds won %d, lost %d."), g_run.rounds_won, g_run.rounds_lost);
     add_label(line, small_font(), 40, 82, 240, 20, COLOR_WHITE);

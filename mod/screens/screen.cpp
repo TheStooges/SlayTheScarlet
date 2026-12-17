@@ -109,6 +109,7 @@ static void handle_event(screen_event event) {
         break;
     case ST_RULES:          on_rules_event(event); break;
     case ST_RULES_RESTORE:  on_rules_restore_event(event); break;
+    case ST_SET_OVER:       on_set_event(event); break;
     case ST_SETTINGS:       on_settings_event(event); break;
     case ST_SETTINGS_CONFIRM: on_settings_confirm_event(event); break;
     case ST_SCORE:          on_score_event(event); break;

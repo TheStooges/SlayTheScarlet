@@ -595,6 +595,7 @@ static void rebuild() {
     case ST_RULES_RESTORE:
         rules_rebuild();
         break;
+    case ST_SET_OVER:      set_rebuild(); break;
     case ST_SCORE:         score_rebuild(); break;
     case ST_SETTINGS:
     case ST_SETTINGS_CONFIRM:
@@ -778,6 +779,9 @@ static void draw_screen_parts() {
     case ST_RULES:
     case ST_RULES_RESTORE:
         rules_draw();
+        break;
+    case ST_SET_OVER:
+        set_draw();
         break;
     case ST_SCORE:
         score_draw();
