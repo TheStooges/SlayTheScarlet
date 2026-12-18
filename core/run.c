@@ -5,8 +5,9 @@
 #include "util.h"
 
 /* 2 added the owed line; 3 the seed, restarts, offer time, rules and history; 5 the totals; 6 the seed
- * word. Version 5 still loads, without a seed word; older versions are refused. */
-#define RUN_FORMAT_VERSION 6
+ * word; 7 the reward actions. Version 5 still loads, without a seed word, and 6 with no action used; older
+ * versions are refused. */
+#define RUN_FORMAT_VERSION 7
 #define RUN_FORMAT_OLDEST 5
 #define SEED_WORD_GROUP 4    /* a random seed word is two groups of this many characters */
 #define CHECK_LINE_SIZE 15   /* "check " + 8 hex digits + newline */
@@ -30,18 +31,57 @@ const char *sts_run_status_str(sts_run_status status) {
     return "unknown";
 }
 
+/* The cards a roll may not offer: the banned one, the pinned one, which has an offer of its own, and
+ * room for the offers beside one being replaced. */
+typedef struct {
+    uint16_t ids[STS_OFFER_MAX + 2];
+    int count;
+} excluded_cards;
+
+static void exclude(excluded_cards *excluded, uint16_t id) {
+    excluded->ids[excluded->count++] = id;
+}
+
+static excluded_cards cards_not_offered(const sts_run *run) {
+    excluded_cards excluded = {{0}, 0};
+
+    if (run->times_used[STS_ACTION_BAN])
+        exclude(&excluded, run->banned_id);
+    if (run->pinned.copies > 0)
+        exclude(&excluded, run->pinned.id);
+    return excluded;
+}
+
 /* Rolls the offers on screen. With tier_roll, the tier comes from it rather than the run's random state,
  * so the players of one match get the same tier. */
 static void roll_offers(sts_run *run, const sts_card_db *db, const sts_rules *rules, const sts_offer_settings *cfg,
                         const uint32_t *tier_roll) {
+    excluded_cards excluded = cards_not_offered(run);
     sts_offer_context context = { .db = db, .character = run->character, .deck = &run->deck, .rules = rules,
-                                  .settings = cfg };
+                                  .settings = cfg, .excluded_ids = excluded.ids, .excluded_count = excluded.count };
     int count = tier_roll
         ? sts_offer_generate_rolled(&context, *tier_roll, &run->rng, run->offers, STS_OFFER_MAX)
         : sts_offer_generate(&context, &run->rng, run->offers, STS_OFFER_MAX);
 
     run->offer_count = count > 0 ? count : 0;
     run->offer_frames = 0;
+}
+
+/* Puts the pinned offer after the others, if the deck can take it now. If not, it waits for a later reward. */
+static void add_pinned_offer(sts_run *run, const sts_card_db *db, const sts_settings *settings) {
+    sts_offer_context context = { .db = db, .character = run->character, .deck = &run->deck,
+                                  .rules = &settings->rules, .settings = &settings->reward };
+    sts_offer offer = run->pinned;
+
+    if (offer.copies > 0 && settings->offer_pick == STS_OFFER_PICK_CHOOSE && run->offer_count < STS_OFFER_MAX
+        && sts_offer_fit(&context, &offer))
+        run->offers[run->offer_count++] = offer;
+}
+
+/* Rolls a reward's offers (see roll_offers), with the pinned one beside them. */
+static void roll_reward(sts_run *run, const sts_card_db *db, const sts_settings *settings, const uint32_t *tier_roll) {
+    roll_offers(run, db, &settings->rules, &settings->reward, tier_roll);
+    add_pinned_offer(run, db, settings);
 }
 
 /* ---------- history ---------- */
@@ -296,7 +336,7 @@ static void decide_reward(sts_run *run, const sts_card_db *db, const sts_setting
     if (!gets_offer)
         return;
 
-    roll_offers(run, db, &settings->rules, &settings->reward, &tier_roll);
+    roll_reward(run, db, settings, &tier_roll);
     if (run->offer_count == 0)
         return;
     if (settings->offer_pick == STS_OFFER_PICK_RANDOM) {
@@ -378,6 +418,16 @@ static void start_owed_rewards(sts_run *run, const sts_card_db *db, const sts_se
     }
 }
 
+/* The reward on screen is over, taken or not, its change made to the deck `before` it: READY, or on to
+ * the owed ones. */
+static void end_reward(sts_run *run, const sts_card_db *db, const sts_settings *settings, const sts_deck *before) {
+    settle_reward(run, before);
+    run->offer_count = 0;
+    run->offer_frames = 0;
+    run->phase = STS_PHASE_READY;
+    start_owed_rewards(run, db, settings);
+}
+
 sts_run_status sts_run_begin_reward(sts_run *run, const sts_card_db *db, const sts_settings *settings,
                                     const sts_match_result *result, sts_reward_outcome *outcome) {
     *outcome = STS_REWARD_NONE;
@@ -402,6 +452,97 @@ sts_run_status sts_run_begin_reward(sts_run *run, const sts_card_db *db, const s
     return STS_RUN_OK;
 }
 
+/* ---------- reroll, pin, ban and skip ---------- */
+
+/* No roll ever offers the pinned card, so the offer with its ID is the pinned one. */
+int sts_run_pinned_offer(const sts_run *run) {
+    if (run->pinned.copies > 0)
+        for (int wau = 0; wau < run->offer_count; wau++)
+            if (run->offers[wau].id == run->pinned.id)
+                return wau;
+    return -1;
+}
+
+int sts_run_can_use_action(const sts_run *run, const sts_settings *settings, sts_reward_action action, int index) {
+    int pinned = sts_run_pinned_offer(run);
+
+    if (run->phase != STS_PHASE_REWARD || settings->offer_pick != STS_OFFER_PICK_CHOOSE
+        || settings->action_use == STS_USE_NEVER || run->times_used[action])
+        return 0;
+    if (action == STS_ACTION_SKIP)
+        return 1;
+    if (action == STS_ACTION_REROLL)
+        return run->offer_count > (pinned >= 0);
+    if (index < 0 || index >= run->offer_count || index == pinned)
+        return 0;
+    return action == STS_ACTION_BAN || run->offer_count > 1;
+}
+
+/* Rolls new offers in place of `count` from `first` on. The offers beside them are not offered twice. If
+ * fewer cards can be offered, the ones after move up. Returns 0, changing only the random state, if
+ * that would leave nothing to take. */
+static int replace_offers(sts_run *run, const sts_card_db *db, const sts_settings *settings, int first, int count) {
+    excluded_cards excluded = cards_not_offered(run);
+    sts_offer rolled[STS_OFFER_MAX];
+    int after = run->offer_count - first - count;
+
+    for (int wau = 0; wau < run->offer_count; wau++)
+        if ((wau < first || wau >= first + count) && wau != sts_run_pinned_offer(run))
+            exclude(&excluded, run->offers[wau].id);
+    sts_offer_context context = { .db = db, .character = run->character, .deck = &run->deck,
+                                  .rules = &settings->rules, .settings = &settings->reward,
+                                  .excluded_ids = excluded.ids, .excluded_count = excluded.count };
+    int made = sts_offer_generate_instead(&context, &run->offers[first], count, &run->rng, rolled, STS_OFFER_MAX);
+
+    if (made < 0 || first + made + after <= 0)
+        return 0;
+    memmove(&run->offers[first + made], &run->offers[first + count], (size_t)after * sizeof run->offers[0]);
+    memcpy(&run->offers[first], rolled, (size_t)made * sizeof rolled[0]);
+    run->offer_count = first + made + after;
+    return 1;
+}
+
+/* Takes an offer off the screen without it changing the deck. */
+static void set_offer_aside(sts_run *run, int index) {
+    run->pinned = run->offers[index];
+    run->offer_count--;
+    memmove(&run->offers[index], &run->offers[index + 1], (size_t)(run->offer_count - index) * sizeof run->offers[0]);
+}
+
+sts_run_status sts_run_use_action(sts_run *run, const sts_card_db *db, const sts_settings *settings,
+                                  sts_reward_action action, int index) {
+    sts_run updated = *run;
+    int done = 1;
+
+    if (run->phase != STS_PHASE_REWARD)
+        return STS_RUN_WRONG_PHASE;
+    if (!sts_run_can_use_action(run, settings, action, index))
+        return STS_RUN_BAD_ARGUMENT;
+    updated.times_used[action]++;
+    switch (action) {
+    case STS_ACTION_REROLL:
+        /* The pinned offer, always the last, stays. */
+        done = replace_offers(&updated, db, settings, 0, run->offer_count - (sts_run_pinned_offer(run) >= 0));
+        break;
+    case STS_ACTION_BAN:
+        updated.banned_id = run->offers[index].id;
+        done = replace_offers(&updated, db, settings, index, 1);
+        break;
+    case STS_ACTION_PIN:
+        set_offer_aside(&updated, index);
+        break;
+    case STS_ACTION_SKIP:
+        end_reward(&updated, db, settings, &run->deck);
+        break;
+    case STS_ACTION_COUNT:
+        break;
+    }
+    if (!done)
+        return STS_RUN_BAD_CHOICE;
+    *run = updated;
+    return STS_RUN_OK;
+}
+
 sts_run_status sts_run_reward_pick(sts_run *run, const sts_card_db *db, const sts_settings *settings,
                                    int index, const sts_replace_choice *choice) {
     sts_deck before = run->deck;
@@ -412,11 +553,9 @@ sts_run_status sts_run_reward_pick(sts_run *run, const sts_card_db *db, const st
         return STS_RUN_BAD_INDEX;
     if (apply_reward(run, db, settings, &run->offers[index], settings->reward.replace, choice) != STS_APPLY_OK)
         return STS_RUN_BAD_CHOICE;
-    settle_reward(run, &before);
-    run->offer_count = 0;
-    run->offer_frames = 0;
-    run->phase = STS_PHASE_READY;
-    start_owed_rewards(run, db, settings);
+    if (index == sts_run_pinned_offer(run))
+        memset(&run->pinned, 0, sizeof run->pinned);
+    end_reward(run, db, settings, &before);
     return STS_RUN_OK;
 }
 
@@ -546,6 +685,17 @@ size_t sts_run_serialize(const sts_run *run, char *buf, size_t cap) {
         PUT("seed_word 0\n");
     PUT("restarts %d\n", run->restarts);
     PUT("offer_frames %d\n", run->offer_frames);
+    /* How often each action was used, then the banned card and the pinned offer, each after a count. */
+    PUT("actions %d %d %d %d", run->times_used[STS_ACTION_REROLL], run->times_used[STS_ACTION_PIN],
+        run->times_used[STS_ACTION_BAN], run->times_used[STS_ACTION_SKIP]);
+    if (run->times_used[STS_ACTION_BAN])
+        PUT(" 1 %u", (unsigned)run->banned_id);
+    else
+        PUT(" 0");
+    if (run->pinned.copies > 0)
+        PUT(" 1 %u %u %d\n", (unsigned)run->pinned.id, (unsigned)run->pinned.type, run->pinned.copies);
+    else
+        PUT(" 0\n");
     if (run->has_rules) {
         int count = sts_settings_rule_count();
 
@@ -679,6 +829,38 @@ static int read_seed_word(reader *stream, char word[STS_SEED_SIZE]) {
     return 1;
 }
 
+static int read_offer(reader *stream, sts_offer *out) {
+    int id;
+    int type;
+
+    if (!read_int(stream, 0xFFFF, &id) || !read_int(stream, STS_CARD_SPELL, &type)
+        || !read_int(stream, STS_MAX_DECK, &out->copies))
+        return 0;
+    out->id = (uint16_t)id;
+    out->type = (uint8_t)type;
+    return 1;
+}
+
+/* The actions line of format 7. */
+static int read_actions(reader *stream, sts_run *out) {
+    int count;
+    int value;
+
+    if (!expect(stream, "actions"))
+        return 0;
+    for (int action = 0; action < STS_ACTION_COUNT; action++)
+        if (!read_int(stream, 1000000000, &out->times_used[action]))
+            return 0;
+    if (!read_int(stream, 1, &count) || count != out->times_used[STS_ACTION_BAN])
+        return 0;
+    if (count) {
+        if (!read_int(stream, 0xFFFF, &value))
+            return 0;
+        out->banned_id = (uint16_t)value;
+    }
+    return read_int(stream, 1, &count) && (count == 0 || read_offer(stream, &out->pinned));
+}
+
 /* The lines after the owed rewards. Rules this build does not know (or values it refuses) are not
  * damage: the run just cannot put its rules back. */
 static int parse_run_details(reader *stream, int version, sts_run *out) {
@@ -691,6 +873,7 @@ static int parse_run_details(reader *stream, int version, sts_run *out) {
         || (version >= 6 && !read_seed_word(stream, out->seed_word))
         || !expect(stream, "restarts") || !read_int(stream, 1000000000, &out->restarts)
         || !expect(stream, "offer_frames") || !read_int(stream, 1000000000, &out->offer_frames)
+        || (version >= 7 && !read_actions(stream, out))
         || !expect(stream, "rules") || !read_int(stream, 1000, &count))
         return 0;
     out->seed = ((uint64_t)seed_high << 32) | seed_low;
@@ -771,14 +954,9 @@ static int parse_run_cards(reader *stream, sts_run *out) {
 
     if (!expect(stream, "offers") || !read_int(stream, STS_OFFER_MAX, &count))
         return 0;
-    for (int wau = 0; wau < count; wau++) {
-        int type;
-        if (!read_int(stream, 0xFFFF, &value) || !read_int(stream, STS_CARD_SPELL, &type)
-            || !read_int(stream, STS_MAX_DECK, &out->offers[wau].copies))
+    for (int wau = 0; wau < count; wau++)
+        if (!read_offer(stream, &out->offers[wau]))
             return 0;
-        out->offers[wau].id = (uint16_t)value;
-        out->offers[wau].type = (uint8_t)type;
-    }
     out->offer_count = count;
 
     if (!expect(stream, "owed") || !read_int(stream, STS_RUN_OWED_MAX, &count))
@@ -881,6 +1059,13 @@ sts_run_status sts_run_load(const char *path, sts_run *out) {
     return load_one(path, out);
 }
 
+/* 1 if the offer is some copies of a card the run's character has, of the type it says. */
+static int offer_names_card(const sts_run *run, const sts_card_db *db, const sts_offer *offer) {
+    const sts_card *card = sts_card_db_find(db, run->character, offer->id);
+
+    return card && card->type == offer->type && offer->copies >= 1;
+}
+
 sts_run_status sts_run_validate(const sts_run *run, const sts_card_db *db, const sts_settings *settings) {
     const sts_rules *rules = &settings->rules;
     sts_rules partial = *rules;
@@ -917,11 +1102,13 @@ sts_run_status sts_run_validate(const sts_run *run, const sts_card_db *db, const
     if (run->matches_won < owed_won || run->matches_played - run->matches_won < run->owed_count - owed_won
         || run->rounds_won < 0 || run->rounds_lost < 0)
         return STS_RUN_ILLEGAL;
-    for (int wau = 0; wau < run->offer_count; wau++) {
-        const sts_card *card = sts_card_db_find(db, run->character, run->offers[wau].id);
-        if (!card || card->type != run->offers[wau].type || run->offers[wau].copies < 1)
+    for (int wau = 0; wau < run->offer_count; wau++)
+        if (!offer_names_card(run, db, &run->offers[wau])
+            || (run->times_used[STS_ACTION_BAN] && run->offers[wau].id == run->banned_id))
             return STS_RUN_ILLEGAL;
-    }
+    if (run->pinned.copies != 0
+        && (!run->times_used[STS_ACTION_PIN] || !offer_names_card(run, db, &run->pinned)))
+        return STS_RUN_ILLEGAL;
     return STS_RUN_OK;
 }
 
@@ -958,12 +1145,10 @@ sts_run_status sts_run_adopt_rules(sts_run *run, const sts_card_db *db, const st
                 return status;
         } else {
             /* Not the match's own tier roll, which is not kept once its offers are on screen. */
-            roll_offers(&updated, db, &settings->rules, cfg, NULL);
+            roll_reward(&updated, db, settings, NULL);
             if (updated.offer_count == 0) {
                 /* Nothing can be offered under the new rules, so this reward ends with no change. */
-                settle_reward(&updated, &updated.deck);
-                updated.phase = STS_PHASE_READY;
-                start_owed_rewards(&updated, db, settings);
+                end_reward(&updated, db, settings, &run->deck);
             } else if (settings->offer_pick == STS_OFFER_PICK_RANDOM) {
                 keep_one_offer_at_random(&updated);
             }

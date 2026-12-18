@@ -80,14 +80,40 @@ static int max_copies_for(const sts_offer_context *context, const sts_card *card
     return 0;
 }
 
-static void collect_candidates(const sts_offer_context *context, const sts_card_list *list, tier_candidates *tiers) {
+static int is_excluded(const sts_offer_context *context, uint16_t id) {
+    for (int wau = 0; wau < context->excluded_count; wau++)
+        if (context->excluded_ids[wau] == id)
+            return 1;
+    return 0;
+}
+
+static int is_among(const sts_offer *offers, int count, uint16_t id) {
+    for (int wau = 0; wau < count; wau++)
+        if (offers[wau].id == id)
+            return 1;
+    return 0;
+}
+
+/* Offers to roll again: what they leave to the new ones. NULL in generate for new offers. */
+typedef struct {
+    const sts_offer *offers;
+    int count;
+} replaced_offers;
+
+/* Sorts the eligible cards into tiers. Cards being replaced go into reserve instead, to be used only
+ * once their tier has no others. */
+static void collect_candidates(const sts_offer_context *context, const sts_card_list *list,
+                               const replaced_offers *replaced, tier_candidates *tiers, tier_candidates *reserve) {
     const sts_offer_settings *offer_settings = context->settings;
 
     for (int wau = 0; wau < list->count; wau++) {
         const sts_card *card = &list->cards[wau];
         int tier = offer_settings->rarity ? sts_card_tier(card) : 0;
-        candidate_list *out = &tiers[tier].by_type[card->type];
+        int held_back = replaced && is_among(replaced->offers, replaced->count, card->id);
+        candidate_list *out = held_back ? &reserve[tier].by_type[card->type] : &tiers[tier].by_type[card->type];
 
+        if (is_excluded(context, card->id))
+            continue;
         if (!(offer_settings->type_mask & STS_TYPE_BIT(card->type)))
             continue;
         if (offer_settings->rarity && offer_settings->rarity_weights[tier] <= 0)
@@ -273,12 +299,28 @@ static void spread_copies(const sts_offer_settings *offer_settings, int target, 
     }
 }
 
-static int generate(const sts_offer_context *context, const uint32_t *tier_roll, sts_rng *rng, sts_offer *out,
-                    int max_out) {
+/* The tier of an offer already made; with rarity off, every card is in the first. */
+static int offer_tier(const sts_offer_context *context, const sts_offer *offer) {
+    const sts_card *card = sts_card_db_find(context->db, context->character, offer->id);
+
+    return card && context->settings->rarity ? sts_card_tier(card) : 0;
+}
+
+static int offers_total(const sts_offer *offers, int count) {
+    int total = 0;
+
+    for (int wau = 0; wau < count; wau++)
+        total += offers[wau].copies;
+    return total;
+}
+
+static int generate(const sts_offer_context *context, const uint32_t *tier_roll, const replaced_offers *replaced,
+                    sts_rng *rng, sts_offer *out, int max_out) {
     const sts_card_db *db = context->db;
     int character = context->character;
     const sts_offer_settings *settings = context->settings;
     tier_candidates tiers[STS_TIER_COUNT];
+    tier_candidates reserve[STS_TIER_COUNT];
     int max_copies[STS_OFFER_MAX];
     int wau;
     int tier;
@@ -291,18 +333,25 @@ static int generate(const sts_offer_context *context, const uint32_t *tier_roll,
         return -1;
 
     for (tier = 0; tier < STS_TIER_COUNT; tier++)
-        for (wau = 0; wau < 3; wau++)
+        for (wau = 0; wau < 3; wau++) {
             tiers[tier].by_type[wau].count = 0;
-    collect_candidates(context, &db->system, tiers);
-    collect_candidates(context, &db->characters[character], tiers);
+            reserve[tier].by_type[wau].count = 0;
+        }
+    collect_candidates(context, &db->system, replaced, tiers, reserve);
+    collect_candidates(context, &db->characters[character], replaced, tiers, reserve);
 
-    int want = min_int(settings->offer_count, max_out);
-    tier = want > 0 ? roll_tier(settings, tier_roll, rng) : -1;
+    int want = min_int(replaced ? replaced->count : settings->offer_count, max_out);
+    tier = want <= 0 ? -1 : replaced ? offer_tier(context, &replaced->offers[0]) : roll_tier(settings, tier_roll, rng);
     for (wau = 0; wau < want; wau++) {
+        if (tier >= 0 && tier_card_count(&tiers[tier]) == 0) {
+            tiers[tier] = reserve[tier];
+            memset(&reserve[tier], 0, sizeof reserve[tier]);
+        }
         if (tier >= 0 && tier_card_count(&tiers[tier]) == 0)
             tier = fallback_tier(tiers, tier);
         /* No tier with a card left, or no type: nothing more can be offered. */
-        int type = tier < 0 ? -1 : choose_type(settings, tiers[tier].by_type, wau, rng);
+        int position = replaced ? replaced->offers[wau].type : wau;   /* one of each: the type it had */
+        int type = tier < 0 ? -1 : choose_type(settings, tiers[tier].by_type, position, rng);
         if (type < 0 || tiers[tier].by_type[type].count <= 0)   /* a chosen type always has a card */
             break;
         /* Taken out of its list, so one set of offers never repeats a card. */
@@ -317,18 +366,44 @@ static int generate(const sts_offer_context *context, const uint32_t *tier_roll,
         if (wau < STS_OFFER_MAX)
             max_copies[wau] = picked.max_copies;
     }
-    if (tier_roll && wau > 0 && wau <= STS_OFFER_MAX)
-        spread_copies(settings, shared_copies_total(settings, *tier_roll), max_copies, wau, rng, out);
+    if ((tier_roll || replaced) && wau > 0 && wau <= STS_OFFER_MAX) {
+        int total = replaced ? offers_total(replaced->offers, replaced->count)
+                             : shared_copies_total(settings, *tier_roll);
+
+        spread_copies(settings, total, max_copies, wau, rng, out);
+    }
     return wau;
 }
 
 int sts_offer_generate(const sts_offer_context *context, sts_rng *rng, sts_offer *out, int max_out) {
-    return generate(context, NULL, rng, out, max_out);
+    return generate(context, NULL, NULL, rng, out, max_out);
 }
 
 int sts_offer_generate_rolled(const sts_offer_context *context, uint32_t tier_roll, sts_rng *rng, sts_offer *out,
                               int max_out) {
-    return generate(context, &tier_roll, rng, out, max_out);
+    return generate(context, &tier_roll, NULL, rng, out, max_out);
+}
+
+int sts_offer_generate_instead(const sts_offer_context *context, const sts_offer *replaced, int count, sts_rng *rng,
+                               sts_offer *out, int max_out) {
+    replaced_offers request = { .offers = replaced, .count = count };
+
+    if (count < 1)
+        return -1;
+    return generate(context, NULL, &request, rng, out, max_out);
+}
+
+int sts_offer_fit(const sts_offer_context *context, sts_offer *offer) {
+    const sts_card *card = sts_card_db_find(context->db, context->character, offer->id);
+    sts_offer fitted = *offer;
+
+    if (!card)
+        return 0;
+    fitted.copies = min_int(offer->copies, max_copies_for(context, card));
+    if (!sts_offer_is_valid(context, &fitted))
+        return 0;
+    *offer = fitted;
+    return 1;
 }
 
 int sts_offer_is_valid(const sts_offer_context *context, const sts_offer *offer) {

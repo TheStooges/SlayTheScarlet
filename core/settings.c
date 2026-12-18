@@ -23,6 +23,9 @@ static const named_value g_who[] = {
 static const named_value g_offer_picks[] = {
     {"choose", STS_OFFER_PICK_CHOOSE}, {"random", STS_OFFER_PICK_RANDOM}, {NULL, 0}
 };
+static const named_value g_action_uses[] = {
+    {"never", STS_USE_NEVER}, {"once_per_run", STS_USE_ONCE}, {NULL, 0}
+};
 static const named_value g_sound_modes[] = {
     {"off", STS_CARD_SOUNDS_OFF}, {"use_card", STS_CARD_SOUNDS_USE_CARD}, {"automatic", STS_CARD_SOUNDS_AUTOMATIC},
     {NULL, 0}
@@ -174,6 +177,7 @@ void sts_settings_defaults(sts_settings *settings) {
     settings->reward.copy_odds = STS_COPY_ODDS_TAPERING;
 
     settings->who_picks = STS_WHO_BOTH;
+    settings->action_use = STS_USE_ONCE;
     settings->random_chance = 50;
     settings->time_limit = STS_TIME_LIMIT_DEFAULT;
     settings->allow_rule_changes = 0;
@@ -283,6 +287,7 @@ static const setting_def g_setting_defs[] = {
     INT_SETTING("reward", "rare_weight", USE_CODE_ONLY, reward.rarity_weights[STS_RARITY_RARE], 0, 100),
     NAMED_SETTING("reward", "offer_pick", USE_RULE, offer_pick, g_offer_picks),
     NAMED_SETTING("reward", "replacement", USE_RULE, reward.replace, g_replace),
+    NAMED_SETTING("reward", "deck_manipulation", USE_RULE, action_use, g_action_uses),
     NAMED_SETTING("reward", "time_limit", USE_RULE, time_limit, g_time_limits),
     BOOL_SETTING("reward", "roulette", USE_PREFERENCE, reward_roulette),
     BOOL_SETTING("netplay", "share_changes", USE_PREFERENCE, share_changes),
@@ -808,7 +813,11 @@ uint32_t sts_settings_hash(const sts_settings *settings) {
         hash = hash_int(hash, settings->run_ends_after);
     hash = hash_int(hash, settings->time_limit);
     hash = hash_int(hash, (int)strlen(settings->seed));
-    return sts_fnv1a(hash, settings->seed, strlen(settings->seed));
+    hash = sts_fnv1a(hash, settings->seed, strlen(settings->seed));
+    /* Left out at its default, so that runs from before the setting (v0.9.2) keep their fingerprint. */
+    if (settings->action_use != STS_USE_ONCE)
+        hash = hash_int(hash, (int)settings->action_use);
+    return hash;
 }
 
 int sts_settings_get(const sts_settings *settings, const char *section, const char *key, char *out, size_t size) {

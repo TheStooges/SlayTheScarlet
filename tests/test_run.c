@@ -736,6 +736,10 @@ static int runs_equal(const sts_run *first, const sts_run *second) {
         || first->restarts != second->restarts
         || first->offer_frames != second->offer_frames || first->has_rules != second->has_rules
         || (first->has_rules && !rules_equal(&first->rules, &second->rules))
+        || memcmp(first->times_used, second->times_used, sizeof first->times_used) != 0
+        || first->banned_id != second->banned_id
+        || first->pinned.id != second->pinned.id || first->pinned.type != second->pinned.type
+        || first->pinned.copies != second->pinned.copies
         || first->history_count != second->history_count || first->history_forgotten != second->history_forgotten)
         return 0;
     for (int wau = 0; wau < first->history_count; wau++) {
@@ -852,6 +856,27 @@ static void test_save_limits(const sts_run *run) {
     CHECK(sts_run_serialize(run, text, 0) == 0);
 }
 
+/* Takes the line starting with this word out of a save's text. Returns the new length. */
+static size_t drop_line(char *text, size_t length, const char *word) {
+    char *line;
+
+    text[length] = 0;
+    line = strstr(text, word);
+    CHECK(line != NULL);
+    if (!line)
+        return length;
+    size_t line_length = (size_t)(strchr(line, '\n') + 1 - line);
+    memmove(line, line + line_length, length - (size_t)(line - text) - line_length);
+    return length - line_length;
+}
+
+/* Marks a save's text, without its checksum line, as this format and adds the checksum. */
+static size_t sign_as_format(char *text, size_t length, size_t size, char version) {
+    text[8] = version;
+    return length + (size_t)snprintf(text + length, size - length, "check %08x\n",
+                                     (unsigned)sts_fnv1a(STS_FNV_START, text, length));
+}
+
 static void test_save_text(const sts_run *run) {
     static sts_run loaded;
     static char text[STS_RUN_TEXT_MAX];
@@ -888,27 +913,23 @@ static void test_save_text(const sts_run *run) {
         CHECK(sts_run_parse(broken, written_length, &loaded) == STS_RUN_BAD_VERSION);
     }
 
-    /* Format 5, the one before the seed word, still loads, without a word. */
+    /* Format 6, from before the reward actions, still loads with none used, and format 5, from before the
+     * seed word, without a word. */
     {
-        const char *word_line = strstr(text, "seed_word ");
-        const char *line_end = word_line ? strchr(word_line, '\n') : NULL;
-        size_t before = word_line ? (size_t)(word_line - text) : 0;
-        size_t body = count - 15;
+        size_t length = count - 15;
 
-        CHECK(word_line != NULL && line_end != NULL);
-        if (word_line && line_end) {
-            size_t after = body - (size_t)(line_end + 1 - text);
+        memcpy(broken, text, length);
+        length = drop_line(broken, length, "actions ");
+        length = sign_as_format(broken, length, sizeof broken, '6');
+        CHECK(sts_run_parse(broken, length, &loaded) == STS_RUN_OK);
+        CHECK(loaded.seed_word[0] != 0 && loaded.deck.count > 0 && loaded.pinned.copies == 0);
+        for (int action = 0; action < STS_ACTION_COUNT; action++)
+            CHECK(!loaded.times_used[action]);
 
-            memcpy(broken, text, before);
-            memcpy(broken + before, line_end + 1, after);
-            broken[8] = '5';
-            body = before + after;
-            uint32_t check = sts_fnv1a(STS_FNV_START, broken, body);
-            size_t written_length = body + (size_t)snprintf(broken + body, sizeof broken - body, "check %08x\n",
-                                                            (unsigned)check);
-            CHECK(sts_run_parse(broken, written_length, &loaded) == STS_RUN_OK);
-            CHECK(loaded.seed_word[0] == 0 && loaded.deck.count > 0);
-        }
+        length = drop_line(broken, length - 15, "seed_word ");
+        length = sign_as_format(broken, length, sizeof broken, '5');
+        CHECK(sts_run_parse(broken, length, &loaded) == STS_RUN_OK);
+        CHECK(loaded.seed_word[0] == 0 && loaded.deck.count > 0);
     }
 
     /* An older format is refused: saves load only from format 5 on, as runs may reset between beta
@@ -1070,6 +1091,7 @@ static void test_history(void) {
     result.rounds_won = 2;
     result.rounds_lost = 1;
     result.opponent = 14;
+    result.tier_roll = 0;
     CHECK(sts_run_begin_reward(&run, &g_db, &settings, &result, &out) == STS_RUN_OK && out == STS_REWARD_OFFERS);
     CHECK(run.history_count == 1 && run.history[0].pending && run.history[0].won == 1);
     CHECK(run.history[0].rounds_won == 2 && run.history[0].rounds_lost == 1 && run.history[0].opponent == 14);
@@ -1552,6 +1574,385 @@ void test_run_save(void) {
     test_save_text(&run);
     test_save_validation(&run);
     test_save_files(&run);
+}
+
+/* ---------- reroll, pin, ban and skip ---------- */
+
+#define RANDOM_REMOVAL "[reward]\nreplacement=random\n"
+
+static int tier_of_offer(const sts_run *run, int index) {
+    return sts_card_tier(sts_card_db_find(&g_db, run->character, run->offers[index].id));
+}
+
+static int offered(const sts_run *run, uint16_t id) {
+    for (int wau = 0; wau < run->offer_count; wau++)
+        if (run->offers[wau].id == id)
+            return 1;
+    return 0;
+}
+
+static int copies_offered(const sts_run *run) {
+    int total = 0;
+
+    for (int wau = 0; wau < run->offer_count; wau++)
+        total += run->offers[wau].copies;
+    return total;
+}
+
+/* 1 if the deck cannot hold any more copies of the card than this offer gives. */
+static int gives_all_that_fit(const sts_run *run, int index, const sts_settings *settings) {
+    return sts_deck_count_of(&run->deck, run->offers[index].id) + run->offers[index].copies
+        == settings->rules.copy_limit;
+}
+
+/* A run whose first reward is on screen. */
+static void run_with_offers(sts_run *run, const sts_settings *settings, int character, uint64_t seed) {
+    sts_reward_outcome out;
+
+    ready_run(run, settings, character, seed);
+    CHECK_EACH(begin_reward(run, &g_db, settings, 1, &out) == STS_RUN_OK && out == STS_REWARD_OFFERS);
+}
+
+static void next_reward(sts_run *run, const sts_settings *settings) {
+    sts_reward_outcome out;
+
+    CHECK_EACH(begin_reward(run, &g_db, settings, 1, &out) == STS_RUN_OK && out == STS_REWARD_OFFERS);
+}
+
+/* Only for a reward the player chooses from. */
+static void test_actions_allowed(void) {
+    static sts_run run;
+    static sts_run before;
+    sts_settings settings;
+    int line = 0;
+
+    sts_settings_defaults(&settings);
+    run_with_offers(&run, &settings, 3, 5);
+    CHECK(sts_run_can_use_action(&run, &settings, STS_ACTION_REROLL, -1)
+          && sts_run_can_use_action(&run, &settings, STS_ACTION_SKIP, -1));
+    for (int action = STS_ACTION_PIN; action <= STS_ACTION_BAN; action++) {
+        CHECK(sts_run_can_use_action(&run, &settings, (sts_reward_action)action, 0));
+        CHECK(!sts_run_can_use_action(&run, &settings, (sts_reward_action)action, -1)
+              && !sts_run_can_use_action(&run, &settings, (sts_reward_action)action, run.offer_count));
+    }
+
+    /* Not while drafting, nor with no offers. */
+    CHECK(sts_run_start(&run, &g_db, &settings, 3, 5) == STS_RUN_OK);
+    CHECK(sts_run_use_action(&run, &g_db, &settings, STS_ACTION_REROLL, 0) == STS_RUN_WRONG_PHASE);
+    ready_run(&run, &settings, 3, 5);
+    CHECK(sts_run_use_action(&run, &g_db, &settings, STS_ACTION_PIN, 0) == STS_RUN_WRONG_PHASE);
+
+    /* Random offers turn them all off. */
+    CHECK(parse_ini("[reward]\noffer_pick=random\n", &settings, &line) == STS_SETTINGS_OK);
+    run_with_offers(&run, &settings, 3, 5);
+    before = run;
+    for (int action = 0; action < STS_ACTION_COUNT; action++) {
+        CHECK(!sts_run_can_use_action(&run, &settings, (sts_reward_action)action, 0));
+        CHECK(sts_run_use_action(&run, &g_db, &settings, (sts_reward_action)action, 0) == STS_RUN_BAD_ARGUMENT);
+    }
+    CHECK(runs_equal(&run, &before));
+}
+
+/* Each once per run, on one reward or spread over several. */
+static void test_actions_once(void) {
+    static sts_run run;
+    static sts_run loaded;
+    sts_settings settings;
+    int line = 0;
+
+    CHECK(parse_ini(RANDOM_REMOVAL, &settings, &line) == STS_SETTINGS_OK);
+    run_with_offers(&run, &settings, 6, 11);
+    for (int used = 0; used < STS_ACTION_COUNT; used++) {
+        CHECK(sts_run_use_action(&run, &g_db, &settings, (sts_reward_action)used, 0) == STS_RUN_OK);
+        CHECK(sts_run_validate(&run, &g_db, &settings) == STS_RUN_OK);
+        /* A restart does not give it back. */
+        CHECK(save_and_load(&run, &loaded) && runs_equal(&run, &loaded));
+        run = loaded;
+        /* Taking the pinned card does not allow another pin. Skipping has ended the reward by itself. */
+        if (used != STS_ACTION_SKIP) {
+            int pinned = sts_run_pinned_offer(&run);
+            CHECK(sts_run_reward_pick(&run, &g_db, &settings, pinned >= 0 ? pinned : 0, NULL) == STS_RUN_OK);
+        }
+        next_reward(&run, &settings);
+        for (int action = 0; action < STS_ACTION_COUNT; action++)
+            CHECK(sts_run_can_use_action(&run, &settings, (sts_reward_action)action, 0) == (action > used));
+    }
+    CHECK(run.pinned.copies == 0);
+
+    /* A new run has them all again. */
+    run_with_offers(&run, &settings, 6, 12);
+    for (int action = 0; action < STS_ACTION_COUNT; action++)
+        CHECK(sts_run_can_use_action(&run, &settings, (sts_reward_action)action, 0));
+}
+
+/* A skip ends the reward with the deck as it was, and goes on as taking one does. */
+static void test_skip(void) {
+    static sts_run run;
+    static sts_run before;
+    sts_settings settings;
+    sts_reward_outcome out;
+    int line = 0;
+
+    CHECK(parse_ini(RANDOM_REMOVAL, &settings, &line) == STS_SETTINGS_OK);
+    run_with_offers(&run, &settings, 4, 21);
+    CHECK(sts_run_use_action(&run, &g_db, &settings, STS_ACTION_PIN, 0) == STS_RUN_OK);
+    before = run;
+    CHECK(sts_run_use_action(&run, &g_db, &settings, STS_ACTION_SKIP, -1) == STS_RUN_OK);
+    CHECK(run.phase == STS_PHASE_READY && run.offer_count == 0 && run.offer_frames == 0);
+    CHECK(decks_equal(&run.deck, &before.deck) && run.times_used[STS_ACTION_SKIP] == 1);
+    CHECK(run.history_count == 1 && !run.history[0].pending && run.history[0].added_count == 0
+          && run.history[0].removed_count == 0);
+    CHECK(sts_run_validate(&run, &g_db, &settings) == STS_RUN_OK);
+    /* The pinned card waits for the next reward. */
+    next_reward(&run, &settings);
+    CHECK(sts_run_pinned_offer(&run) == 3 && run.pinned.id == before.pinned.id);
+
+    /* An owed reward comes up after it. */
+    run_with_offers(&run, &settings, 4, 22);
+    CHECK(begin_reward(&run, &g_db, &settings, 0, &out) == STS_RUN_OK && run.owed_count == 1);
+    CHECK(sts_run_use_action(&run, &g_db, &settings, STS_ACTION_SKIP, 0) == STS_RUN_OK);
+    CHECK(run.phase == STS_PHASE_REWARD && run.owed_count == 0 && run.offer_count == 3);
+    CHECK(!run.history[0].pending && run.history[1].pending);
+    CHECK(!sts_run_can_use_action(&run, &settings, STS_ACTION_SKIP, 0));
+
+    /* So does the end of the run. */
+    CHECK(parse_ini(RANDOM_REMOVAL "[run]\nends=matches\nends_after=2\n", &settings, &line) == STS_SETTINGS_OK);
+    run_with_offers(&run, &settings, 4, 23);
+    CHECK(begin_reward(&run, &g_db, &settings, 1, &out) == STS_RUN_OK && run.owed_count == 1);
+    CHECK(sts_run_use_action(&run, &g_db, &settings, STS_ACTION_SKIP, 0) == STS_RUN_OK);
+    CHECK(run.phase == STS_PHASE_FINISHED && sts_run_validate(&run, &g_db, &settings) == STS_RUN_OK);
+}
+
+/* Deck manipulation is a setting: once per run by default, or never. */
+static void test_action_use_setting(void) {
+    static sts_run run;
+    static sts_run before;
+    sts_settings never;
+    sts_settings once;
+    int line = 0;
+
+    CHECK(parse_ini(RANDOM_REMOVAL, &once, &line) == STS_SETTINGS_OK && once.action_use == STS_USE_ONCE);
+    CHECK(parse_ini(RANDOM_REMOVAL "deck_manipulation=always\n", &never, &line) == STS_SETTINGS_BAD_VALUE);
+    CHECK(parse_ini(RANDOM_REMOVAL "deck_manipulation=never\n", &never, &line) == STS_SETTINGS_OK);
+
+    run_with_offers(&run, &never, 4, 21);
+    before = run;
+    for (int action = 0; action < STS_ACTION_COUNT; action++) {
+        CHECK(!sts_run_can_use_action(&run, &never, (sts_reward_action)action, 0));
+        CHECK(sts_run_use_action(&run, &g_db, &never, (sts_reward_action)action, 0) == STS_RUN_BAD_ARGUMENT);
+    }
+    CHECK(runs_equal(&run, &before));
+
+    /* A card pinned before the rules turn them off can still be taken. */
+    CHECK(sts_run_use_action(&run, &g_db, &once, STS_ACTION_PIN, 0) == STS_RUN_OK);
+    CHECK(sts_run_adopt_rules(&run, &g_db, &never) == STS_RUN_OK);
+    CHECK(sts_run_reward_pick(&run, &g_db, &never, 0, NULL) == STS_RUN_OK);
+    next_reward(&run, &never);
+    int index = sts_run_pinned_offer(&run);
+    CHECK(index > 0 && sts_run_reward_pick(&run, &g_db, &never, index, NULL) == STS_RUN_OK);
+    CHECK(run.pinned.copies == 0);
+}
+
+/* All but the skip on one reward, in every order: the banned card and the one set aside stay off it, and the
+ * pinned one comes back with the next. */
+static void test_actions_together(void) {
+    static const sts_reward_action orders[6][3] = {
+        { STS_ACTION_REROLL, STS_ACTION_BAN, STS_ACTION_PIN }, { STS_ACTION_REROLL, STS_ACTION_PIN, STS_ACTION_BAN },
+        { STS_ACTION_BAN, STS_ACTION_REROLL, STS_ACTION_PIN }, { STS_ACTION_BAN, STS_ACTION_PIN, STS_ACTION_REROLL },
+        { STS_ACTION_PIN, STS_ACTION_REROLL, STS_ACTION_BAN }, { STS_ACTION_PIN, STS_ACTION_BAN, STS_ACTION_REROLL }
+    };
+    static sts_run run;
+    static sts_run loaded;
+    sts_settings settings;
+    int line = 0;
+
+    CHECK(parse_ini(RANDOM_REMOVAL, &settings, &line) == STS_SETTINGS_OK);
+    for (int seed = 0; seed < 120; seed++) {
+        run_with_offers(&run, &settings, seed % STS_NUM_CHARACTERS, (uint64_t)seed);
+        int tier = tier_of_offer(&run, 0);
+
+        for (int step = 0; step < 3; step++) {
+            CHECK_EACH(sts_run_use_action(&run, &g_db, &settings, orders[seed % 6][step], 1) == STS_RUN_OK);
+            CHECK_EACH(sts_run_validate(&run, &g_db, &settings) == STS_RUN_OK);
+            CHECK_EACH(run.offer_count == (run.pinned.copies > 0 ? 2 : 3));
+            for (int wau = 0; wau < run.offer_count; wau++) {
+                CHECK_EACH(tier_of_offer(&run, wau) == tier);
+                CHECK_EACH(run.pinned.copies == 0 || run.offers[wau].id != run.pinned.id);
+            }
+        }
+        CHECK_EACH(!offered(&run, run.banned_id) && run.pinned.id != run.banned_id);
+        CHECK_EACH(save_and_load(&run, &loaded) && runs_equal(&run, &loaded));
+        CHECK_EACH(sts_run_reward_pick(&run, &g_db, &settings, 0, NULL) == STS_RUN_OK);
+        next_reward(&run, &settings);
+        CHECK_EACH(run.offer_count == 4 && sts_run_pinned_offer(&run) == 3);
+    }
+    CHECK_EACH_DONE();
+}
+
+/* A reroll gives other cards of the same tier, with the same total of copies. */
+static void test_reroll(void) {
+    static sts_run run;
+    static sts_run before;
+    sts_settings settings;
+    int line = 0;
+    int tiers_seen[STS_TIER_COUNT] = {0};
+
+    CHECK(parse_ini(RANDOM_REMOVAL, &settings, &line) == STS_SETTINGS_OK);
+    for (int seed = 0; seed < 400; seed++) {
+        run_with_offers(&run, &settings, seed % STS_NUM_CHARACTERS, (uint64_t)seed);
+        /* The tier comes from the match, so vary that too. */
+        for (int match = 0; match < seed % 7; match++) {
+            CHECK_EACH(sts_run_reward_pick(&run, &g_db, &settings, 0, NULL) == STS_RUN_OK);
+            next_reward(&run, &settings);
+        }
+        run.offer_frames = 600;
+        before = run;
+        CHECK_EACH(sts_run_use_action(&run, &g_db, &settings, STS_ACTION_REROLL, -1) == STS_RUN_OK);
+        CHECK_EACH(run.offer_count == before.offer_count && run.offer_frames == 600);
+        CHECK_EACH(decks_equal(&run.deck, &before.deck) && run.phase == STS_PHASE_REWARD);
+        /* The same total, or less only when no offer can give more. */
+        int fewer = copies_offered(&before) - copies_offered(&run);
+        CHECK_EACH(fewer >= 0);
+        for (int wau = 0; wau < run.offer_count; wau++) {
+            CHECK_EACH(fewer == 0 || gives_all_that_fit(&run, wau, &settings));
+            CHECK_EACH(!offered(&before, run.offers[wau].id));
+            CHECK_EACH(tier_of_offer(&run, wau) == tier_of_offer(&before, 0));
+        }
+        tiers_seen[tier_of_offer(&run, 0)]++;
+    }
+    CHECK_EACH_DONE();
+    CHECK(tiers_seen[0] > 0 && tiers_seen[1] > 0 && tiers_seen[2] > 0);
+
+    /* One of each stays one of each. */
+    CHECK(parse_ini(RANDOM_REMOVAL "card_types=one_of_each\n", &settings, &line) == STS_SETTINGS_OK);
+    for (int character = 0; character < STS_NUM_CHARACTERS; character++) {
+        run_with_offers(&run, &settings, character, 4);
+        before = run;
+        CHECK_EACH(sts_run_use_action(&run, &g_db, &settings, STS_ACTION_REROLL, 0) == STS_RUN_OK);
+        for (int wau = 0; wau < run.offer_count; wau++)
+            CHECK_EACH(run.offers[wau].type == before.offers[wau].type);
+    }
+    CHECK_EACH_DONE();
+}
+
+/* A ban puts another card of the same tier and copies in the card's place, and it never comes back. */
+static void test_ban(void) {
+    static sts_run run;
+    static sts_run before;
+    sts_settings settings;
+    int line = 0;
+
+    CHECK(parse_ini(RANDOM_REMOVAL, &settings, &line) == STS_SETTINGS_OK);
+    for (int seed = 0; seed < 60; seed++) {
+        int index = seed % 3;
+
+        run_with_offers(&run, &settings, seed % STS_NUM_CHARACTERS, (uint64_t)seed);
+        before = run;
+        CHECK_EACH(sts_run_use_action(&run, &g_db, &settings, STS_ACTION_BAN, index) == STS_RUN_OK);
+        CHECK_EACH(run.banned_id == before.offers[index].id && run.offer_count == before.offer_count);
+        CHECK_EACH(decks_equal(&run.deck, &before.deck));
+        for (int wau = 0; wau < run.offer_count; wau++)
+            if (wau != index)
+                CHECK_EACH(run.offers[wau].id == before.offers[wau].id
+                           && run.offers[wau].copies == before.offers[wau].copies);
+        CHECK_EACH(!offered(&before, run.offers[index].id));
+        CHECK_EACH(tier_of_offer(&run, index) == tier_of_offer(&before, index));
+        CHECK_EACH(run.offers[index].copies == before.offers[index].copies
+                   || (run.offers[index].copies < before.offers[index].copies
+                       && gives_all_that_fit(&run, index, &settings)));
+        for (int match = 0; match < 40; match++) {
+            CHECK_EACH(!offered(&run, run.banned_id));
+            CHECK_EACH(sts_run_reward_pick(&run, &g_db, &settings, match % run.offer_count, NULL) == STS_RUN_OK);
+            next_reward(&run, &settings);
+        }
+    }
+    CHECK_EACH_DONE();
+
+    /* A save that offers the banned card is refused. */
+    run.offers[0].id = run.banned_id;
+    run.offers[0].type = sts_card_db_find(&g_db, run.character, run.banned_id)->type;
+    CHECK(sts_run_validate(&run, &g_db, &settings) == STS_RUN_ILLEGAL);
+}
+
+/* A pinned offer leaves the screen, then comes last in each later reward, until taken. */
+static void test_pin(void) {
+    static sts_run run;
+    static sts_run loaded;
+    static sts_run before;
+    sts_settings settings;
+    int line = 0;
+
+    CHECK(parse_ini(RANDOM_REMOVAL, &settings, &line) == STS_SETTINGS_OK);
+    for (int seed = 0; seed < 60; seed++) {
+        int shown = 0;
+
+        run_with_offers(&run, &settings, seed % STS_NUM_CHARACTERS, (uint64_t)seed);
+        sts_offer pinned = run.offers[1];
+        CHECK_EACH(sts_run_use_action(&run, &g_db, &settings, STS_ACTION_PIN, 1) == STS_RUN_OK);
+        CHECK_EACH(run.offer_count == 2 && !offered(&run, pinned.id) && sts_run_pinned_offer(&run) == -1);
+        CHECK_EACH(run.pinned.id == pinned.id && run.pinned.copies == pinned.copies);
+        for (int match = 0; match < 10; match++) {
+            CHECK_EACH(sts_run_reward_pick(&run, &g_db, &settings, 0, NULL) == STS_RUN_OK);
+            next_reward(&run, &settings);
+            CHECK_EACH(sts_run_validate(&run, &g_db, &settings) == STS_RUN_OK);
+            CHECK_EACH(save_and_load(&run, &loaded) && runs_equal(&run, &loaded));
+            /* The deck has not gained any of it, so all its copies always fit. */
+            int index = sts_run_pinned_offer(&run);
+            CHECK_EACH(index == 3 && run.offer_count == 4 && run.offers[3].copies == pinned.copies);
+            shown += index == 3;
+            CHECK_EACH(!sts_run_can_use_action(&run, &settings, STS_ACTION_BAN, index));
+        }
+        CHECK_EACH(shown == 10);
+
+        /* A reroll or a ban leaves it there. */
+        before = run;
+        sts_reward_action other = seed % 2 ? STS_ACTION_REROLL : STS_ACTION_BAN;
+        CHECK_EACH(sts_run_use_action(&run, &g_db, &settings, other, 0) == STS_RUN_OK);
+        CHECK_EACH(run.offer_count == 4 && sts_run_pinned_offer(&run) == 3);
+        CHECK_EACH(run.offers[0].id != before.offers[0].id);
+
+        /* Taking it uses up the reward and the pin. */
+        int had = sts_deck_count_of(&run.deck, pinned.id);
+        CHECK_EACH(sts_run_reward_pick(&run, &g_db, &settings, 3, NULL) == STS_RUN_OK);
+        CHECK_EACH(sts_deck_count_of(&run.deck, pinned.id) == had + pinned.copies);
+        CHECK_EACH(run.pinned.copies == 0 && run.phase == STS_PHASE_READY);
+        next_reward(&run, &settings);
+        CHECK_EACH(run.offer_count == 3 && sts_run_pinned_offer(&run) == -1);
+    }
+    CHECK_EACH_DONE();
+
+    /* Copies that no longer fit are left out, and with none that fit, the pin waits. */
+    run_with_offers(&run, &settings, 2, 9);
+    uint16_t id = run.offers[0].id;
+    run.offers[0].copies = 3;
+    CHECK(sts_run_use_action(&run, &g_db, &settings, STS_ACTION_PIN, 0) == STS_RUN_OK);
+    CHECK(sts_run_reward_pick(&run, &g_db, &settings, 0, NULL) == STS_RUN_OK);
+    for (int copies = 2; copies <= 4; copies += 2) {
+        for (int wau = 0; wau < run.deck.count && sts_deck_count_of(&run.deck, id) < copies; wau++)
+            run.deck.ids[wau] = id;
+        next_reward(&run, &settings);
+        int index = sts_run_pinned_offer(&run);
+        CHECK(copies == 2 ? index == 3 && run.offers[index].copies == 2 : index == -1 && run.offer_count == 3);
+        CHECK(run.pinned.copies == 3);
+        CHECK(sts_run_reward_pick(&run, &g_db, &settings, 0, NULL) == STS_RUN_OK);
+    }
+
+    /* The only offer cannot be pinned, as one must be left to take. */
+    settings.reward.offer_count = 1;
+    run_with_offers(&run, &settings, 2, 9);
+    CHECK(run.offer_count == 1 && !sts_run_can_use_action(&run, &settings, STS_ACTION_PIN, 0));
+    CHECK(sts_run_can_use_action(&run, &settings, STS_ACTION_BAN, 0));
+}
+
+void test_run_actions(void) {
+    test_actions_allowed();
+    test_actions_once();
+    test_skip();
+    test_action_use_setting();
+    test_actions_together();
+    test_reroll();
+    test_ban();
+    test_pin();
 }
 
 /* The first card type in mask (system, then skill), or spell if it has neither. */

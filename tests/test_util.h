@@ -96,6 +96,7 @@ void test_lang(void);
 void test_run_draft(void);
 void test_run_rewards(void);
 void test_run_save(void);
+void test_run_actions(void);
 void test_run_endurance(void);
 void test_run_adopt_rules(void);
 void test_real_profile_cards(void);

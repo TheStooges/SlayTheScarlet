@@ -44,9 +44,11 @@ Every setting is one row of `g_setting_defs` in `core/settings.c`: its section a
 code-only, a rule (which runs save), or a preference, its kind, its field, and its step range. Parsing,
 the screen, the rules a run saves, and rewriting the file all read that table.
 
-No compatibility before the open beta (by decision, 2026-11-28): a `settings.ini` with settings that
-are gone is refused, and run saves load only in the current format (`RUN_FORMAT_VERSION`). The
-fingerprint hashes every rule, always. Runs may reset between beta versions, and the README says so.
+No compatibility before the open beta (by decision, 2026-11-28): a `settings.ini` with settings that are
+gone is refused, and run saves load only in the current format (`RUN_FORMAT_VERSION`). The fingerprint
+hashes every rule, always, but for `[reward] deck_manipulation`: added after the open beta began, it is
+hashed only when it is not the default, so that runs from v0.9.2 carry on. Runs may reset between beta
+versions, and the README says so.
 
 Rarity (roadmap item 15, built after v0.6.1): every card has a rarity in `data/rarity.csv` (common,
 uncommon, rare or starter), built into the DLL like `cards.csv`, and the mod refuses to start if a
@@ -148,6 +150,49 @@ or the random word made for it, which the deck screen shows so the draft can be 
 seed is made from the word either way, the same hash as a set seed). The line holds a count before
 the word, as a run loaded from format 5 has none: `seed_word 1 K7Q2-MX9P` or `seed_word 0`. Format 5
 saves still load, without a word; older ones are refused.
+
+Save format 7 adds, after the `offer_frames` line, an `actions` line: how often the reroll, the pin, the
+ban and the skip were used, then the banned card and the pinned offer, each after a count of 0 or 1:
+`actions 1 1 1 0 1 205 1 13 0 2`. Format 6 saves still load, with none used, and format 5 as before.
+
+## Skip, reroll, pin and ban (built 2026-12-16; the skip 2026-12-17, not yet played in game)
+
+By decision (2026-12-17): each once per run, in rewards only (not the draft, which a set seed makes the
+same for everyone), and none with `offer_pick=random`. Several can be used on one reward. One action per
+reward was tried first and dropped. The score screen shows which were used.
+
+Whether they can be used is one rule, `[reward] deck_manipulation`: `once_per_run` (the default) or
+`never` (no buttons). `always` was tried, as a skip on any reward, one reroll on each and a new pin once
+the last was taken, and dropped (2026-12-18): too strong, and a ban can only be once per run, since a
+new ban replacing the last would be too much. At the default the rule is not in the fingerprint, so runs
+from before it get all four. If the rules change to `never` while a card is pinned, its slot stays until
+it is taken.
+
+- Skip: the reward ends with nothing taken and the deck as it was. A pinned card stays pinned, and an
+  owed reward comes up next, as after taking an offer.
+- Reroll: every offer is replaced by other cards of the same tier with the same total of copies, or the
+  nearest they can take, so what the match gave both players (its tier and total) stays shared. The
+  cards replaced come back only if their tier has no others left.
+- Ban: the offer is replaced at once, by a card of the same tier and copies, and is not offered again in
+  the run. It cannot be undone or moved to another card. Copies already in the deck stay. System cards
+  are banned for that run only.
+- Pin: the offer leaves the screen and one of the others is taken as usual. From the next reward on it
+  is an extra offer, the last one, until taken, which uses up that reward. It keeps its copy count; a
+  reward where fewer fit shows that many, and one where none fit leaves it out. It can be of another
+  tier than the rest, so the two players' rewards can then differ. The only offer cannot be pinned.
+
+Neither the time limit nor the pinned offer is touched by a reroll or a ban. The new offers come from the
+run's saved random state and are saved before they show, so a restart gives nothing back.
+
+On screen they are slots in three columns under the offers, at the lower right (skip with reroll below
+it, pin, ban), which the cursor must move to: as keys of their own, tried first, they were too easy to
+press by accident. Melee on Skip or Reroll does it; on Ban or Pin it goes back to the offers to choose
+one, with the slot still lit, and Weak Shot gives up choosing. Each needs a second press of Melee to
+confirm, as none can be undone. A slot is a small button until it holds a card. The banned and the
+pinned card show in theirs, small, with their rarity's outline, and their description at the lower left
+when the cursor is on them. The pinned card is taken from its slot, so the offers themselves stay three
+side by side. It is dark while it cannot be taken: on the reward it was pinned from, or when no copy
+fits the deck.
 
 ## Player 2, in local VS (built for v0.5, not yet played in game)
 

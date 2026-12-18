@@ -1,6 +1,6 @@
-# Roadmap
+Roadmap
 
-The findings referred to below are in `findings.md`, and how built features behave in `design.md`.
+The findings referred to below are in findings.md, and how built features behave in design.md.
 Item numbers are referred to from elsewhere, so keep them.
 
 Order (decided 2026-11-25): changes that alter the game less come sooner, changes that alter it more
@@ -10,16 +10,15 @@ After v0.6: reorganising the in-game settings (details to come from the develope
 spectator results, then rarity (15); items (6) and status and curse cards (16) much later.
 Also mod-only, not yet placed: a proper way into the mod instead of F7 (3; F7 stays for now, by
 decision, but this may change; after v0.9 the Use Card button opens it too, for pads and keyboards
-with no F7); the opponent's deck
-display, perhaps at a run's end, and run endings (12), both undecided; turning off starting over for
-events (14); one set of rules online (11), to be revisited; reroll, ban and pin (17), and
-research for card chances by match conditions (18); the open community questions. Still to
-play: the set seed across machines (14) and player 2 in local VS. Changing the match, so after rarity
-and before items: deck sizes other than 20 with the add and remove rewards (4, 5), and a copy limit
-above 4; both need patches to the game's checks, and full mode online. Scarlet cards (19), and the status
-cards they bring (16), come after those deck sizes (decided 2026-12-16). Pausing a run that cannot be
-played against an opponent without the mod comes with those deck sizes (5). Restarting a run from after
-the draft (20) is mod-only and not yet placed: it needs none of these, so it can come sooner.
+with no F7); the opponent's deck display, perhaps at a run's end, and run endings (12), both undecided;
+turning off starting over for events (14); one set of rules online (11), to be revisited; research for
+card chances by match conditions (18); the open community questions.
+Still to play: the set seed across machines (14) and player 2 in local VS. Changing the match, so after
+rarity and before items: deck sizes other than 20 with the add and remove rewards (4, 5), and a copy
+limit above 4; both need patches to the game's checks, and full mode online. Scarlet cards (19), and
+the status cards they bring (16), come after those deck sizes (decided 2026-12-16). Pausing a run that
+cannot be played against an opponent without the mod comes with those deck sizes (5). estarting a run
+from after the draft (20) is mod-only and not yet placed: it needs none of these, so it can come sooner.
 
 1. (done) `core/`: deck model, validation (size/copy rules from settings), offer generator with
    pool filter, draft logic, settings, run save format, `.pf` deck reader (real profiles make
@@ -522,27 +521,12 @@ the draft (20) is mod-only and not yet placed: it needs none of these, so it can
    new skill, spell or system cards, which would need new moves, effects and sounds. How they get into a
    deck: Scarlet cards (19), as nobody would pick a status card for nothing.
 
-17. (idea from the OCE community, 2026-12-15; not placed yet, but mod-only, so before items and status
-   cards) More control over card rewards: reroll, ban and pin, each limited per run. Only what is
-   offered changes, and offers are local, so nothing is exchanged and it works in compatible mode.
-   Each limit is a rule: a setting on the settings screen, in the fingerprint, 0 (off) by default until
-   playtested. Uses left, banned cards and pinned cards are saved with the run (a save format change),
-   and the uses could show on the score screen beside the restart count, for events.
-   - Reroll: swap the current offers for new ones. Same tier, by suggestion, and it fits: a reward's
-     tier and copy total come from the match's roll (`sts_match_tier_roll`), shared with the opponent,
-     so a reroll keeps both, or a player could fish for Rare. The new offers come from the run's saved
-     RNG and are saved before they show, so a restart is not a free reroll.
-   - Ban: a card no longer appears in rewards. Fits the pool filter (filter before rolling); a tier left
-     short falls back to its neighbour as now.
-   - Pin: keep an offered card to add to the deck later.
-   Open questions: does a reroll leave out the cards it replaces; does it restart the time limit (item
-   9); is it allowed with `offer_pick=random` (a reroll of the roulette); can only an offered card be
-   banned, or any card (from the gallery, say); does a banned card already in the deck stay; are system
-   cards banned for this run only (they are shared between characters); is a pin a reserve slot taken
-   instead of a later reward's offers, or an extra offer in later rewards; which copy count does a
-   pinned card keep; does taking it use up that reward; how many pins can be held at once. A pinned
-   card must be checked again when used (`sts_offer_is_valid`): the deck may be at the copy limit by
-   then.
+17. (idea from the OCE community, 2026-12-15; built 2026-12-16, and played in game; the skip added
+   2026-12-17, not yet played) More control over card rewards: skip, reroll, pin and ban. By decision
+   (2026-12-17): each once per run, or never by a setting (`deck_manipulation`), any of them on the same
+   reward, rewards only, none with `offer_pick=random`. After the first try in game they moved from keys
+   of their own to slots under the offers. Only what is offered changes, and offers are local, so
+   nothing is exchanged and it works in compatible mode. How each behaves is in design.md.
 18. (idea from the OCE community, 2026-12-15; research first, nothing placed) Card chances that depend on
    how the match went: damage dealt or taken, weather, cards used, spirit orbs crushed, and so on. Only
    reads the match, so it cannot desync it, with one catch: Giuroll replays frames on rollback, so a
@@ -585,7 +569,7 @@ the draft (20) is mod-only and not yet placed: it needs none of these, so it can
    drafted deck is one the game accepts. By decision, the rewards are rolled anew, so a player cannot replay
    a run knowing what is coming: the random state must be a fresh one, not the one saved after the draft.
    There is one save per character, so it replaces the run: pressed twice, and counted as a restart, as
-   starting over is. Reroll, ban and pin come back, as in any new run. An event that turns starting over off
+   starting over is. Skip, reroll, pin and ban come back, as in any new run. An event that turns starting over off
    (14) turns this off too. The drafted deck should be kept in the save (a format change):
    `sts_run_deck_after` with index -1 works it out from the history, but only until that drops its oldest
    match (`STS_RUN_HISTORY_MAX`, 100). Open: whether it is counted apart from starting over, and whether a
