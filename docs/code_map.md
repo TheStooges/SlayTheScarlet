@@ -818,7 +818,7 @@ Owns `g_state`, `g_cursor`, `g_alt_armed`, `g_dirty`, `g_error`, `g_status`.
 ### mod/screens/screen_draw.cpp / screen_draw.h: the drawing kit
 | Block | Functions | Purpose |
 |---|---|---|
-| Fonts and labels | `init_font`, `ensure_fonts`, `big_font`, `small_font`, `add_label`, `add_label_right`, `add_label_centered` (both through `add_label_moved`) | Text laid out on rebuild |
+| Fonts and labels | `mod_font_name` (with `font_installed`, `note_font_found`), `init_font`, `ensure_fonts`, `big_font`, `small_font`, `add_label`, `add_label_right`, `add_label_centered` (both through `add_label_moved`) | Text laid out on rebuild |
 | Key prompts | `sound_prompt`, `add_prompts`, `add_key_prompts`, `screen_light_prompts`, `lit_button`, `starts_with`, `direction_lit`, `add_lit_prompts`, `button_name` | Grey prompts at the bottom, lit while their keys are held: directions, then Melee, Weak Shot and Strong Shot, then Dash and Use Card; "Melee (Z)" names |
 | Wrapped text | `take_line`, `count_wrapped_lines`, `add_wrapped`, `add_help`, `description_row_bytes` | Wrapping English at spaces and Japanese by bytes, never splitting a character |
 | Cards | `load_card_sprite`, `add_card_kind`, `add_card_details`, `load_skill_input_images`, `add_skill_input`, `rarity_border` | A card's image, type line, input icons, and description |
