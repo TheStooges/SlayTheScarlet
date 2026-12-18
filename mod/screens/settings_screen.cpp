@@ -144,10 +144,15 @@ static int build_menu_rows(int menu, settings_row *rows) {
         add_value_help(row, "choose", tr("Choose an offer: pick one of the offers."));
         add_value_help(row, "random", tr("Random: one of the offers is picked for you."));
         add_help_line(row, tr("With \"What leaves the deck\" on Random too, the swap happens by itself."));
+        add_value_help(row, "random", tr("Skip, Reroll, Pin, and Ban cannot be used."));
         row = add_row("reward", "replacement", tr("What leaves the deck"), NULL);
         add_value_help(row, "choose", tr("Choose cards: pick exactly which cards leave."));
         add_value_help(row, "by_type", tr("Choose a type: random cards of the chosen type leave."));
         add_value_help(row, "random", tr("Random: the cards that leave are chosen at random."));
+        row = add_row("reward", "deck_manipulation", tr("Deck manipulation"), NULL);
+        add_value_help(row, "once_per_run",
+                       tr("Once per run: Skip, Reroll, Pin, and Ban can each be used once in a run."));
+        add_value_help(row, "never", tr("Never: Skip, Reroll, Pin, and Ban cannot be used."));
         row = add_row("reward", "time_limit", tr("Time limit"), NULL);
         add_value_help(row, "true",
                        tr("On: 30 seconds to take an offer. When time runs out, what is left is chosen at random."));
@@ -251,6 +256,8 @@ static const char *choice_text(const char *raw) {
     if (strcmp(raw, "random") == 0) return tr("Random");
     if (strcmp(raw, "weighted") == 0) return tr("Weighted");
     if (strcmp(raw, "one_of_each") == 0) return tr("One of each");
+    if (strcmp(raw, "never") == 0) return tr("Never");
+    if (strcmp(raw, "once_per_run") == 0) return tr("Once per run");
     if (strcmp(raw, "endless") == 0) return tr("Endless");
     if (strcmp(raw, "matches") == 0) return tr("After matches");
     if (strcmp(raw, "sets") == 0) return tr("After sets");

@@ -62,6 +62,13 @@ typedef enum {
     STS_OFFER_PICK_RANDOM    /* one is taken at random; with replacement random too, the swap makes itself */
 } sts_offer_pick;
 
+/* Whether the deck manipulation actions under a reward's offers (skip, reroll, pin and ban: sts_reward_action
+ * in run.h) can be used. */
+typedef enum {
+    STS_USE_NEVER,
+    STS_USE_ONCE       /* each once per run */
+} sts_action_use;
+
 /* Cards a draft starts from, before the first pick. A card listed twice is two copies. */
 #define STS_STARTER_MAX 32
 
@@ -86,6 +93,9 @@ typedef struct {
      * random, so an opponent never waits long. */
     int time_limit;
     sts_offer_pick offer_pick;
+    /* Part of the fingerprint only when it is not the default, once per run, so that runs from before the
+     * setting keep theirs. */
+    sts_action_use action_use;
     /* The starting deck: every character gets starter_common, plus their own list. A draft
      * starts from these cards and the picks fill the rest. Only starter_enabled is a setting; the
      * lists are built in. */

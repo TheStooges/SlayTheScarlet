@@ -40,6 +40,9 @@ void add_label(const char *text, SokuLib::SWRFont &font, int pos_x, int pos_y, i
 /* As add_label, but with the text's right edge at right_x, however long it turns out. */
 void add_label_right(const char *text, SokuLib::SWRFont &font, int right_x, int pos_y, int width, int height,
                      unsigned color);
+/* As add_label, but with the text's middle at center_x. */
+void add_label_centered(const char *text, SokuLib::SWRFont &font, int center_x, int pos_y, int width, int height,
+                        unsigned color);
 /* Use Card's prompt for screens showing a card, for more_buttons: empty with card sounds off. */
 const char *sound_prompt();
 /* Directions and one line of buttons at the bottom, both grey, lighting up while their keys are held. */
