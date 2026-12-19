@@ -625,23 +625,14 @@ static int has_results(const sts_run *run) {
     return run->matches_played > 0;
 }
 
-/* Back to where the draft ended, keeping the run's seed, or a new run if it cannot go back (a run in its
- * draft, or saved before the end of the draft was kept). A run with results shows them first; a finished
- * one is already showing them. */
+/* A new run in place of this one; a run with results shows them first (a finished one is already showing
+ * them), then the new draft. */
 static void start_over() {
     static sts_run results;
-    int character = g_run.character;
 
     results = g_run;
-    if (sts_run_start_over(&g_run, &g_settings) == STS_RUN_OK) {
-        count_restart(character, g_run.settings_hash);
-        g_run.restarts = restart_count(character, g_run.settings_hash);
-        save_run();
-        slog("started the run for character %d over from the end of its draft", character);
-        enter_phase();   /* a run in use takes the drafted deck */
-    } else if (!start_new_run(character)) {
+    if (!start_new_run(g_run.character))
         return;
-    }
     if (results.phase != STS_PHASE_FINISHED && has_results(&results)) {
         g_run_after_results = g_run;
         show_results_then(&results, RESULTS_THEN_RUN);
@@ -1611,9 +1602,6 @@ static void rebuild_deck() {
             format_text(line, tr("%s: next offer"), BUTTON_A);
         else if (!run_opened_from_menu())
             format_text(line, tr("%s: back"), BUTTON_B);
-        else if (g_alt_armed && g_run.drafted)
-            format_text(line, tr("Press %s again to see this run's results and start over from your drafted deck."),
-                        BUTTON_C);
         else if (g_alt_armed)
             format_text(line, tr("Press %s again to discard this run and start over."), BUTTON_C);
         else

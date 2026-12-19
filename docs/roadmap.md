@@ -373,9 +373,9 @@ from after the draft (20) is mod-only and not yet placed: it needs none of these
    Changed (2026-12-19, by the developer's decision on PR 9): runs no longer end on their own. "Run ends"
    is removed, and the tournament end above (by sets, built on a branch) is dropped: an automatic end
    raised more cases than it was worth. The player ends a run instead: End run on the F7 menu and Start
-   over on the deck screen both show the score screen first, if a match was played. End run then deletes
-   the run; Start over takes it back to the deck it drafted, with the same seed (save format 7), or a new
-   draft for an older save (`design.md`, Ending and starting over).
+   over on the deck screen both show the score screen first, if a match was played, then End run deletes
+   the run and Start over gives a new draft (`design.md`, Ending and starting over). Going back to the
+   drafted deck (item 20) was built with it and dropped (2026-12-20): next to Start over it would confuse.
 13. (done, for v0.2) Screen background: every mod screen draws over something not meant for it
    (the stopped battle scene after a match, so plain black; the title menu before one, showing
    through the text). Now every screen draws the deck editor's gear background

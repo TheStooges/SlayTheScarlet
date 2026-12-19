@@ -219,7 +219,7 @@ void score_rebuild() {
     if (g_results_then == RESULTS_THEN_MENU)
         format_text(line, tr("%s: see this deck   %s: back to the menu"), BUTTON_A, BUTTON_B);
     else if (g_results_then == RESULTS_THEN_RUN)
-        format_text(line, tr("%s: see this deck   %s: start over"), BUTTON_A, BUTTON_B);
+        format_text(line, tr("%s: see this deck   %s: continue"), BUTTON_A, BUTTON_B);
     else if (!run_opened_from_menu())
         format_text(line, tr("%s: see this deck   %s: back"), BUTTON_A, BUTTON_B);
     else if (g_alt_armed)

@@ -290,12 +290,12 @@ void enter_phase();
  * nothing, if it cannot. */
 int start_new_run(int character);
 /* What the score screen leads to: back as for any finished run (one from before [run] ends was removed), the
- * mod menu (the run was ended), or the run (it was started over). */
+ * mod menu (the run was ended), or the new run (it was started over). */
 typedef enum { RESULTS_THEN_BACK, RESULTS_THEN_MENU, RESULTS_THEN_RUN } results_then;
 /* Shows the results of a run that is going away (results, copied into g_run and never saved) on the score
  * screen, which leads on to `then`. */
 void show_results_then(sts_run *results, results_then then);
-/* The run as starting over left it, back in g_run and shown, after its old results. */
+/* The new run, back in g_run and shown, after the old one's results. */
 void back_to_run_after_results();
 /* A character's run is going away (started over or deleted): one more started over under the rules
  * it was made under; its run deck stops being used, which puts the player's own deck back, and it no
@@ -308,8 +308,7 @@ void run_screens_from_menu();
  * stays as it is but for the reward: a new draft or the player's own deck would change it far more. */
 int run_opened_from_menu();
 /* The third button on the deck or score screen: the second press starts the run over, where allowed. A run
- * with results shows them first (show_results_then), then goes back to the end of its draft, or a new draft
- * if it cannot. */
+ * with results shows them first (show_results_then), then the new draft. */
 void start_over_on_second_press();
 /* Leaving the deck or score screen: it closes if it opened after a match, else the characters show. */
 void leave_deck_screen();

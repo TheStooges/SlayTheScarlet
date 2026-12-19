@@ -5,8 +5,8 @@
 #include "util.h"
 
 /* 2 added the owed line; 3 the seed, restarts, offer time, rules and history; 5 the totals; 6 the seed
- * word; 7 the reward actions and the end of the draft. Version 5 still loads, without a seed word, and 5
- * and 6 with no action used and no end of draft to start over from; older versions are refused. */
+ * word; 7 the reward actions. Version 5 still loads, without a seed word, and 6 with no action used; older
+ * versions are refused. */
 #define RUN_FORMAT_VERSION 7
 #define RUN_FORMAT_OLDEST 5
 #define SEED_WORD_GROUP 4    /* a random seed word is two groups of this many characters */
@@ -195,9 +195,6 @@ static sts_run_status advance_draft(sts_run *run, const sts_card_db *db, const s
     if (sts_deck_validate(&run->deck, &settings->rules, NULL) != STS_DECK_OK)
         return STS_RUN_STUCK;
     run->phase = STS_PHASE_READY;
-    run->drafted = 1;
-    run->drafted_deck = run->deck;
-    run->drafted_rng = run->rng;
     return STS_RUN_OK;
 }
 
@@ -245,32 +242,6 @@ sts_run_status sts_run_start(sts_run *run, const sts_card_db *db, const sts_sett
     if (!sts_deck_cards_legal(db, character, &run->deck, NULL))
         return STS_RUN_BAD_STARTER;
     return advance_draft(run, db, settings);
-}
-
-sts_run_status sts_run_start_over(sts_run *run, const sts_settings *settings) {
-    if (!run->drafted || run->phase == STS_PHASE_DRAFT)
-        return STS_RUN_WRONG_PHASE;
-    if (sts_deck_validate(&run->drafted_deck, &settings->rules, NULL) != STS_DECK_OK)
-        return STS_RUN_ILLEGAL;
-    /* Everything a run gathers after its draft; what it was started with stays. */
-    run->phase = STS_PHASE_READY;
-    run->deck = run->drafted_deck;
-    run->rng = run->drafted_rng;
-    run->matches_played = 0;
-    run->matches_won = 0;
-    run->rounds_won = 0;
-    run->rounds_lost = 0;
-    run->offer_count = 0;
-    run->owed_count = 0;
-    run->offer_frames = 0;
-    memset(run->times_used, 0, sizeof run->times_used);
-    run->banned_id = 0;
-    memset(&run->pinned, 0, sizeof run->pinned);
-    run->history_count = 0;
-    run->history_forgotten = 0;
-    run->rolled_count = 0;
-    run->rolled_pick = 0;
-    return STS_RUN_OK;
 }
 
 const char *sts_run_check_starters(const sts_card_db *db, const sts_settings *settings) {
@@ -672,17 +643,6 @@ size_t sts_run_serialize(const sts_run *run, char *buf, size_t cap) {
     else
         PUT("seed_word 0\n");
     PUT("restarts %d\n", run->restarts);
-    /* The end of the draft: 0, or 1 with its random state and deck. */
-    if (run->drafted) {
-        PUT("drafted 1 %08x %08x %08x %08x %d", (unsigned)(run->drafted_rng.state >> 32),
-            (unsigned)(run->drafted_rng.state & 0xFFFFFFFFu), (unsigned)(run->drafted_rng.inc >> 32),
-            (unsigned)(run->drafted_rng.inc & 0xFFFFFFFFu), run->drafted_deck.count);
-        for (int wau = 0; wau < run->drafted_deck.count; wau++)
-            PUT(" %u", (unsigned)run->drafted_deck.ids[wau]);
-        PUT("\n");
-    } else {
-        PUT("drafted 0\n");
-    }
     PUT("offer_frames %d\n", run->offer_frames);
     /* How often each action was used, then the banned card and the pinned offer, each after a count. */
     PUT("actions %d %d %d %d", run->times_used[STS_ACTION_REROLL], run->times_used[STS_ACTION_PIN],
@@ -860,41 +820,6 @@ static int read_actions(reader *stream, sts_run *out) {
     return read_int(stream, 1, &count) && (count == 0 || read_offer(stream, &out->pinned));
 }
 
-static int read_rng(reader *stream, sts_rng *out) {
-    uint32_t state_high;
-    uint32_t state_low;
-    uint32_t inc_high;
-    uint32_t inc_low;
-
-    if (!read_hex32(stream, &state_high) || !read_hex32(stream, &state_low) || !read_hex32(stream, &inc_high)
-        || !read_hex32(stream, &inc_low))
-        return 0;
-    out->state = ((uint64_t)state_high << 32) | state_low;
-    out->inc = ((uint64_t)inc_high << 32) | inc_low;
-    return 1;
-}
-
-static int read_deck(reader *stream, sts_deck *out) {
-    int count;
-    int value;
-
-    if (!read_int(stream, STS_MAX_DECK, &count))
-        return 0;
-    for (int wau = 0; wau < count; wau++) {
-        if (!read_int(stream, 0xFFFF, &value))
-            return 0;
-        out->ids[wau] = (uint16_t)value;
-    }
-    out->count = count;
-    return 1;
-}
-
-/* The drafted line of format 7. */
-static int read_drafted(reader *stream, sts_run *out) {
-    return expect(stream, "drafted") && read_int(stream, 1, &out->drafted)
-        && (!out->drafted || (read_rng(stream, &out->drafted_rng) && read_deck(stream, &out->drafted_deck)));
-}
-
 /* A rule a run may have saved that this build no longer has, and that cannot have changed how it was
  * played: [run] ends, removed with automatic run ends (2026-12-19). A run that ended on its own can still
  * not put its rules back, as they no longer give its fingerprint. */
@@ -913,7 +838,6 @@ static int parse_run_details(reader *stream, int version, sts_run *out) {
     if (!expect(stream, "seed") || !read_hex32(stream, &seed_high) || !read_hex32(stream, &seed_low)
         || (version >= 6 && !read_seed_word(stream, out->seed_word))
         || !expect(stream, "restarts") || !read_int(stream, 1000000000, &out->restarts)
-        || (version >= 7 && !read_drafted(stream, out))
         || !expect(stream, "offer_frames") || !read_int(stream, 1000000000, &out->offer_frames)
         || (version >= 7 && !read_actions(stream, out))
         || !expect(stream, "rules") || !read_int(stream, 1000, &count))
@@ -985,8 +909,14 @@ static int parse_run_cards(reader *stream, sts_run *out) {
     int count;
     int value;
 
-    if (!expect(stream, "deck") || !read_deck(stream, &out->deck))
+    if (!expect(stream, "deck") || !read_int(stream, STS_MAX_DECK, &count))
         return 0;
+    for (int wau = 0; wau < count; wau++) {
+        if (!read_int(stream, 0xFFFF, &value))
+            return 0;
+        out->deck.ids[wau] = (uint16_t)value;
+    }
+    out->deck.count = count;
 
     if (!expect(stream, "offers") || !read_int(stream, STS_OFFER_MAX, &count))
         return 0;
@@ -1009,6 +939,10 @@ static int parse_run_cards(reader *stream, sts_run *out) {
 sts_run_status sts_run_parse(const char *text, size_t len, sts_run *out) {
     reader stream;
     size_t body;
+    uint32_t state_high;
+    uint32_t state_low;
+    uint32_t inc_high;
+    uint32_t inc_low;
     int version;
 
     /* The checksum goes first: nothing below can then be trusted to be merely damaged. */
@@ -1030,8 +964,11 @@ sts_run_status sts_run_parse(const char *text, size_t len, sts_run *out) {
         || !expect(&stream, "matches") || !read_int(&stream, 1000000000, &out->matches_played)
         || !read_int(&stream, 1000000000, &out->matches_won) || !read_int(&stream, 1000000000, &out->rounds_won)
         || !read_int(&stream, 1000000000, &out->rounds_lost)
-        || !expect(&stream, "rng") || !read_rng(&stream, &out->rng))
+        || !expect(&stream, "rng") || !read_hex32(&stream, &state_high) || !read_hex32(&stream, &state_low)
+        || !read_hex32(&stream, &inc_high) || !read_hex32(&stream, &inc_low))
         return STS_RUN_DAMAGED;
+    out->rng.state = ((uint64_t)state_high << 32) | state_low;
+    out->rng.inc = ((uint64_t)inc_high << 32) | inc_low;
 
     if (!parse_run_cards(&stream, out) || !parse_run_details(&stream, version, out))
         return STS_RUN_DAMAGED;
@@ -1106,10 +1043,6 @@ sts_run_status sts_run_validate(const sts_run *run, const sts_card_db *db, const
     if (run->picks_done > settings->rules.deck_min)
         return STS_RUN_ILLEGAL;
     if (!sts_deck_cards_legal(db, run->character, &run->deck, NULL))
-        return STS_RUN_ILLEGAL;
-    /* Only the cards: rules taken on later may refuse the deck, which starting over then checks. */
-    if (run->drafted
-        && (run->phase == STS_PHASE_DRAFT || !sts_deck_cards_legal(db, run->character, &run->drafted_deck, NULL)))
         return STS_RUN_ILLEGAL;
 
     /* A draft in progress is the only time the deck may be below size_min. */

@@ -103,9 +103,8 @@ beside them in red.
 
 - **End run** (F7 menu, Strong Shot twice): the run is deleted, and the deck slot goes back to your own
   deck. After the results you are back on the menu; opening that character starts a new draft.
-- **Start over** (deck screen, Strong Shot twice): after the results, the run goes back to the deck you
-  drafted, with the same seed, as if no match had been played. The same results then bring the same
-  offers. A run saved by 0.9.2 or earlier, or one still in its draft, starts a new draft instead.
+- **Start over** (deck screen, Strong Shot twice): the run is replaced by a new draft, which comes up
+  after the results.
 
 ### Player 2
 

@@ -740,12 +740,7 @@ static int runs_equal(const sts_run *first, const sts_run *second) {
         || first->banned_id != second->banned_id
         || first->pinned.id != second->pinned.id || first->pinned.type != second->pinned.type
         || first->pinned.copies != second->pinned.copies
-        || first->history_count != second->history_count || first->history_forgotten != second->history_forgotten
-        || first->drafted != second->drafted
-        || (first->drafted
-            && (!decks_equal(&first->drafted_deck, &second->drafted_deck)
-                || first->drafted_rng.state != second->drafted_rng.state
-                || first->drafted_rng.inc != second->drafted_rng.inc)))
+        || first->history_count != second->history_count || first->history_forgotten != second->history_forgotten)
         return 0;
     for (int wau = 0; wau < first->history_count; wau++) {
         const sts_match_record *one = &first->history[wau];
@@ -943,19 +938,17 @@ static void test_save_text(const sts_run *run) {
         CHECK(sts_run_parse(broken, written_length, &loaded) == STS_RUN_BAD_VERSION);
     }
 
-    /* Format 6, from before the reward actions and the end of the draft (0.9.2), still loads with none used
-     * and nothing to start over from, keeping rules from [run] ends, which is gone; format 5, from before
-     * the seed word, without a word. */
+    /* Format 6, from before the reward actions (0.9.2), still loads with none used, keeping rules from
+     * [run] ends, which is gone; format 5, from before the seed word, without a word. */
     {
         size_t length = count - 15;
 
         memcpy(broken, text, length);
-        length = drop_line(broken, length, "drafted ");
         length = drop_line(broken, length, "actions ");
         length = add_old_rules(broken, length, sizeof broken);
         length = sign_as_format(broken, length, sizeof broken, '6');
         CHECK(sts_run_parse(broken, length, &loaded) == STS_RUN_OK);
-        CHECK(!loaded.drafted && loaded.has_rules == run->has_rules);
+        CHECK(loaded.has_rules == run->has_rules);
         CHECK(!run->has_rules || rules_equal(&loaded.rules, &run->rules));
         CHECK(loaded.seed_word[0] != 0 && loaded.deck.count > 0 && loaded.pinned.copies == 0);
         for (int action = 0; action < STS_ACTION_COUNT; action++)
@@ -1261,82 +1254,6 @@ static void test_run_goes_on(void) {
     CHECK(sts_run_validate(&other, &g_db, &settings) == STS_RUN_ILLEGAL);
 }
 
-/* Starting over goes back to the end of the draft, so the same results bring the same rewards. */
-static void test_start_over(void) {
-    static sts_run run;
-    static sts_run drafted;
-    static sts_run other;
-    static sts_run replay;
-    sts_settings settings;
-    sts_settings strict;
-    sts_reward_outcome out;
-    int line = 0;
-
-    CHECK(parse_ini("[reward]\nreplacement=random\n", &settings, &line) == STS_SETTINGS_OK);
-    settings.action_use = STS_USE_ONCE;
-    /* Nothing to go back to in the draft. */
-    CHECK(sts_run_start(&run, &g_db, &settings, 6, 108) == STS_RUN_OK && run.phase == STS_PHASE_DRAFT);
-    CHECK(!run.drafted);
-    other = run;
-    CHECK(sts_run_start_over(&run, &settings) == STS_RUN_WRONG_PHASE && runs_equal(&run, &other));
-    CHECK(finish_draft(&run, &settings) == STS_RUN_OK && run.phase == STS_PHASE_READY);
-    CHECK(run.drafted && decks_equal(&run.drafted_deck, &run.deck));
-    CHECK(run.drafted_rng.state == run.rng.state && run.drafted_rng.inc == run.rng.inc);
-    drafted = run;
-
-    /* Matches, an action, and an offer left on screen. */
-    for (int wau = 0; wau < 3; wau++) {
-        CHECK(begin_reward(&run, &g_db, &settings, wau != 1, &out) == STS_RUN_OK && out == STS_REWARD_OFFERS);
-        if (wau == 0)
-            CHECK(sts_run_use_action(&run, &g_db, &settings, STS_ACTION_REROLL, 0) == STS_RUN_OK);
-        if (wau < 2)
-            CHECK(sts_run_reward_pick(&run, &g_db, &settings, 0, NULL) == STS_RUN_OK);
-    }
-    CHECK(run.phase == STS_PHASE_REWARD && run.history_count == 3 && !decks_equal(&run.deck, &drafted.deck));
-    CHECK(save_and_load(&run, &other) && runs_equal(&run, &other) && other.drafted);
-    CHECK(decks_equal(&other.drafted_deck, &drafted.deck) && other.drafted_rng.state == drafted.rng.state);
-
-    run.restarts = 4;
-    CHECK(sts_run_start_over(&run, &settings) == STS_RUN_OK);
-    CHECK(run.phase == STS_PHASE_READY && decks_equal(&run.deck, &drafted.deck));
-    CHECK(run.rng.state == drafted.rng.state && run.rng.inc == drafted.rng.inc);
-    CHECK(run.matches_played == 0 && run.matches_won == 0 && run.rounds_won == 0 && run.rounds_lost == 0);
-    CHECK(run.history_count == 0 && run.history_forgotten == 0 && run.offer_count == 0 && run.owed_count == 0);
-    CHECK(!run.times_used[STS_ACTION_REROLL] && run.pinned.copies == 0 && run.offer_frames == 0);
-    CHECK(run.restarts == 4 && run.seed == drafted.seed && strcmp(run.seed_word, drafted.seed_word) == 0);
-    CHECK(run.drafted && sts_run_validate(&run, &g_db, &settings) == STS_RUN_OK);
-    drafted.restarts = 4;
-    CHECK(runs_equal(&run, &drafted));
-    /* The same results bring the same offers. */
-    replay = drafted;
-    CHECK(begin_reward(&run, &g_db, &settings, 1, &out) == STS_RUN_OK);
-    CHECK(begin_reward(&replay, &g_db, &settings, 1, &out) == STS_RUN_OK && runs_equal(&run, &replay));
-
-    /* From a finished run too. */
-    other.phase = STS_PHASE_FINISHED;
-    other.offer_count = 0;
-    other.owed_count = 0;
-    CHECK(sts_run_start_over(&other, &settings) == STS_RUN_OK && other.phase == STS_PHASE_READY);
-
-    /* A run saved before format 7 has nothing to go back to. */
-    other = drafted;
-    other.drafted = 0;
-    CHECK(sts_run_start_over(&other, &settings) == STS_RUN_WRONG_PHASE);
-    /* Nor does one whose drafted deck the rules now refuse, which stays as it was. */
-    strict = settings;
-    strict.rules.copy_limit = 1;
-    other = drafted;
-    other.drafted_deck.ids[1] = other.drafted_deck.ids[0];
-    CHECK(sts_run_start_over(&other, &strict) == STS_RUN_ILLEGAL && other.phase == STS_PHASE_READY);
-    /* A drafted deck in the draft, or with another character's cards, is illegal. */
-    other = drafted;
-    other.phase = STS_PHASE_DRAFT;
-    CHECK(sts_run_validate(&other, &g_db, &settings) == STS_RUN_ILLEGAL);
-    other = drafted;
-    other.drafted_deck.ids[0] = 0xFFFF;
-    CHECK(sts_run_validate(&other, &g_db, &settings) == STS_RUN_ILLEGAL);
-}
-
 static int same_cards(const sts_deck *first, const sts_deck *second) {
     sts_deck one = *first;
     sts_deck other = *second;
@@ -1567,7 +1484,6 @@ void test_run_save(void) {
     test_seed_word();
 
     test_run_goes_on();
-    test_start_over();
     test_deck_after();
 
     test_history();

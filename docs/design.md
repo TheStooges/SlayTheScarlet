@@ -146,12 +146,9 @@ seed is made from the word either way, the same hash as a set seed). The line ho
 the word, as a run loaded from format 5 has none: `seed_word 1 K7Q2-MX9P` or `seed_word 0`. Format 5
 saves still load, without a word; older ones are refused.
 
-Save format 7 (after 0.9.2, not yet released) adds, after the `restarts` line, a `drafted` line: the
-random state and deck the draft ended with, for starting over (below), after a count of 0 or 1:
-`drafted 1 <rng as 4 hex words> 20 <card IDs>`, or `drafted 0` in the draft. After the `offer_frames`
-line, an `actions` line: how often the reroll, the pin, the ban and the skip were used, then the banned
-card and the pinned offer, each after a count of 0 or 1: `actions 1 1 1 0 1 205 1 13 0 2`. Format 6
-saves (0.9.2) still load, with no action used and nothing to start over from, and format 5 as before.
+Save format 7 adds, after the `offer_frames` line, an `actions` line: how often the reroll, the pin, the
+ban and the skip were used, then the banned card and the pinned offer, each after a count of 0 or 1:
+`actions 1 1 1 0 1 205 1 13 0 2`. Format 6 saves still load, with none used, and format 5 as before.
 
 ## Ending and starting over (by decision, 2026-12-19, not yet played in game)
 
@@ -163,20 +160,17 @@ disconnect, whether the run is really over) than it was worth. A run ends when t
 - **End run** (F7 menu, Strong Shot twice, before "delete run"): the run is deleted at once (and counted
   as started over, as before), then its results show on the score screen, which leads back to the menu.
   Opening the character starts a new draft.
-- **Start over** (deck screen, Strong Shot twice): the run goes back to the end of its draft
-  (`sts_run_start_over`): the drafted deck and random state, with no match, reward, action, pin or ban,
-  keeping its seed and rules, and counting one more start over. It is saved at once, then the old run's
-  results show, leading on to the run as it is now. As the random state goes back too, the same results
-  bring the same offers. A run with nothing to go back to (in its draft, or saved before format 7)
-  starts a new draft instead, as starting over did before. Rules taken on since may refuse the drafted
-  deck; then too it starts a new draft.
+- **Start over** (deck screen, Strong Shot twice): a new draft replaces the run, as before, and is saved
+  at once; then the old run's results show, leading on to the new draft. Going back to the deck the draft
+  left, with the same seed, was built and then dropped by decision (2026-12-20): next to Start over it
+  would only confuse (roadmap item 20 stays an idea).
 
 The results are shown only for a run that has played a match. The score screen shows a copy of the run as
 it was, marked finished in memory and never saved, so closing the game there loses nothing. Its title
 still says the run is over; its last match is numbered like the others, as it gave its offer.
 
-A save from before this, finished under the old setting, still loads and shows its score, and starting it
-over starts a new draft. `[run] ends` in `settings.ini` is refused like any setting that is gone (no
+A save from before this, finished under the old setting, still loads and shows its score, and can be
+started over. `[run] ends` in `settings.ini` is refused like any setting that is gone (no
 compatibility before the open beta), and in a run's saved rules it is skipped (`rule_removed`). The
 fingerprint hashes a 0 where `run_ends` was, as an endless run did, so runs from 0.9.2 carry on.
 

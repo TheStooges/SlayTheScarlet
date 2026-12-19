@@ -1,6 +1,6 @@
 # Slay the Scarlet: code map
 
-A map of the source as of 2026-12-19 (v0.9.2 and the changes after it): what each file and each block
+A map of the source as of 2026-12-20 (v0.9.2 and the changes after it): what each file and each block
 of code is for, and how they call each other. Section 3 follows the code through what a player does;
 sections 4 and 5 go file by file. Function names are as in the source, so Ctrl+Shift+F finds them.
 
@@ -229,7 +229,7 @@ stateDiagram-v2
     ST_DRAFT --> ST_DRAFT : pick, more picks left
     ST_DRAFT --> ST_DECK : last pick
     ST_DECK --> ST_SCORE : start over (results)
-    ST_SCORE --> ST_DECK : leave, after starting over
+    ST_SCORE --> ST_DRAFT : leave, after starting over
     ST_DECK --> ST_CHOOSE : leave (opened from the menu)
     ST_DECK --> ST_CLOSED : leave (opened after a match)
     ST_DECK --> ST_REWARD : owed reward next
@@ -329,9 +329,10 @@ flowchart LR
   count; a run saved before format 6 has none.
 - On the deck screen, Dash toggles the run deck in use (`activate_run_deck` or `deactivate_run_deck`),
   and Strong Shot twice starts the run over (`start_over_on_second_press`: `alt_twice`, then
-  `start_over`): `sts_run_start_over` takes it back to the end of its draft (`drafted` in the save), or
-  `start_new_run` begins a new draft if it cannot. A run with a match played then shows its old results
-  (`show_results_then` with `RESULTS_THEN_RUN`, back through `back_to_run_after_results`). Both only when the screen was opened from the mod menu (`run_opened_from_menu`):
+  `start_over`, which calls `start_new_run`). A run with a match played then shows its old results
+  (`show_results_then` with `RESULTS_THEN_RUN`), and leaving them shows the new draft
+  (`back_to_run_after_results`). Both only when the screen was opened from the mod menu
+  (`run_opened_from_menu`):
   the screens after a match never start a run over or switch its deck, as a new draft or the player's
   own deck mid-set changes far more than a reward.
   `go_to_chooser_at` calls `run_screens_from_menu`, so the run's screens count as opened from the menu.
@@ -665,11 +666,11 @@ Portable C, no game or Windows headers, built as the `sts_core` library and test
 ### core/run.c / run.h: a run
 | Block | Functions | Purpose |
 |---|---|---|
-| Draft | `sts_run_start` (with `random_seed_word`, `seed_from_word`), `sts_run_check_starters`, `sts_run_draft_pick`, `sts_run_start_over` (internally `advance_draft`, which keeps the end of the draft, `draft_offers`, `drafted_rares`) | The seed word (set or random) and the seed made from it; starter deck, then one card per pick until `size_min` |
+| Draft | `sts_run_start` (with `random_seed_word`, `seed_from_word`), `sts_run_check_starters`, `sts_run_draft_pick` (internally `advance_draft`, `draft_offers`, `drafted_rares`) | The seed word (set or random) and the seed made from it; starter deck, then one card per pick until `size_min` |
 | After a match | `sts_run_begin_reward`, `sts_run_reward_pick`, `sts_run_random_offer`, `sts_run_reward_time_out` (internally `record_match`, `settle_reward`, `start_owed_rewards`, `keep_one_offer_at_random`, `random_type_of`, `removals_on_time_out`) | Records the match, rolls the reward or makes it automatically, queues owed rewards |
 | Skip, reroll, pin, ban | `sts_run_can_use_action`, `sts_run_use_action`, `sts_run_pinned_offer` (internally `replace_offers`, `set_offer_aside`, `cards_not_offered`, `exclude`, `roll_reward`, `add_pinned_offer`, `end_reward`) | Changes a reward's offers, or skips it, as often as the rules allow |
 | Tier roll | `sts_match_tier_roll` | A match's rarity roll from its shared seed |
-| Save format | `sts_run_serialize`, `sts_run_parse`, `sts_run_save`, `sts_run_load` (internally `checksum_matches`, `parse_run_cards`, `parse_run_details`, `read_seed_word`, `read_actions`, `read_drafted`, `rule_removed`, `read_rng`, `read_deck`, `read_offer`, `read_cards`, `read_int` and the like) | ASCII text with a checksum; atomic save through a `.tmp` file. Format 7 (`RUN_FORMAT_VERSION`); format 5 (`RUN_FORMAT_OLDEST`) loads without a seed word |
+| Save format | `sts_run_serialize`, `sts_run_parse`, `sts_run_save`, `sts_run_load` (internally `checksum_matches`, `parse_run_cards`, `parse_run_details`, `read_seed_word`, `read_actions`, `rule_removed`, `read_offer`, `read_cards`, `read_int` and the like) | ASCII text with a checksum; atomic save through a `.tmp` file. Format 7 (`RUN_FORMAT_VERSION`); format 5 (`RUN_FORMAT_OLDEST`) loads without a seed word |
 | Checking and rules | `sts_run_validate` (with `offer_names_card`), `sts_run_adopt_rules`, `sts_run_rules_restorable` | Can a loaded run continue; move it onto new rules |
 | History | `sts_run_deck_after` | The deck at any point of the run, worked out backwards |
 

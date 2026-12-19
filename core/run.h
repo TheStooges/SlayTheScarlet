@@ -112,11 +112,6 @@ typedef struct {
     sts_offer rolled[STS_OFFER_MAX];
     int rolled_count;
     int rolled_pick;
-    /* The deck and random state the draft ended with, which starting over goes back to. drafted is 0 in
-     * the draft, and for a run saved before format 7. */
-    int drafted;
-    sts_deck drafted_deck;
-    sts_rng drafted_rng;
 } sts_run;
 
 typedef enum {
@@ -144,12 +139,6 @@ const char *sts_run_status_str(sts_run_status status);
  * the local player, so random_bits may be local. */
 sts_run_status sts_run_start(sts_run *run, const sts_card_db *db, const sts_settings *settings,
                              int character, uint64_t random_bits);
-
-/* Takes the run back to where its draft ended: that deck and random state, READY, with no match played,
- * no reward waiting and no action used. The same results then bring the same offers. Its seed, rules and
- * restarts stay. Returns STS_RUN_WRONG_PHASE, changing nothing, if the run has no end of draft to go back
- * to (in the draft, or saved before format 7), or STS_RUN_ILLEGAL if that deck breaks the rules now. */
-sts_run_status sts_run_start_over(sts_run *run, const sts_settings *settings);
 
 /* Returns NULL if every character can use every card of their starter, or a message naming the
  * first one who cannot. sts_settings_validate checks the starter's size and copies. */
