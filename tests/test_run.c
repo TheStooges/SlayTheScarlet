@@ -943,23 +943,20 @@ static void test_save_text(const sts_run *run) {
         CHECK(sts_run_parse(broken, written_length, &loaded) == STS_RUN_BAD_VERSION);
     }
 
-    /* Format 7, from before the end of the draft was kept, still loads with nothing to start over from,
-     * keeping rules from [run] ends, which is gone. Format 6, from before the reward actions, loads with none
-     * used, and format 5, from before the seed word, without a word. */
+    /* Format 6, from before the reward actions and the end of the draft (0.9.2), still loads with none used
+     * and nothing to start over from, keeping rules from [run] ends, which is gone; format 5, from before
+     * the seed word, without a word. */
     {
         size_t length = count - 15;
 
         memcpy(broken, text, length);
         length = drop_line(broken, length, "drafted ");
+        length = drop_line(broken, length, "actions ");
         length = add_old_rules(broken, length, sizeof broken);
-        length = sign_as_format(broken, length, sizeof broken, '7');
-        CHECK(sts_run_parse(broken, length, &loaded) == STS_RUN_OK);
-        CHECK(!loaded.drafted && loaded.has_rules == run->has_rules && loaded.deck.count > 0);
-        CHECK(!run->has_rules || rules_equal(&loaded.rules, &run->rules));
-
-        length = drop_line(broken, length - 15, "actions ");
         length = sign_as_format(broken, length, sizeof broken, '6');
         CHECK(sts_run_parse(broken, length, &loaded) == STS_RUN_OK);
+        CHECK(!loaded.drafted && loaded.has_rules == run->has_rules);
+        CHECK(!run->has_rules || rules_equal(&loaded.rules, &run->rules));
         CHECK(loaded.seed_word[0] != 0 && loaded.deck.count > 0 && loaded.pinned.copies == 0);
         for (int action = 0; action < STS_ACTION_COUNT; action++)
             CHECK(!loaded.times_used[action]);
@@ -1321,7 +1318,7 @@ static void test_start_over(void) {
     other.owed_count = 0;
     CHECK(sts_run_start_over(&other, &settings) == STS_RUN_OK && other.phase == STS_PHASE_READY);
 
-    /* A run saved before format 8 has nothing to go back to. */
+    /* A run saved before format 7 has nothing to go back to. */
     other = drafted;
     other.drafted = 0;
     CHECK(sts_run_start_over(&other, &settings) == STS_RUN_WRONG_PHASE);

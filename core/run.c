@@ -5,9 +5,9 @@
 #include "util.h"
 
 /* 2 added the owed line; 3 the seed, restarts, offer time, rules and history; 5 the totals; 6 the seed
- * word; 7 the reward actions; 8 the end of the draft. Version 5 still loads, without a seed word, 6 with no
- * action used, and 5 to 7 with no end of draft to start over from; older versions are refused. */
-#define RUN_FORMAT_VERSION 8
+ * word; 7 the reward actions and the end of the draft. Version 5 still loads, without a seed word, and 5
+ * and 6 with no action used and no end of draft to start over from; older versions are refused. */
+#define RUN_FORMAT_VERSION 7
 #define RUN_FORMAT_OLDEST 5
 #define SEED_WORD_GROUP 4    /* a random seed word is two groups of this many characters */
 #define CHECK_LINE_SIZE 15   /* "check " + 8 hex digits + newline */
@@ -889,7 +889,7 @@ static int read_deck(reader *stream, sts_deck *out) {
     return 1;
 }
 
-/* The drafted line of format 8. */
+/* The drafted line of format 7. */
 static int read_drafted(reader *stream, sts_run *out) {
     return expect(stream, "drafted") && read_int(stream, 1, &out->drafted)
         && (!out->drafted || (read_rng(stream, &out->drafted_rng) && read_deck(stream, &out->drafted_deck)));
@@ -913,7 +913,7 @@ static int parse_run_details(reader *stream, int version, sts_run *out) {
     if (!expect(stream, "seed") || !read_hex32(stream, &seed_high) || !read_hex32(stream, &seed_low)
         || (version >= 6 && !read_seed_word(stream, out->seed_word))
         || !expect(stream, "restarts") || !read_int(stream, 1000000000, &out->restarts)
-        || (version >= 8 && !read_drafted(stream, out))
+        || (version >= 7 && !read_drafted(stream, out))
         || !expect(stream, "offer_frames") || !read_int(stream, 1000000000, &out->offer_frames)
         || (version >= 7 && !read_actions(stream, out))
         || !expect(stream, "rules") || !read_int(stream, 1000, &count))
