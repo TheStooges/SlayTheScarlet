@@ -1,5 +1,5 @@
 /* Drawing the mod's screens. Text comes from the game's own card files and is passed through
- * to the game's font untouched. */
+ * untouched, in the font mod_font_name chooses. */
 #include <stdio.h>
 #include <string.h>
 #include "internal.h"
@@ -18,6 +18,51 @@ static Sprite g_labels[MAX_TEXTS];
 static int g_label_count = 0;
 static RectangleShape g_box;
 
+/* Called for each font Windows finds under the name asked for; one is enough. */
+static int CALLBACK note_font_found(const LOGFONTA *, const TEXTMETRICA *, DWORD, LPARAM found) {
+    *(int *)found = 1;
+    return 0;
+}
+
+static int font_installed(const char *name) {
+    LOGFONTA wanted;
+    int found = 0;
+    HDC screen = GetDC(NULL);
+
+    if (!screen)
+        return 0;
+    memset(&wanted, 0, sizeof wanted);
+    wanted.lfCharSet = DEFAULT_CHARSET;
+    format_text(wanted.lfFaceName, "%s", name);
+    EnumFontFamiliesExA(screen, &wanted, note_font_found, (LPARAM)&found, 0);
+    ReleaseDC(NULL, screen);
+    return found;
+}
+
+/* The game's font is MS Gothic, but its name is stored in Japanese, which Windows reads as another name
+ * on a system that is not set to Japanese, and Windows 10 and 11 have MS Gothic only with their Japanese
+ * Supplemental Fonts. A missing font becomes Courier New, so the mod asks for the first of these that is
+ * installed: MS Gothic by its English name, Yu Gothic (on every Windows 10 and 11, with Japanese), Lucida
+ * Console (on every Windows, English only). If none is, as under Wine, the game's own name is kept. */
+static const char *mod_font_name() {
+    static const char *const choices[] = {"MS Gothic", "Yu Gothic", "Lucida Console"};
+    static const char *chosen = NULL;
+
+    if (chosen)
+        return chosen;
+    chosen = SokuLib::defaultFontName;
+    for (int wau = 0; wau < (int)(sizeof choices / sizeof choices[0]); wau++)
+        if (font_installed(choices[wau])) {
+            chosen = choices[wau];
+            break;
+        }
+    if (chosen == SokuLib::defaultFontName)
+        slog("Font: none of MS Gothic, Yu Gothic or Lucida Console is installed; using the game's font name");
+    else
+        slog("Font: %s", chosen);
+    return chosen;
+}
+
 static void init_font(SokuLib::SWRFont &font, int height, int weight) {
     SokuLib::FontDescription desc;
 
@@ -30,7 +75,7 @@ static void init_font(SokuLib::SWRFont &font, int height, int weight) {
     desc.shadow = 2;
     desc.bufferSize = 1000000;
     desc.useOffset = 0;
-    format_text(desc.faceName, "%s", SokuLib::defaultFontName);
+    format_text(desc.faceName, "%s", mod_font_name());
     font.create();
     font.setIndirect(desc);
 }

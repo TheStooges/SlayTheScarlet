@@ -9,6 +9,7 @@
 #define STS_PEERS_H
 
 #include <stdint.h>
+#include <windows.h>
 #include "deck.h"
 
 /* What a change says. A status has no cards: sent at the start of a battle, it tells spectators why no

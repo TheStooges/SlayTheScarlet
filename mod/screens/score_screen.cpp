@@ -1,6 +1,6 @@
-/* The score screen: a finished run's results, then the starting deck and each match, with what its
- * reward changed. The deck at the chosen point is drawn above the list, and the deck screen can show it
- * whole. */
+/* The score screen: the results of a run being ended or started over (or one that finished before [run]
+ * ends was removed), then the starting deck and each match, with what its reward changed. The deck at the
+ * chosen point is drawn above the list, and the deck screen can show it whole. */
 #include <string.h>
 #include "internal.h"
 #include "screen_draw.h"
@@ -14,6 +14,7 @@
 #define SCORE_VISIBLE 5
 
 static int g_score_top = 0;   /* the first entry shown; g_cursor is the chosen one */
+static results_then g_results_then = RESULTS_THEN_BACK;   /* where leaving the screen leads */
 /* The point of the run the deck screen shows: a match's index in the history, -1 for the draft, or
  * SCORE_FINAL_DECK. */
 #define SCORE_FINAL_DECK (-2)
@@ -31,7 +32,8 @@ static int score_entry_match(int entry) {
     return g_run.history_forgotten == 0 ? entry - 1 : entry;
 }
 
-void open_score() {
+void open_score(results_then then) {
+    g_results_then = then;
     g_state = ST_SCORE;
     g_cursor = 0;
     g_score_top = 0;
@@ -126,10 +128,20 @@ void on_score_event(screen_event event) {
         view_deck_at(score_entry_match(g_cursor));
         break;
     case EV_CANCEL:
-        leave_deck_screen();
+        if (g_results_then == RESULTS_THEN_BACK) {
+            leave_deck_screen();
+            break;
+        }
+        SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CANCEL);
+        if (g_results_then == RESULTS_THEN_MENU)
+            go_to_chooser();
+        else
+            back_to_run_after_results();
         break;
     case EV_ALT:
-        start_over_on_second_press();
+        /* The run is already going away. */
+        if (g_results_then == RESULTS_THEN_BACK)
+            start_over_on_second_press();
         break;
     default:
         break;
@@ -204,7 +216,11 @@ void score_rebuild() {
         add_label(tr("Replaced"), small_font(), SCORE_DECK_X + 340, SCORE_DECK_Y + 30, 240, 20, COLOR_RED);
     add_score_entries();
 
-    if (!run_opened_from_menu())
+    if (g_results_then == RESULTS_THEN_MENU)
+        format_text(line, tr("%s: see this deck   %s: back to the menu"), BUTTON_A, BUTTON_B);
+    else if (g_results_then == RESULTS_THEN_RUN)
+        format_text(line, tr("%s: see this deck   %s: continue"), BUTTON_A, BUTTON_B);
+    else if (!run_opened_from_menu())
         format_text(line, tr("%s: see this deck   %s: back"), BUTTON_A, BUTTON_B);
     else if (g_alt_armed)
         format_text(line, tr("Press %s again to discard this run and start over."), BUTTON_C);

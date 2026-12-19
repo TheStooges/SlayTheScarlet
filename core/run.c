@@ -356,49 +356,11 @@ static void decide_reward(sts_run *run, const sts_card_db *db, const sts_setting
     *outcome = STS_REWARD_OFFERS;
 }
 
-/* What counts towards the end of the run, out of these matches and wins. */
-static int count_towards_end(const sts_settings *settings, int matches, int won) {
-    switch (settings->run_ends) {
-    case STS_RUN_ENDS_WINS:   return won;
-    case STS_RUN_ENDS_LOSSES: return matches - won;
-    default:                  return matches;
-    }
-}
-
-static int run_has_ended(const sts_settings *settings, int count) {
-    return settings->run_ends != STS_RUN_ENDS_NEVER && count >= settings->run_ends_after;
-}
-
-/* The matches owed come after the one whose reward is next, so leaving them out counts up to it. */
-int sts_run_progress(const sts_run *run, const sts_settings *settings) {
-    int owed_won = 0;
-
-    for (int wau = 0; wau < run->owed_count; wau++)
-        owed_won += run->owed_won[wau] != 0;
-    return count_towards_end(settings, run->matches_played - run->owed_count, run->matches_won - owed_won);
-}
-
-/* The run is over: no reward still to come changes the deck. */
-static void finish_run(sts_run *run) {
-    while (run->history_count > 0 && run->history[run->history_count - 1].pending)
-        settle_reward(run, &run->deck);
-    run->offer_count = 0;
-    run->offer_frames = 0;
-    run->owed_count = 0;
-    run->phase = STS_PHASE_FINISHED;
-}
-
-/* The reward for one match, from READY. Unless offers wait, it is settled at once. The match that
- * ends the run has no reward, as its card would never be played: it finishes the run. */
+/* The reward for one match, from READY. Unless offers wait, it is settled at once. */
 static void reward_for_match(sts_run *run, const sts_card_db *db, const sts_settings *settings,
                              int won, uint32_t tier_roll, sts_reward_outcome *outcome) {
     sts_deck before = run->deck;
 
-    if (run_has_ended(settings, sts_run_progress(run, settings))) {
-        finish_run(run);
-        *outcome = STS_REWARD_FINISHED;
-        return;
-    }
     decide_reward(run, db, settings, won, tier_roll, outcome);
     if (*outcome != STS_REWARD_OFFERS)
         settle_reward(run, &before);
@@ -433,9 +395,6 @@ sts_run_status sts_run_begin_reward(sts_run *run, const sts_card_db *db, const s
     *outcome = STS_REWARD_NONE;
     if (!result)
         return STS_RUN_BAD_ARGUMENT;
-    /* No match comes after the one that ends the run, even while its reward waits to come up. */
-    if (run_has_ended(settings, count_towards_end(settings, run->matches_played, run->matches_won)))
-        return STS_RUN_WRONG_PHASE;
     if (run->phase == STS_PHASE_REWARD) {
         if (run->owed_count >= STS_RUN_OWED_MAX)
             return STS_RUN_WRONG_PHASE;
@@ -861,6 +820,13 @@ static int read_actions(reader *stream, sts_run *out) {
     return read_int(stream, 1, &count) && (count == 0 || read_offer(stream, &out->pinned));
 }
 
+/* A rule a run may have saved that this build no longer has, and that cannot have changed how it was
+ * played: [run] ends, removed with automatic run ends (2026-12-19). A run that ended on its own can still
+ * not put its rules back, as they no longer give its fingerprint. */
+static int rule_removed(const char *rule) {
+    return strncmp(rule, "run.ends=", 9) == 0 || strncmp(rule, "run.ends_after=", 15) == 0;
+}
+
 /* The lines after the owed rewards. Rules this build does not know (or values it refuses) are not
  * damage: the run just cannot put its rules back. */
 static int parse_run_details(reader *stream, int version, sts_run *out) {
@@ -885,7 +851,7 @@ static int parse_run_details(reader *stream, int version, sts_run *out) {
 
         if (!next_token(stream, rule))
             return 0;
-        if (sts_settings_set_rule(&out->rules, rule) != STS_SETTINGS_OK)
+        if (!rule_removed(rule) && sts_settings_set_rule(&out->rules, rule) != STS_SETTINGS_OK)
             out->has_rules = 0;
     }
     if (!out->has_rules)
@@ -1131,13 +1097,6 @@ sts_run_status sts_run_adopt_rules(sts_run *run, const sts_card_db *db, const st
         if (!sts_offer_is_valid(&context, &updated.offers[wau]))
             offers_valid = 0;
 
-    /* Rules under which the run has already ended, at the match on screen or the last one, end it now. */
-    if ((updated.phase == STS_PHASE_READY || updated.phase == STS_PHASE_REWARD)
-        && run_has_ended(settings, sts_run_progress(&updated, settings))) {
-        finish_run(&updated);
-        *run = updated;
-        return STS_RUN_OK;
-    }
     if (!offers_valid) {
         if (updated.phase == STS_PHASE_DRAFT) {
             status = advance_draft(&updated, db, settings);
