@@ -5,13 +5,13 @@
 #include "util.h"
 
 /* 2 added the owed line; 3 the seed, restarts, offer time, rules and history; 5 the totals; 6 the seed
- * word; 7 the reward actions and the sets. Version 5 still loads, without a seed word, and 5 and 6 with no
- * action used and no sets; older versions are refused. */
-#define RUN_FORMAT_VERSION 7
+ * word; 7 the reward actions; 8 the end of the draft. Version 5 still loads, without a seed word, 6 with no
+ * action used, and 5 to 7 with no end of draft to start over from; older versions are refused. */
+#define RUN_FORMAT_VERSION 8
 #define RUN_FORMAT_OLDEST 5
 #define SEED_WORD_GROUP 4    /* a random seed word is two groups of this many characters */
 #define CHECK_LINE_SIZE 15   /* "check " + 8 hex digits + newline */
-#define MAX_TOKEN 64         /* the longest is an opponent's name, as two hex digits for each byte */
+#define MAX_TOKEN 64         /* the longest is a rule, such as "reward.replacement=by_type" */
 
 const char *sts_run_status_str(sts_run_status status) {
     switch (status) {
@@ -122,46 +122,8 @@ static int clamp_rounds(int rounds) {
     return rounds > 255 ? 255 : rounds;
 }
 
-/* ---------- sets ---------- */
-
-/* Whether a match against this opponent goes on with the set being played. */
-static int set_goes_on(const sts_set *set, const sts_opponent *against) {
-    return set->matches > 0 && set->status != STS_SET_LEFT && !set->against.online == !against->online
-           && strncmp(set->against.name, against->name, STS_OPPONENT_NAME_SIZE) == 0;
-}
-
-/* The set is over: whoever won more of its matches won it. */
-static void close_set(sts_run *run) {
-    int lost = run->set.matches - run->set.won;
-
-    if (run->set.matches > 0) {
-        run->sets_played++;
-        run->sets_won += run->set.won > lost;
-        run->sets_lost += run->set.won < lost;
-    }
-    memset(&run->set, 0, sizeof run->set);
-}
-
-int sts_run_leave_set(sts_run *run, const sts_match_result *cut_off, int quit) {
-    if (run->set.matches == 0 || run->phase == STS_PHASE_FINISHED)
-        return 0;
-    if (cut_off && !quit && set_goes_on(&run->set, &cut_off->against))
-        run->set.status = STS_SET_CUT_OFF;
-    else if (run->set.status == STS_SET_PLAYING)
-        run->set.status = STS_SET_LEFT;
-    else
-        return 0;   /* they had parted already */
-    return 1;
-}
-
-/* A match is played: it joins the set, the totals and the history. */
+/* A match is played: it joins the totals and the history. */
 static void record_match(sts_run *run, const sts_match_result *result) {
-    if (run->set.matches == 0)
-        run->set.against = result->against;
-    run->set.matches++;
-    run->set.won += result->won != 0;
-    run->set.status = STS_SET_PLAYING;
-
     run->matches_played++;
     run->matches_won += result->won != 0;
     run->rounds_won += clamp_rounds(result->rounds_won);
@@ -233,6 +195,9 @@ static sts_run_status advance_draft(sts_run *run, const sts_card_db *db, const s
     if (sts_deck_validate(&run->deck, &settings->rules, NULL) != STS_DECK_OK)
         return STS_RUN_STUCK;
     run->phase = STS_PHASE_READY;
+    run->drafted = 1;
+    run->drafted_deck = run->deck;
+    run->drafted_rng = run->rng;
     return STS_RUN_OK;
 }
 
@@ -280,6 +245,32 @@ sts_run_status sts_run_start(sts_run *run, const sts_card_db *db, const sts_sett
     if (!sts_deck_cards_legal(db, character, &run->deck, NULL))
         return STS_RUN_BAD_STARTER;
     return advance_draft(run, db, settings);
+}
+
+sts_run_status sts_run_start_over(sts_run *run, const sts_settings *settings) {
+    if (!run->drafted || run->phase == STS_PHASE_DRAFT)
+        return STS_RUN_WRONG_PHASE;
+    if (sts_deck_validate(&run->drafted_deck, &settings->rules, NULL) != STS_DECK_OK)
+        return STS_RUN_ILLEGAL;
+    /* Everything a run gathers after its draft; what it was started with stays. */
+    run->phase = STS_PHASE_READY;
+    run->deck = run->drafted_deck;
+    run->rng = run->drafted_rng;
+    run->matches_played = 0;
+    run->matches_won = 0;
+    run->rounds_won = 0;
+    run->rounds_lost = 0;
+    run->offer_count = 0;
+    run->owed_count = 0;
+    run->offer_frames = 0;
+    memset(run->times_used, 0, sizeof run->times_used);
+    run->banned_id = 0;
+    memset(&run->pinned, 0, sizeof run->pinned);
+    run->history_count = 0;
+    run->history_forgotten = 0;
+    run->rolled_count = 0;
+    run->rolled_pick = 0;
+    return STS_RUN_OK;
 }
 
 const char *sts_run_check_starters(const sts_card_db *db, const sts_settings *settings) {
@@ -394,103 +385,11 @@ static void decide_reward(sts_run *run, const sts_card_db *db, const sts_setting
     *outcome = STS_REWARD_OFFERS;
 }
 
-/* What counts towards the end of the run, out of these matches and the sets that are over. */
-static int count_towards_end(const sts_run *run, const sts_settings *settings, int matches, int won) {
-    int sets = settings->run_ends == STS_RUN_ENDS_SETS;
-
-    if (settings->run_ends == STS_RUN_ENDS_NEVER)
-        return matches;
-    switch (settings->run_ends_count) {
-    case STS_RUN_COUNTS_WON:  return sets ? run->sets_won : won;
-    case STS_RUN_COUNTS_LOST: return sets ? run->sets_lost : matches - won;
-    default:                  return sets ? run->sets_played : matches;
-    }
-}
-
-static int run_has_ended(const sts_run *run, const sts_settings *settings, int count) {
-    return !run->endless && settings->run_ends != STS_RUN_ENDS_NEVER && count >= settings->run_ends_after;
-}
-
-/* The matches owed come after the one whose reward is next, so leaving them out counts up to it. ENDING
- * asks about the first one owed, so it counts. */
-int sts_run_progress(const sts_run *run, const sts_settings *settings) {
-    int first_left_out = run->phase == STS_PHASE_ENDING && run->owed_count > 0;
-    int owed_won = 0;
-
-    for (int wau = first_left_out; wau < run->owed_count; wau++)
-        owed_won += run->owed_won[wau] != 0;
-    return count_towards_end(run, settings, run->matches_played - (run->owed_count - first_left_out),
-                             run->matches_won - owed_won);
-}
-
-/* The run is over, and its set with it: no reward still to come changes the deck. A set begun after the
- * last one of a run that ends after sets does not count, but its matches were played. */
-static void finish_run(sts_run *run, const sts_settings *settings) {
-    if (settings->run_ends == STS_RUN_ENDS_SETS
-        && run_has_ended(run, settings, count_towards_end(run, settings, run->matches_played, run->matches_won)))
-        memset(&run->set, 0, sizeof run->set);
-    else
-        close_set(run);
-    while (run->history_count > 0 && run->history[run->history_count - 1].pending)
-        settle_reward(run, &run->deck);
-    run->offer_count = 0;
-    run->offer_frames = 0;
-    run->owed_count = 0;
-    run->phase = STS_PHASE_FINISHED;
-}
-
-/* 1 if the set being played would be the run's last, once over: the run ends after sets, and this one
- * makes up the number. */
-static int in_last_set(const sts_run *run, const sts_settings *settings) {
-    int lost = run->set.matches - run->set.won;
-    int counts = settings->run_ends_count == STS_RUN_COUNTS_WON ? run->set.won > lost
-               : settings->run_ends_count == STS_RUN_COUNTS_LOST ? run->set.won < lost : 1;
-
-    return settings->run_ends == STS_RUN_ENDS_SETS && run->set.matches > 0 && counts
-        && run_has_ended(run, settings, sts_run_progress(run, settings) + 1);
-}
-
-int sts_run_asks_end(sts_run *run, const sts_settings *settings) {
-    if (run->phase == STS_PHASE_READY && run->set.status == STS_SET_LEFT && in_last_set(run, settings))
-        run->phase = STS_PHASE_ENDING;
-    return run->phase == STS_PHASE_ENDING;
-}
-
-/* A match where the run ends is asked about with its reward owed; a set, with none. */
-int sts_run_asks_about_set(const sts_run *run) {
-    return run->phase == STS_PHASE_ENDING && run->owed_count == 0;
-}
-
-void sts_run_end(sts_run *run, const sts_settings *settings) {
-    if (run->phase != STS_PHASE_DRAFT)
-        finish_run(run, settings);
-}
-
-int sts_run_has_results(const sts_run *run) {
-    return run->phase != STS_PHASE_DRAFT && run->phase != STS_PHASE_FINISHED && run->matches_played > 0;
-}
-
-/* The reward is owed first, before any owed after it, as it was before it came up. */
-static void owe_first(sts_run *run, int won, uint32_t tier_roll) {
-    memmove(run->owed_won + 1, run->owed_won, (size_t)run->owed_count);
-    memmove(run->owed_roll + 1, run->owed_roll, (size_t)run->owed_count * sizeof run->owed_roll[0]);
-    run->owed_won[0] = (uint8_t)(won != 0);
-    run->owed_roll[0] = tier_roll;
-    run->owed_count++;
-}
-
-/* The reward for one match, from READY. Unless offers wait, it is settled at once. At the match where the
- * run ends, the player is asked first: its card may never be played. */
+/* The reward for one match, from READY. Unless offers wait, it is settled at once. */
 static void reward_for_match(sts_run *run, const sts_card_db *db, const sts_settings *settings,
                              int won, uint32_t tier_roll, sts_reward_outcome *outcome) {
     sts_deck before = run->deck;
 
-    if (run_has_ended(run, settings, sts_run_progress(run, settings))) {
-        owe_first(run, won, tier_roll);
-        run->phase = STS_PHASE_ENDING;
-        *outcome = STS_REWARD_ASK_END;
-        return;
-    }
     decide_reward(run, db, settings, won, tier_roll, outcome);
     if (*outcome != STS_REWARD_OFFERS)
         settle_reward(run, &before);
@@ -520,34 +419,22 @@ static void end_reward(sts_run *run, const sts_card_db *db, const sts_settings *
     start_owed_rewards(run, db, settings);
 }
 
-void sts_run_go_on(sts_run *run, const sts_card_db *db, const sts_settings *settings) {
-    if (run->phase != STS_PHASE_ENDING)
-        return;
-    run->endless = 1;
-    run->phase = STS_PHASE_READY;
-    start_owed_rewards(run, db, settings);
-}
-
 sts_run_status sts_run_begin_reward(sts_run *run, const sts_card_db *db, const sts_settings *settings,
                                     const sts_match_result *result, sts_reward_outcome *outcome) {
     *outcome = STS_REWARD_NONE;
     if (!result)
         return STS_RUN_BAD_ARGUMENT;
-    /* No match comes after the one that ends the run, even while its reward waits to come up. */
-    if (run_has_ended(run, settings, count_towards_end(run, settings, run->matches_played, run->matches_won)))
-        return STS_RUN_WRONG_PHASE;
-    if ((run->phase != STS_PHASE_READY && run->phase != STS_PHASE_REWARD)
-        || (run->phase == STS_PHASE_REWARD && run->owed_count >= STS_RUN_OWED_MAX))
-        return STS_RUN_WRONG_PHASE;
-    if (!set_goes_on(&run->set, &result->against))
-        close_set(run);
     if (run->phase == STS_PHASE_REWARD) {
+        if (run->owed_count >= STS_RUN_OWED_MAX)
+            return STS_RUN_WRONG_PHASE;
         record_match(run, result);
         run->owed_roll[run->owed_count] = result->tier_roll;
         run->owed_won[run->owed_count++] = (uint8_t)(result->won != 0);
         *outcome = STS_REWARD_OFFERS;
         return STS_RUN_OK;
     }
+    if (run->phase != STS_PHASE_READY)
+        return STS_RUN_WRONG_PHASE;
     record_match(run, result);
     reward_for_match(run, db, settings, result->won, result->tier_roll, outcome);
     return STS_RUN_OK;
@@ -746,7 +633,6 @@ static const char *phase_name(sts_run_phase phase) {
     case STS_PHASE_READY:  return "ready";
     case STS_PHASE_REWARD: return "reward";
     case STS_PHASE_FINISHED: return "finished";
-    case STS_PHASE_ENDING: return "ending";
     }
     return "?";
 }
@@ -786,6 +672,17 @@ size_t sts_run_serialize(const sts_run *run, char *buf, size_t cap) {
     else
         PUT("seed_word 0\n");
     PUT("restarts %d\n", run->restarts);
+    /* The end of the draft: 0, or 1 with its random state and deck. */
+    if (run->drafted) {
+        PUT("drafted 1 %08x %08x %08x %08x %d", (unsigned)(run->drafted_rng.state >> 32),
+            (unsigned)(run->drafted_rng.state & 0xFFFFFFFFu), (unsigned)(run->drafted_rng.inc >> 32),
+            (unsigned)(run->drafted_rng.inc & 0xFFFFFFFFu), run->drafted_deck.count);
+        for (int wau = 0; wau < run->drafted_deck.count; wau++)
+            PUT(" %u", (unsigned)run->drafted_deck.ids[wau]);
+        PUT("\n");
+    } else {
+        PUT("drafted 0\n");
+    }
     PUT("offer_frames %d\n", run->offer_frames);
     /* How often each action was used, then the banned card and the pinned offer, each after a count. */
     PUT("actions %d %d %d %d", run->times_used[STS_ACTION_REROLL], run->times_used[STS_ACTION_PIN],
@@ -798,16 +695,6 @@ size_t sts_run_serialize(const sts_run *run, char *buf, size_t cap) {
         PUT(" 1 %u %u %d\n", (unsigned)run->pinned.id, (unsigned)run->pinned.type, run->pinned.copies);
     else
         PUT(" 0\n");
-    PUT("sets %d %d %d\n", run->sets_played, run->sets_won, run->sets_lost);
-    /* The set being played: its matches, those won, how it stands, and the opponent: online or not, and
-     * the name in hex (it may hold any bytes), or "-" for none. */
-    PUT("set %d %d %d %d ", run->set.matches, run->set.won, (int)run->set.status, run->set.against.online != 0);
-    if (!run->set.against.name[0])
-        PUT("-");
-    for (int wau = 0; wau < STS_OPPONENT_NAME_SIZE - 1 && run->set.against.name[wau]; wau++)
-        PUT("%02x", (unsigned)(unsigned char)run->set.against.name[wau]);
-    PUT("\n");
-    PUT("endless %d\n", run->endless != 0);
     if (run->has_rules) {
         int count = sts_settings_rule_count();
 
@@ -905,8 +792,6 @@ static int read_phase(reader *stream, sts_run_phase *out) {
         *out = STS_PHASE_REWARD;
     else if (strcmp(token, "finished") == 0)
         *out = STS_PHASE_FINISHED;
-    else if (strcmp(token, "ending") == 0)
-        *out = STS_PHASE_ENDING;
     else
         return 0;
     return 1;
@@ -975,40 +860,46 @@ static int read_actions(reader *stream, sts_run *out) {
     return read_int(stream, 1, &count) && (count == 0 || read_offer(stream, &out->pinned));
 }
 
-static int hex_digit(char letter) {
-    if (letter >= '0' && letter <= '9')
-        return letter - '0';
-    return letter >= 'a' && letter <= 'f' ? letter - 'a' + 10 : -1;
+static int read_rng(reader *stream, sts_rng *out) {
+    uint32_t state_high;
+    uint32_t state_low;
+    uint32_t inc_high;
+    uint32_t inc_low;
+
+    if (!read_hex32(stream, &state_high) || !read_hex32(stream, &state_low) || !read_hex32(stream, &inc_high)
+        || !read_hex32(stream, &inc_low))
+        return 0;
+    out->state = ((uint64_t)state_high << 32) | state_low;
+    out->inc = ((uint64_t)inc_high << 32) | inc_low;
+    return 1;
 }
 
-/* The sets of format 7: those over, and the one being played; and whether the player chose to go on. */
-static int read_sets(reader *stream, sts_run *out) {
-    char token[MAX_TOKEN];
-    sts_set *set = &out->set;
-    int status;
+static int read_deck(reader *stream, sts_deck *out) {
+    int count;
+    int value;
 
-    if (!expect(stream, "sets") || !read_int(stream, 1000000000, &out->sets_played)
-        || !read_int(stream, 1000000000, &out->sets_won) || !read_int(stream, 1000000000, &out->sets_lost)
-        || !expect(stream, "set") || !read_int(stream, 1000000000, &set->matches)
-        || !read_int(stream, 1000000000, &set->won) || !read_int(stream, STS_SET_CUT_OFF, &status)
-        || !read_int(stream, 1, &set->against.online)
-        || !next_token(stream, token) || !expect(stream, "endless") || !read_int(stream, 1, &out->endless))
+    if (!read_int(stream, STS_MAX_DECK, &count))
         return 0;
-    set->status = (sts_set_status)status;
-    if (strcmp(token, "-") == 0)
-        return 1;
-    size_t length = strlen(token);
-    if (length % 2 != 0 || length / 2 >= STS_OPPONENT_NAME_SIZE)
-        return 0;
-    for (size_t wau = 0; wau < length / 2; wau++) {
-        int high = hex_digit(token[wau * 2]);
-        int low = hex_digit(token[wau * 2 + 1]);
-
-        if (high < 0 || low < 0)
+    for (int wau = 0; wau < count; wau++) {
+        if (!read_int(stream, 0xFFFF, &value))
             return 0;
-        set->against.name[wau] = (char)(high * 16 + low);
+        out->ids[wau] = (uint16_t)value;
     }
+    out->count = count;
     return 1;
+}
+
+/* The drafted line of format 8. */
+static int read_drafted(reader *stream, sts_run *out) {
+    return expect(stream, "drafted") && read_int(stream, 1, &out->drafted)
+        && (!out->drafted || (read_rng(stream, &out->drafted_rng) && read_deck(stream, &out->drafted_deck)));
+}
+
+/* A rule a run may have saved that this build no longer has, and that cannot have changed how it was
+ * played: [run] ends, removed with automatic run ends (2026-12-19). A run that ended on its own can still
+ * not put its rules back, as they no longer give its fingerprint. */
+static int rule_removed(const char *rule) {
+    return strncmp(rule, "run.ends=", 9) == 0 || strncmp(rule, "run.ends_after=", 15) == 0;
 }
 
 /* The lines after the owed rewards. Rules this build does not know (or values it refuses) are not
@@ -1022,9 +913,9 @@ static int parse_run_details(reader *stream, int version, sts_run *out) {
     if (!expect(stream, "seed") || !read_hex32(stream, &seed_high) || !read_hex32(stream, &seed_low)
         || (version >= 6 && !read_seed_word(stream, out->seed_word))
         || !expect(stream, "restarts") || !read_int(stream, 1000000000, &out->restarts)
+        || (version >= 8 && !read_drafted(stream, out))
         || !expect(stream, "offer_frames") || !read_int(stream, 1000000000, &out->offer_frames)
         || (version >= 7 && !read_actions(stream, out))
-        || (version >= 7 && !read_sets(stream, out))
         || !expect(stream, "rules") || !read_int(stream, 1000, &count))
         return 0;
     out->seed = ((uint64_t)seed_high << 32) | seed_low;
@@ -1036,7 +927,7 @@ static int parse_run_details(reader *stream, int version, sts_run *out) {
 
         if (!next_token(stream, rule))
             return 0;
-        if (sts_settings_set_rule(&out->rules, rule) != STS_SETTINGS_OK)
+        if (!rule_removed(rule) && sts_settings_set_rule(&out->rules, rule) != STS_SETTINGS_OK)
             out->has_rules = 0;
     }
     if (!out->has_rules)
@@ -1094,14 +985,8 @@ static int parse_run_cards(reader *stream, sts_run *out) {
     int count;
     int value;
 
-    if (!expect(stream, "deck") || !read_int(stream, STS_MAX_DECK, &count))
+    if (!expect(stream, "deck") || !read_deck(stream, &out->deck))
         return 0;
-    for (int wau = 0; wau < count; wau++) {
-        if (!read_int(stream, 0xFFFF, &value))
-            return 0;
-        out->deck.ids[wau] = (uint16_t)value;
-    }
-    out->deck.count = count;
 
     if (!expect(stream, "offers") || !read_int(stream, STS_OFFER_MAX, &count))
         return 0;
@@ -1124,10 +1009,6 @@ static int parse_run_cards(reader *stream, sts_run *out) {
 sts_run_status sts_run_parse(const char *text, size_t len, sts_run *out) {
     reader stream;
     size_t body;
-    uint32_t state_high;
-    uint32_t state_low;
-    uint32_t inc_high;
-    uint32_t inc_low;
     int version;
 
     /* The checksum goes first: nothing below can then be trusted to be merely damaged. */
@@ -1149,11 +1030,8 @@ sts_run_status sts_run_parse(const char *text, size_t len, sts_run *out) {
         || !expect(&stream, "matches") || !read_int(&stream, 1000000000, &out->matches_played)
         || !read_int(&stream, 1000000000, &out->matches_won) || !read_int(&stream, 1000000000, &out->rounds_won)
         || !read_int(&stream, 1000000000, &out->rounds_lost)
-        || !expect(&stream, "rng") || !read_hex32(&stream, &state_high) || !read_hex32(&stream, &state_low)
-        || !read_hex32(&stream, &inc_high) || !read_hex32(&stream, &inc_low))
+        || !expect(&stream, "rng") || !read_rng(&stream, &out->rng))
         return STS_RUN_DAMAGED;
-    out->rng.state = ((uint64_t)state_high << 32) | state_low;
-    out->rng.inc = ((uint64_t)inc_high << 32) | inc_low;
 
     if (!parse_run_cards(&stream, out) || !parse_run_details(&stream, version, out))
         return STS_RUN_DAMAGED;
@@ -1229,6 +1107,10 @@ sts_run_status sts_run_validate(const sts_run *run, const sts_card_db *db, const
         return STS_RUN_ILLEGAL;
     if (!sts_deck_cards_legal(db, run->character, &run->deck, NULL))
         return STS_RUN_ILLEGAL;
+    /* Only the cards: rules taken on later may refuse the deck, which starting over then checks. */
+    if (run->drafted
+        && (run->phase == STS_PHASE_DRAFT || !sts_deck_cards_legal(db, run->character, &run->drafted_deck, NULL)))
+        return STS_RUN_ILLEGAL;
 
     /* A draft in progress is the only time the deck may be below size_min. */
     if (run->phase == STS_PHASE_DRAFT)
@@ -1244,8 +1126,7 @@ sts_run_status sts_run_validate(const sts_run *run, const sts_card_db *db, const
     if (run->phase == STS_PHASE_DRAFT && run->history_count + run->history_forgotten > 0)
         return STS_RUN_ILLEGAL;
     if (run->owed_count < 0 || run->owed_count > STS_RUN_OWED_MAX
-        || (run->owed_count > 0 && run->phase != STS_PHASE_REWARD && run->phase != STS_PHASE_ENDING)
-        || (run->phase == STS_PHASE_ENDING && run->matches_played == 0))
+        || (run->owed_count > 0 && run->phase != STS_PHASE_REWARD))
         return STS_RUN_ILLEGAL;
     /* The owed matches are among those played, with their wins and losses. */
     int owed_won = 0;
@@ -1253,11 +1134,6 @@ sts_run_status sts_run_validate(const sts_run *run, const sts_card_db *db, const
         owed_won += run->owed_won[wau] != 0;
     if (run->matches_won < owed_won || run->matches_played - run->matches_won < run->owed_count - owed_won
         || run->rounds_won < 0 || run->rounds_lost < 0)
-        return STS_RUN_ILLEGAL;
-    /* The sets are made up of matches played: at least one for each that is over, and the one going on. */
-    if (run->sets_won < 0 || run->sets_lost < 0 || run->sets_played < 0 || run->set.matches < 0
-        || run->set.won < 0 || run->sets_won > run->sets_played - run->sets_lost || run->set.won > run->set.matches
-        || run->sets_played > run->matches_played - run->set.matches)
         return STS_RUN_ILLEGAL;
     for (int wau = 0; wau < run->offer_count; wau++)
         if (!offer_names_card(run, db, &run->offers[wau])
@@ -1288,21 +1164,6 @@ sts_run_status sts_run_adopt_rules(sts_run *run, const sts_card_db *db, const st
         if (!sts_offer_is_valid(&context, &updated.offers[wau]))
             offers_valid = 0;
 
-    /* Rules under which the run has already ended, at the match on screen or the last one, end it now. */
-    int ended = run_has_ended(&updated, settings, sts_run_progress(&updated, settings));
-    if ((updated.phase == STS_PHASE_READY || updated.phase == STS_PHASE_REWARD) && ended) {
-        finish_run(&updated, settings);
-        *run = updated;
-        return STS_RUN_OK;
-    }
-    /* Asked about an end these rules do not have: it goes on, but the player made no choice. A match where
-     * the run ends has its reward owed; a set has none. */
-    if (updated.phase == STS_PHASE_ENDING && !(updated.owed_count > 0 ? ended : in_last_set(&updated, settings))) {
-        updated.phase = STS_PHASE_READY;
-        start_owed_rewards(&updated, db, settings);
-        *run = updated;
-        return STS_RUN_OK;
-    }
     if (!offers_valid) {
         if (updated.phase == STS_PHASE_DRAFT) {
             status = advance_draft(&updated, db, settings);

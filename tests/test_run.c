@@ -6,7 +6,6 @@ static sts_run_status begin_reward(sts_run *run, const sts_card_db *db, const st
                                    sts_reward_outcome *outcome) {
     sts_match_result result;
 
-    memset(&result, 0, sizeof result);
     result.won = won;
     result.rounds_won = won ? 2 : 0;
     result.rounds_lost = won ? 0 : 2;
@@ -722,11 +721,6 @@ static int runs_equal(const sts_run *first, const sts_run *second) {
         || first->picks_done != second->picks_done || first->matches_played != second->matches_played
         || first->matches_won != second->matches_won || first->rounds_won != second->rounds_won
         || first->rounds_lost != second->rounds_lost
-        || first->sets_played != second->sets_played || first->sets_won != second->sets_won
-        || first->sets_lost != second->sets_lost || first->set.matches != second->set.matches
-        || first->set.won != second->set.won || first->set.status != second->set.status
-        || first->set.against.online != second->set.against.online
-        || strcmp(first->set.against.name, second->set.against.name) != 0
         || first->rng.state != second->rng.state || first->rng.inc != second->rng.inc
         || !decks_equal(&first->deck, &second->deck) || first->offer_count != second->offer_count)
         return 0;
@@ -746,7 +740,12 @@ static int runs_equal(const sts_run *first, const sts_run *second) {
         || first->banned_id != second->banned_id
         || first->pinned.id != second->pinned.id || first->pinned.type != second->pinned.type
         || first->pinned.copies != second->pinned.copies
-        || first->history_count != second->history_count || first->history_forgotten != second->history_forgotten)
+        || first->history_count != second->history_count || first->history_forgotten != second->history_forgotten
+        || first->drafted != second->drafted
+        || (first->drafted
+            && (!decks_equal(&first->drafted_deck, &second->drafted_deck)
+                || first->drafted_rng.state != second->drafted_rng.state
+                || first->drafted_rng.inc != second->drafted_rng.inc)))
         return 0;
     for (int wau = 0; wau < first->history_count; wau++) {
         const sts_match_record *one = &first->history[wau];
@@ -876,6 +875,31 @@ static size_t drop_line(char *text, size_t length, const char *word) {
     return length - line_length;
 }
 
+/* Adds [run] ends, as saved by a run from before it was removed, to the rules line. */
+static size_t add_old_rules(char *text, size_t length, size_t size) {
+    static const char old[] = " run.ends=endless run.ends_after=10";
+    char *line;
+    int count;
+
+    text[length] = 0;
+    line = strstr(text, "\nrules ");
+    CHECK(line != NULL && sscanf(line, "\nrules %d", &count) == 1 && count > 0);
+    if (!line || length + sizeof old + 4 > size)
+        return length;
+    char *end = strchr(line + 1, '\n');
+    memmove(end + sizeof old - 1, end, length - (size_t)(end - text) + 1);
+    memcpy(end, old, sizeof old - 1);
+    length += sizeof old - 1;
+    /* The count, one digit longer at most. */
+    char number[16];
+    char *digits = line + 7;
+    int digits_length = (int)strcspn(digits, " ");
+    int new_length = snprintf(number, sizeof number, "%d", count + 2);
+    memmove(digits + new_length, digits + digits_length, length - (size_t)(digits + digits_length - text) + 1);
+    memcpy(digits, number, (size_t)new_length);
+    return length + (size_t)(new_length - digits_length);
+}
+
 /* Marks a save's text, without its checksum line, as this format and adds the checksum. */
 static size_t sign_as_format(char *text, size_t length, size_t size, char version) {
     text[8] = version;
@@ -919,16 +943,21 @@ static void test_save_text(const sts_run *run) {
         CHECK(sts_run_parse(broken, written_length, &loaded) == STS_RUN_BAD_VERSION);
     }
 
-    /* Format 6, from before the reward actions and the sets, still loads with none used and no sets, and
-     * format 5, from before the seed word, without a word. */
+    /* Format 7, from before the end of the draft was kept, still loads with nothing to start over from,
+     * keeping rules from [run] ends, which is gone. Format 6, from before the reward actions, loads with none
+     * used, and format 5, from before the seed word, without a word. */
     {
         size_t length = count - 15;
 
         memcpy(broken, text, length);
-        length = drop_line(broken, length, "actions ");
-        length = drop_line(broken, length, "sets ");
-        length = drop_line(broken, length, "set ");
-        length = drop_line(broken, length, "endless ");
+        length = drop_line(broken, length, "drafted ");
+        length = add_old_rules(broken, length, sizeof broken);
+        length = sign_as_format(broken, length, sizeof broken, '7');
+        CHECK(sts_run_parse(broken, length, &loaded) == STS_RUN_OK);
+        CHECK(!loaded.drafted && loaded.has_rules == run->has_rules && loaded.deck.count > 0);
+        CHECK(!run->has_rules || rules_equal(&loaded.rules, &run->rules));
+
+        length = drop_line(broken, length - 15, "actions ");
         length = sign_as_format(broken, length, sizeof broken, '6');
         CHECK(sts_run_parse(broken, length, &loaded) == STS_RUN_OK);
         CHECK(loaded.seed_word[0] != 0 && loaded.deck.count > 0 && loaded.pinned.copies == 0);
@@ -1201,180 +1230,30 @@ static void test_saved_rules(void) {
     CHECK(save_and_load(&loaded, &run) && !run.has_rules);
 }
 
-/* At the match where a run ends after a number of matches, the player is asked, with its reward owed. Yes
- * finishes the run with no offer; no makes it endless and gives the offer. */
-static void test_run_ends_after_matches(void) {
+/* A run has no end of its own: every match gives its reward, however many are played. */
+static void test_run_goes_on(void) {
     static sts_run run;
     static sts_run other;
-    static sts_run loaded;
     sts_settings settings;
     sts_reward_outcome out;
     int line = 0;
 
-    CHECK(parse_ini("[run]\nends=matches\nends_count=all\nends_after=3\n[reward]\nreplacement=random\n", &settings,
-                    &line) == STS_SETTINGS_OK);
-    CHECK(settings.run_ends == STS_RUN_ENDS_MATCHES && settings.run_ends_count == STS_RUN_COUNTS_ALL
-          && settings.run_ends_after == 3);
-    CHECK(sts_settings_validate(&settings) == NULL);
-    ready_run(&run, &settings, 6, 101);
-    for (int wau = 0; wau < 2; wau++) {
-        CHECK(begin_reward(&run, &g_db, &settings, wau, &out) == STS_RUN_OK && out == STS_REWARD_OFFERS);
-        CHECK(sts_run_reward_pick(&run, &g_db, &settings, 0, NULL) == STS_RUN_OK && run.phase == STS_PHASE_READY);
-    }
-    other = run;
-    CHECK(begin_reward(&run, &g_db, &settings, 1, &out) == STS_RUN_OK && out == STS_REWARD_ASK_END);
-    CHECK(run.phase == STS_PHASE_ENDING && run.offer_count == 0 && run.matches_played == 3 && run.owed_count == 1);
-    CHECK(sts_run_progress(&run, &settings) == 3 && !sts_run_asks_about_set(&run) && sts_run_asks_end(&run, &settings));
-    CHECK(sts_run_validate(&run, &g_db, &settings) == STS_RUN_OK && save_and_load(&run, &other)
-          && runs_equal(&run, &other) && other.phase == STS_PHASE_ENDING);
-    CHECK(begin_reward(&run, &g_db, &settings, 1, &out) == STS_RUN_WRONG_PHASE && run.history_count == 3);
-    /* No: the match's offer comes up, and the run goes on with no end. */
-    sts_run_go_on(&other, &g_db, &settings);
-    CHECK(other.endless && other.phase == STS_PHASE_REWARD && other.owed_count == 0 && other.offer_count > 0);
-    CHECK(sts_run_reward_pick(&other, &g_db, &settings, 0, NULL) == STS_RUN_OK && other.history[2].added_count > 0);
-    for (int wau = 0; wau < 3; wau++) {
-        CHECK(begin_reward(&other, &g_db, &settings, 0, &out) == STS_RUN_OK && out == STS_REWARD_OFFERS);
-        CHECK(sts_run_reward_pick(&other, &g_db, &settings, 0, NULL) == STS_RUN_OK);
-    }
-    CHECK(other.matches_played == 6 && sts_run_validate(&other, &g_db, &settings) == STS_RUN_OK);
-    CHECK(save_and_load(&other, &loaded) && loaded.endless);
-    /* It can still be ended by hand, which gives up the offers on screen. */
-    CHECK(begin_reward(&other, &g_db, &settings, 0, &out) == STS_RUN_OK && other.phase == STS_PHASE_REWARD);
-    CHECK(sts_run_has_results(&other));
-    sts_run_end(&other, &settings);
-    CHECK(other.phase == STS_PHASE_FINISHED && other.offer_count == 0 && !other.history[6].pending);
-    CHECK(!sts_run_has_results(&other));
-    /* Yes: the run is over with no offer, and the deck as it was. */
-    other = run;
-    sts_run_end(&run, &settings);
-    CHECK(run.phase == STS_PHASE_FINISHED && run.offer_count == 0 && run.owed_count == 0);
-    CHECK(decks_equal(&run.deck, &other.deck) && run.history_count == 3 && !run.history[2].pending);
-    CHECK(run.history[2].won == 1 && run.history[2].added_count == 0 && run.history[2].removed_count == 0);
-    CHECK(sts_run_validate(&run, &g_db, &settings) == STS_RUN_OK && save_and_load(&run, &other));
-    CHECK(begin_reward(&run, &g_db, &settings, 1, &out) == STS_RUN_WRONG_PHASE && run.history_count == 3);
-
-    /* Ending after 1: the first match ends the run. */
-    settings.run_ends_after = 1;
-    ready_run(&run, &settings, 6, 102);
-    CHECK(begin_reward(&run, &g_db, &settings, 0, &out) == STS_RUN_OK && out == STS_REWARD_ASK_END);
-    CHECK(sts_run_start(&other, &g_db, &settings, 6, 102) == STS_RUN_OK && !sts_run_has_results(&other));
-
-    /* The last match owed behind an offer asks once that offer is taken, and no match after it is taken
-     * in. The matches owed after it come up if the run goes on. */
-    settings.run_ends_after = 2;
-    ready_run(&run, &settings, 6, 103);
-    CHECK(begin_reward(&run, &g_db, &settings, 1, &out) == STS_RUN_OK && out == STS_REWARD_OFFERS);
-    CHECK(begin_reward(&run, &g_db, &settings, 0, &out) == STS_RUN_OK && run.owed_count == 1);
-    CHECK(sts_run_progress(&run, &settings) == 1);
-    CHECK(begin_reward(&run, &g_db, &settings, 0, &out) == STS_RUN_WRONG_PHASE && run.history_count == 2);
-    CHECK(sts_run_reward_pick(&run, &g_db, &settings, 0, NULL) == STS_RUN_OK);
-    CHECK(run.phase == STS_PHASE_ENDING && run.owed_count == 1 && run.offer_count == 0);
-    CHECK(sts_run_progress(&run, &settings) == 2);
-    /* Rules that end it later let it go on, with the offer; rules that end it there still ask. */
-    sts_settings later = settings;
-    later.run_ends_after = 3;
-    other = run;
-    CHECK(sts_run_adopt_rules(&other, &g_db, &later) == STS_RUN_OK && other.phase == STS_PHASE_REWARD
-          && !other.endless);
-    other = run;
-    CHECK(sts_run_adopt_rules(&other, &g_db, &settings) == STS_RUN_OK && other.phase == STS_PHASE_ENDING);
-    sts_run_end(&run, &settings);
-    CHECK(run.phase == STS_PHASE_FINISHED && run.owed_count == 0 && run.offer_count == 0);
-    CHECK(run.history[0].added_count > 0 && !run.history[1].pending && run.history[1].added_count == 0);
-
-    /* An endless run goes on. */
-    settings.run_ends = STS_RUN_ENDS_NEVER;
+    CHECK(parse_ini("[reward]\nreplacement=random\n", &settings, &line) == STS_SETTINGS_OK);
     ready_run(&run, &settings, 6, 104);
-    for (int wau = 0; wau < 5; wau++) {
-        CHECK(begin_reward(&run, &g_db, &settings, 1, &out) == STS_RUN_OK && out == STS_REWARD_OFFERS);
-        CHECK(sts_run_reward_pick(&run, &g_db, &settings, 0, NULL) == STS_RUN_OK);
-    }
-    CHECK(run.phase == STS_PHASE_READY && sts_run_progress(&run, &settings) == 5);
-
-    /* Ending after what has been played ends the run when it takes on the new rules; so does ending
-     * at the match whose offers are on screen. */
-    sts_settings changed = settings;
-    changed.run_ends = STS_RUN_ENDS_MATCHES;
-    changed.run_ends_after = 5;
-    other = run;
-    CHECK(sts_run_adopt_rules(&other, &g_db, &changed) == STS_RUN_OK && other.phase == STS_PHASE_FINISHED);
-    CHECK(begin_reward(&run, &g_db, &settings, 1, &out) == STS_RUN_OK && out == STS_REWARD_OFFERS);
-    changed.run_ends_after = 6;
-    other = run;
-    CHECK(sts_run_adopt_rules(&other, &g_db, &changed) == STS_RUN_OK && other.phase == STS_PHASE_FINISHED);
-    CHECK(other.offer_count == 0 && !other.history[5].pending && other.history[5].added_count == 0);
-    changed.run_ends_after = 7;
-    other = run;
-    CHECK(sts_run_adopt_rules(&other, &g_db, &changed) == STS_RUN_OK && other.phase == STS_PHASE_REWARD);
-    /* A finished run stays finished under any rules. */
-    CHECK(sts_run_adopt_rules(&other, &g_db, &settings) == STS_RUN_OK);
-    changed.run_ends_after = 5;
-    CHECK(sts_run_adopt_rules(&other, &g_db, &changed) == STS_RUN_OK && other.phase == STS_PHASE_FINISHED);
-    CHECK(sts_run_adopt_rules(&other, &g_db, &settings) == STS_RUN_OK && other.phase == STS_PHASE_FINISHED);
-}
-
-/* A run that ends after wins or losses counts only those, so it lasts as many matches as it takes. A
- * match owed behind the offer on screen does not count until its own reward comes up. */
-static void test_run_ends_after_wins_or_losses(void) {
-    static sts_run run;
-    static sts_run other;
-    sts_settings settings;
-    sts_reward_outcome out;
-    int line = 0;
-
-    CHECK(parse_ini("[run]\nends=matches\nends_count=won\nends_after=2\n[reward]\nreplacement=random\n", &settings,
-                    &line) == STS_SETTINGS_OK);
-    ready_run(&run, &settings, 6, 105);
-    /* Three losses and a win, each with its offer: one win so far. */
-    for (int wau = 0; wau < 4; wau++) {
-        CHECK(begin_reward(&run, &g_db, &settings, wau == 3, &out) == STS_RUN_OK && out == STS_REWARD_OFFERS);
+    for (int wau = 0; wau < 25; wau++) {
+        CHECK(begin_reward(&run, &g_db, &settings, wau % 3 == 0, &out) == STS_RUN_OK && out == STS_REWARD_OFFERS);
         CHECK(sts_run_reward_pick(&run, &g_db, &settings, 0, NULL) == STS_RUN_OK && run.phase == STS_PHASE_READY);
     }
-    CHECK(sts_run_progress(&run, &settings) == 1 && run.matches_played == 4 && run.matches_won == 1);
-    CHECK(run.rounds_won == 2 && run.rounds_lost == 6);
-    /* Another loss still gives an offer, and the second win ends the run. */
-    CHECK(begin_reward(&run, &g_db, &settings, 0, &out) == STS_RUN_OK && out == STS_REWARD_OFFERS);
-    CHECK(sts_run_reward_pick(&run, &g_db, &settings, 0, NULL) == STS_RUN_OK);
-    CHECK(begin_reward(&run, &g_db, &settings, 1, &out) == STS_RUN_OK && out == STS_REWARD_ASK_END);
-    sts_run_end(&run, &settings);
-    CHECK(run.phase == STS_PHASE_FINISHED && run.matches_played == 6 && run.matches_won == 2);
+    CHECK(run.matches_played == 25 && run.matches_won == 9 && run.rounds_won == 18 && run.rounds_lost == 32);
     CHECK(save_and_load(&run, &other) && runs_equal(&run, &other));
     CHECK(sts_run_validate(&other, &g_db, &settings) == STS_RUN_OK);
-    CHECK(begin_reward(&run, &g_db, &settings, 0, &out) == STS_RUN_WRONG_PHASE && run.matches_played == 6);
 
-    /* Ending after 1 loss, with a win's offer on screen and a loss owed behind it: the win's count is on
-     * screen, no match comes after the loss, and the loss ends the run once the offer is taken. */
-    settings.run_ends_count = STS_RUN_COUNTS_LOST;
-    settings.run_ends_after = 1;
-    ready_run(&run, &settings, 6, 106);
-    CHECK(begin_reward(&run, &g_db, &settings, 1, &out) == STS_RUN_OK && out == STS_REWARD_OFFERS);
-    CHECK(begin_reward(&run, &g_db, &settings, 0, &out) == STS_RUN_OK && run.owed_count == 1);
-    CHECK(sts_run_progress(&run, &settings) == 0);
-    CHECK(begin_reward(&run, &g_db, &settings, 1, &out) == STS_RUN_WRONG_PHASE && run.matches_played == 2);
-    CHECK(sts_run_reward_pick(&run, &g_db, &settings, 0, NULL) == STS_RUN_OK && run.phase == STS_PHASE_ENDING);
-    CHECK(sts_run_progress(&run, &settings) == 1);
-    sts_run_end(&run, &settings);
-    CHECK(sts_run_progress(&run, &settings) == 1 && run.history[0].added_count > 0 && run.history[1].added_count == 0);
-
-    /* New rules count the wins or losses already played: two of each here. */
-    settings.run_ends = STS_RUN_ENDS_NEVER;
-    ready_run(&run, &settings, 6, 107);
-    for (int wau = 0; wau < 4; wau++) {
-        CHECK(begin_reward(&run, &g_db, &settings, wau % 2, &out) == STS_RUN_OK);
-        CHECK(sts_run_reward_pick(&run, &g_db, &settings, 0, NULL) == STS_RUN_OK);
-    }
-    sts_settings changed = settings;
-    changed.run_ends = STS_RUN_ENDS_MATCHES;
-    changed.run_ends_count = STS_RUN_COUNTS_WON;
-    changed.run_ends_after = 3;
+    /* A run finished under the old [run] ends still loads, and stays finished under any rules. */
     other = run;
-    CHECK(sts_run_adopt_rules(&other, &g_db, &changed) == STS_RUN_OK && other.phase == STS_PHASE_READY);
-    changed.run_ends_after = 2;
-    other = run;
-    CHECK(sts_run_adopt_rules(&other, &g_db, &changed) == STS_RUN_OK && other.phase == STS_PHASE_FINISHED);
-    changed.run_ends_count = STS_RUN_COUNTS_LOST;
-    other = run;
-    CHECK(sts_run_adopt_rules(&other, &g_db, &changed) == STS_RUN_OK && other.phase == STS_PHASE_FINISHED);
+    other.phase = STS_PHASE_FINISHED;
+    CHECK(sts_run_validate(&other, &g_db, &settings) == STS_RUN_OK);
+    CHECK(sts_run_adopt_rules(&other, &g_db, &settings) == STS_RUN_OK && other.phase == STS_PHASE_FINISHED);
+    CHECK(begin_reward(&other, &g_db, &settings, 1, &out) == STS_RUN_WRONG_PHASE && other.matches_played == 25);
 
     /* Totals that do not add up make a save illegal. */
     other = run;
@@ -1385,233 +1264,80 @@ static void test_run_ends_after_wins_or_losses(void) {
     CHECK(sts_run_validate(&other, &g_db, &settings) == STS_RUN_ILLEGAL);
 }
 
-/* A match against this opponent, begun at this time, whose offer (if any) is then taken. */
-static sts_reward_outcome play_set_match(sts_run *run, const sts_settings *settings, int won, int online,
-                                         const char *name) {
-    sts_match_result result;
-    sts_reward_outcome out;
-
-    memset(&result, 0, sizeof result);
-    result.won = won;
-    result.rounds_won = won ? 2 : 0;
-    result.rounds_lost = won ? 0 : 2;
-    result.against.online = online;
-    snprintf(result.against.name, sizeof result.against.name, "%s", name);
-    CHECK(sts_run_begin_reward(run, &g_db, settings, &result, &out) == STS_RUN_OK);
-    if (out == STS_REWARD_OFFERS)
-        CHECK(sts_run_reward_pick(run, &g_db, settings, 0, NULL) == STS_RUN_OK);
-    return out;
-}
-
-static int sets_are(const sts_run *run, int played, int won, int lost, int set_matches, int set_won) {
-    return run->sets_played == played && run->sets_won == won && run->sets_lost == lost
-        && run->set.matches == set_matches && run->set.won == set_won;
-}
-
-/* One set ends and the next begins as the players part and meet. */
-static void test_sets(void) {
+/* Starting over goes back to the end of the draft, so the same results bring the same rewards. */
+static void test_start_over(void) {
     static sts_run run;
+    static sts_run drafted;
     static sts_run other;
-    static sts_run loaded;
+    static sts_run replay;
     sts_settings settings;
-    sts_match_result cut_off;
-    int line = 0;
-
-    CHECK(parse_ini("[reward]\nreplacement=random\n[run]\nends=endless\n", &settings, &line) == STS_SETTINGS_OK);
-    ready_run(&run, &settings, 6, 201);
-    CHECK(!sts_run_leave_set(&run, NULL, 0) && sets_are(&run, 0, 0, 0, 0, 0));
-    CHECK(play_set_match(&run, &settings, 1, 1, "Aya") == STS_REWARD_OFFERS);
-    CHECK(play_set_match(&run, &settings, 0, 1, "Aya") == STS_REWARD_OFFERS);
-    CHECK(play_set_match(&run, &settings, 1, 1, "Aya") == STS_REWARD_OFFERS);
-    CHECK(sets_are(&run, 0, 0, 0, 3, 2) && run.set.status == STS_SET_PLAYING);
-
-    /* Parting between matches ends the set: the same opponent at once is a new set. Parting once counts,
-     * not every frame on the title. */
-    other = run;
-    CHECK(sts_run_leave_set(&other, NULL, 0) && other.set.status == STS_SET_LEFT);
-    CHECK(!sts_run_leave_set(&other, NULL, 0) && other.set.status == STS_SET_LEFT);
-    CHECK(save_and_load(&other, &loaded) && runs_equal(&other, &loaded));
-    CHECK(sts_run_validate(&loaded, &g_db, &settings) == STS_RUN_OK);
-    play_set_match(&other, &settings, 0, 1, "Aya");
-    CHECK(sets_are(&other, 1, 1, 0, 1, 0));
-    /* Without parting, anyone else is a new set at once, as is the same name offline. */
-    other = run;
-    play_set_match(&other, &settings, 1, 1, "Momiji");
-    CHECK(sets_are(&other, 1, 1, 0, 1, 1) && strcmp(other.set.against.name, "Momiji") == 0);
-    other = run;
-    play_set_match(&other, &settings, 1, 0, "Aya");
-    CHECK(sets_are(&other, 1, 1, 0, 1, 1));
-
-    /* A match cut off by the connection: its set goes on, however much later. One against someone else is
-     * a set over. */
-    memset(&cut_off, 0, sizeof cut_off);
-    cut_off.against.online = 1;
-    snprintf(cut_off.against.name, sizeof cut_off.against.name, "Momiji");
-    other = run;
-    CHECK(sts_run_leave_set(&other, &cut_off, 0) && other.set.status == STS_SET_LEFT);
-    snprintf(cut_off.against.name, sizeof cut_off.against.name, "Aya");
-    /* Quit by a player, the set is over. */
-    other = run;
-    CHECK(sts_run_leave_set(&other, &cut_off, 1) && other.set.status == STS_SET_LEFT);
-    CHECK(sts_run_leave_set(&run, &cut_off, 0) && run.set.status == STS_SET_CUT_OFF);
-    CHECK(!sts_run_leave_set(&run, NULL, 0) && run.set.status == STS_SET_CUT_OFF);
-    CHECK(save_and_load(&run, &other) && runs_equal(&run, &other));
-    play_set_match(&run, &settings, 0, 1, "Aya");
-    CHECK(sets_are(&run, 0, 0, 0, 4, 2) && run.set.status == STS_SET_PLAYING);
-
-    /* 2-2 is a tie. */
-    CHECK(sts_run_leave_set(&run, NULL, 0));
-    play_set_match(&run, &settings, 0, 1, "Aya");
-    CHECK(sets_are(&run, 1, 0, 0, 1, 0));
-
-    /* Offline too: the next match starts another, even against the same player. */
-    play_set_match(&run, &settings, 0, 0, "");
-    play_set_match(&run, &settings, 0, 0, "");
-    CHECK(sets_are(&run, 2, 0, 1, 2, 0));
-    CHECK(sts_run_leave_set(&run, NULL, 0));
-    play_set_match(&run, &settings, 1, 0, "");
-    CHECK(sets_are(&run, 3, 0, 2, 1, 1));
-
-    /* The longest name, with bytes above 127 as Japanese names have, and spaces. */
-    sts_run_leave_set(&run, NULL, 0);
-    play_set_match(&run, &settings, 1, 1, "\x8E\xCB\x96\xBD \xFF 12345678901234567890123\n");
-    CHECK(strlen(run.set.against.name) == STS_OPPONENT_NAME_SIZE - 1);
-    CHECK(save_and_load(&run, &other) && runs_equal(&run, &other));
-
-    /* Counts that do not add up make a save illegal. */
-    other = run;
-    other.sets_won = other.sets_played + 1;
-    CHECK(sts_run_validate(&other, &g_db, &settings) == STS_RUN_ILLEGAL);
-    other = run;
-    other.set.won = other.set.matches + 1;
-    CHECK(sts_run_validate(&other, &g_db, &settings) == STS_RUN_ILLEGAL);
-    other = run;
-    other.sets_played = other.matches_played;
-    CHECK(sts_run_validate(&other, &g_db, &settings) == STS_RUN_ILLEGAL);
-}
-
-/* Whether leaving the set being played now would ask if the run is over. */
-static int asks_on_leaving(const sts_run *run, const sts_settings *settings) {
-    static sts_run copy;
-
-    copy = *run;
-    sts_run_leave_set(&copy, NULL, 0);
-    return sts_run_asks_end(&copy, settings);
-}
-
-/* A run that ends after sets asks whether the run is over when its last set is left, or, if the connection
- * dropped during a match, at the first match of the next set. */
-static void test_run_ends_after_sets(void) {
-    static sts_run run;
-    static sts_run other;
-    sts_settings settings;
-    sts_match_result result;
+    sts_settings strict;
     sts_reward_outcome out;
     int line = 0;
 
-    CHECK(parse_ini("[run]\nends=sets\nends_count=all\nends_after=1\n[reward]\nreplacement=random\n", &settings, &line)
-          == STS_SETTINGS_OK);
-    ready_run(&run, &settings, 6, 202);
-    CHECK(!asks_on_leaving(&run, &settings));
-    /* Every match gives its offer, as no one can tell which is the last. */
-    for (int wau = 0; wau < 12; wau++)
-        CHECK(play_set_match(&run, &settings, wau % 3 == 0, 1, "Aya") == STS_REWARD_OFFERS);
-    /* Not while the set is being played. */
-    CHECK(!sts_run_asks_end(&run, &settings) && run.phase == STS_PHASE_READY);
-    CHECK(sts_run_progress(&run, &settings) == 0);
-    /* A connection dropped during a match asks nothing: the set goes on when they meet again. */
-    static sts_run dropped;
-    memset(&result, 0, sizeof result);
-    result.against = run.set.against;
-    dropped = run;
-    CHECK(sts_run_leave_set(&dropped, &result, 0) && !sts_run_asks_end(&dropped, &settings));
-    CHECK(dropped.phase == STS_PHASE_READY && dropped.set.status == STS_SET_CUT_OFF);
-    /* Quit during it, it is over. */
+    CHECK(parse_ini("[reward]\nreplacement=random\n", &settings, &line) == STS_SETTINGS_OK);
+    settings.action_use = STS_USE_ONCE;
+    /* Nothing to go back to in the draft. */
+    CHECK(sts_run_start(&run, &g_db, &settings, 6, 108) == STS_RUN_OK && run.phase == STS_PHASE_DRAFT);
+    CHECK(!run.drafted);
     other = run;
-    CHECK(sts_run_leave_set(&other, &result, 1) && sts_run_asks_end(&other, &settings));
+    CHECK(sts_run_start_over(&run, &settings) == STS_RUN_WRONG_PHASE && runs_equal(&run, &other));
+    CHECK(finish_draft(&run, &settings) == STS_RUN_OK && run.phase == STS_PHASE_READY);
+    CHECK(run.drafted && decks_equal(&run.drafted_deck, &run.deck));
+    CHECK(run.drafted_rng.state == run.rng.state && run.drafted_rng.inc == run.rng.inc);
+    drafted = run;
 
-    CHECK(sts_run_leave_set(&run, NULL, 0) && sts_run_asks_end(&run, &settings));
-    CHECK(run.phase == STS_PHASE_ENDING && sts_run_asks_about_set(&run) && run.owed_count == 0);
-    CHECK(sts_run_validate(&run, &g_db, &settings) == STS_RUN_OK);
-    CHECK(save_and_load(&run, &other) && runs_equal(&run, &other));
-    /* Yes. */
-    sts_run_end(&other, &settings);
-    CHECK(other.phase == STS_PHASE_FINISHED && sets_are(&other, 1, 0, 1, 0, 0) && other.matches_played == 12);
-    CHECK(other.history[11].added_count > 0 && decks_equal(&other.deck, &run.deck));
-    CHECK(sts_run_progress(&other, &settings) == 1 && !sts_run_asks_end(&other, &settings));
-    CHECK(sts_run_validate(&other, &g_db, &settings) == STS_RUN_OK && !sts_run_leave_set(&other, NULL, 0));
-    /* No: endless, and never asked again. */
-    other = run;
-    sts_run_go_on(&other, &g_db, &settings);
-    CHECK(other.phase == STS_PHASE_READY && other.endless && !sts_run_asks_end(&other, &settings));
-    CHECK(play_set_match(&other, &settings, 1, 1, "Momiji") == STS_REWARD_OFFERS);
-    CHECK(sets_are(&other, 1, 0, 1, 1, 1) && !asks_on_leaving(&other, &settings));
+    /* Matches, an action, and an offer left on screen. */
+    for (int wau = 0; wau < 3; wau++) {
+        CHECK(begin_reward(&run, &g_db, &settings, wau != 1, &out) == STS_RUN_OK && out == STS_REWARD_OFFERS);
+        if (wau == 0)
+            CHECK(sts_run_use_action(&run, &g_db, &settings, STS_ACTION_REROLL, 0) == STS_RUN_OK);
+        if (wau < 2)
+            CHECK(sts_run_reward_pick(&run, &g_db, &settings, 0, NULL) == STS_RUN_OK);
+    }
+    CHECK(run.phase == STS_PHASE_REWARD && run.history_count == 3 && !decks_equal(&run.deck, &drafted.deck));
+    CHECK(save_and_load(&run, &other) && runs_equal(&run, &other) && other.drafted);
+    CHECK(decks_equal(&other.drafted_deck, &drafted.deck) && other.drafted_rng.state == drafted.rng.state);
 
-    /* Dropped: it goes on with the same opponent. Cut off again, it still does not ask. */
-    run = dropped;
-    CHECK(play_set_match(&run, &settings, 1, 1, "Aya") == STS_REWARD_OFFERS);
-    CHECK(sets_are(&run, 0, 0, 0, 13, 5) && sts_run_leave_set(&run, &result, 0));
-    CHECK(!sts_run_asks_end(&run, &settings) && !asks_on_leaving(&run, &settings));
-    /* Someone else: the set was over, so the run is asked about at this match, with its reward owed. */
-    CHECK(play_set_match(&run, &settings, 1, 1, "Momiji") == STS_REWARD_ASK_END);
-    CHECK(run.phase == STS_PHASE_ENDING && run.owed_count == 1 && !sts_run_asks_about_set(&run));
-    CHECK(run.matches_played == 14 && sets_are(&run, 1, 0, 1, 1, 1));
-    other = run;
-    sts_run_go_on(&other, &g_db, &settings);
-    CHECK(other.phase == STS_PHASE_REWARD && other.offer_count > 0 && other.endless);
-    sts_run_end(&run, &settings);
-    CHECK(run.phase == STS_PHASE_FINISHED && run.history_count == 14 && !run.history[13].pending);
-    CHECK(run.history[13].added_count == 0 && sets_are(&run, 1, 0, 1, 0, 0));
+    run.restarts = 4;
+    CHECK(sts_run_start_over(&run, &settings) == STS_RUN_OK);
+    CHECK(run.phase == STS_PHASE_READY && decks_equal(&run.deck, &drafted.deck));
+    CHECK(run.rng.state == drafted.rng.state && run.rng.inc == drafted.rng.inc);
+    CHECK(run.matches_played == 0 && run.matches_won == 0 && run.rounds_won == 0 && run.rounds_lost == 0);
+    CHECK(run.history_count == 0 && run.history_forgotten == 0 && run.offer_count == 0 && run.owed_count == 0);
+    CHECK(!run.times_used[STS_ACTION_REROLL] && run.pinned.copies == 0 && run.offer_frames == 0);
+    CHECK(run.restarts == 4 && run.seed == drafted.seed && strcmp(run.seed_word, drafted.seed_word) == 0);
+    CHECK(run.drafted && sts_run_validate(&run, &g_db, &settings) == STS_RUN_OK);
+    drafted.restarts = 4;
+    CHECK(runs_equal(&run, &drafted));
+    /* The same results bring the same offers. */
+    replay = drafted;
+    CHECK(begin_reward(&run, &g_db, &settings, 1, &out) == STS_RUN_OK);
+    CHECK(begin_reward(&replay, &g_db, &settings, 1, &out) == STS_RUN_OK && runs_equal(&run, &replay));
 
-    /* An offer still on screen when the next set begins: the question waits until it is taken. */
-    ready_run(&run, &settings, 6, 203);
-    CHECK(begin_reward(&run, &g_db, &settings, 1, &out) == STS_RUN_OK && out == STS_REWARD_OFFERS);
-    CHECK(sts_run_leave_set(&run, NULL, 0) && !sts_run_asks_end(&run, &settings));
-    memset(&result, 0, sizeof result);
-    result.won = 1;
-    result.rounds_won = 2;
-    result.against.online = 1;
-    CHECK(sts_run_begin_reward(&run, &g_db, &settings, &result, &out) == STS_RUN_OK && out == STS_REWARD_OFFERS);
-    CHECK(sts_run_reward_pick(&run, &g_db, &settings, 0, NULL) == STS_RUN_OK && run.phase == STS_PHASE_ENDING);
-    CHECK(run.matches_played == 2 && run.owed_count == 1 && sts_run_validate(&run, &g_db, &settings) == STS_RUN_OK);
+    /* From a finished run too. */
+    other.phase = STS_PHASE_FINISHED;
+    other.offer_count = 0;
+    other.owed_count = 0;
+    CHECK(sts_run_start_over(&other, &settings) == STS_RUN_OK && other.phase == STS_PHASE_READY);
 
-    /* Two sets lost: sets won and tied do not count, and the set being played does only while behind. */
-    settings.run_ends_count = STS_RUN_COUNTS_LOST;
-    settings.run_ends_after = 2;
-    ready_run(&run, &settings, 6, 204);
-    play_set_match(&run, &settings, 0, 1, "A");
-    CHECK(!asks_on_leaving(&run, &settings));
-    play_set_match(&run, &settings, 1, 1, "B");
-    play_set_match(&run, &settings, 1, 1, "C");
-    play_set_match(&run, &settings, 0, 1, "C");
-    play_set_match(&run, &settings, 1, 1, "D");
-    CHECK(sets_are(&run, 3, 1, 1, 1, 1) && !asks_on_leaving(&run, &settings));
-    play_set_match(&run, &settings, 0, 1, "D");
-    CHECK(!asks_on_leaving(&run, &settings));
-    play_set_match(&run, &settings, 0, 1, "D");
-    CHECK(asks_on_leaving(&run, &settings) && sts_run_progress(&run, &settings) == 1);
-    settings.run_ends_count = STS_RUN_COUNTS_WON;
-    CHECK(!asks_on_leaving(&run, &settings));
-
-    /* New rules count the sets already over, and end a run past its number. A run asked about its last set
-     * goes on under rules where it is not. */
-    settings.run_ends = STS_RUN_ENDS_NEVER;
-    ready_run(&run, &settings, 6, 205);
-    play_set_match(&run, &settings, 1, 1, "A");
-    play_set_match(&run, &settings, 1, 1, "B");
-    play_set_match(&run, &settings, 1, 1, "C");
-    settings.run_ends = STS_RUN_ENDS_SETS;
-    settings.run_ends_count = STS_RUN_COUNTS_ALL;
-    settings.run_ends_after = 3;
-    other = run;
-    CHECK(sts_run_adopt_rules(&other, &g_db, &settings) == STS_RUN_OK && other.phase == STS_PHASE_READY);
-    CHECK(asks_on_leaving(&other, &settings));
-    sts_run_leave_set(&other, NULL, 0);
-    CHECK(sts_run_asks_end(&other, &settings));
-    settings.run_ends_after = 4;
-    CHECK(sts_run_adopt_rules(&other, &g_db, &settings) == STS_RUN_OK && other.phase == STS_PHASE_READY);
-    settings.run_ends_after = 2;
-    CHECK(sts_run_adopt_rules(&run, &g_db, &settings) == STS_RUN_OK && run.phase == STS_PHASE_FINISHED);
+    /* A run saved before format 8 has nothing to go back to. */
+    other = drafted;
+    other.drafted = 0;
+    CHECK(sts_run_start_over(&other, &settings) == STS_RUN_WRONG_PHASE);
+    /* Nor does one whose drafted deck the rules now refuse, which stays as it was. */
+    strict = settings;
+    strict.rules.copy_limit = 1;
+    other = drafted;
+    other.drafted_deck.ids[1] = other.drafted_deck.ids[0];
+    CHECK(sts_run_start_over(&other, &strict) == STS_RUN_ILLEGAL && other.phase == STS_PHASE_READY);
+    /* A drafted deck in the draft, or with another character's cards, is illegal. */
+    other = drafted;
+    other.phase = STS_PHASE_DRAFT;
+    CHECK(sts_run_validate(&other, &g_db, &settings) == STS_RUN_ILLEGAL);
+    other = drafted;
+    other.drafted_deck.ids[0] = 0xFFFF;
+    CHECK(sts_run_validate(&other, &g_db, &settings) == STS_RUN_ILLEGAL);
 }
 
 static int same_cards(const sts_deck *first, const sts_deck *second) {
@@ -1843,10 +1569,8 @@ void test_run_save(void) {
     test_set_seed();
     test_seed_word();
 
-    test_run_ends_after_matches();
-    test_run_ends_after_wins_or_losses();
-    test_sets();
-    test_run_ends_after_sets();
+    test_run_goes_on();
+    test_start_over();
     test_deck_after();
 
     test_history();
@@ -1997,14 +1721,6 @@ static void test_skip(void) {
     CHECK(run.phase == STS_PHASE_REWARD && run.owed_count == 0 && run.offer_count == 3);
     CHECK(!run.history[0].pending && run.history[1].pending);
     CHECK(!sts_run_can_use_action(&run, &settings, STS_ACTION_SKIP, 0));
-
-    /* So does the question at the end of the run. */
-    CHECK(parse_ini(RANDOM_REMOVAL "[run]\nends=matches\nends_count=all\nends_after=2\n", &settings, &line)
-          == STS_SETTINGS_OK);
-    run_with_offers(&run, &settings, 4, 23);
-    CHECK(begin_reward(&run, &g_db, &settings, 1, &out) == STS_RUN_OK && run.owed_count == 1);
-    CHECK(sts_run_use_action(&run, &g_db, &settings, STS_ACTION_SKIP, 0) == STS_RUN_OK);
-    CHECK(run.phase == STS_PHASE_ENDING && sts_run_validate(&run, &g_db, &settings) == STS_RUN_OK);
 }
 
 /* Deck manipulation is a setting: once per run by default, or never. */

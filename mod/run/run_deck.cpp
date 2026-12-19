@@ -471,7 +471,6 @@ static void resume_active_run() {
         }
         if (status == STS_RUN_OK && g_run.phase != STS_PHASE_DRAFT) {
             activate_run_deck();
-            match_check_set(g_player);
             /* An offer left on screen when the game closed comes straight back. */
             if (g_active && g_run.phase == STS_PHASE_REWARD)
                 match_owe_waiting_reward(g_player);

@@ -343,28 +343,12 @@ from after the draft (20) is mod-only and not yet placed: it needs none of these
    typed in like the seed or stepped. Matches count, not rounds. The run keeps totals of matches
    won and rounds, since a run ending after wins or losses can outlast its history of 100; the
    score screen uses them.
-   Built (2026-12-17, not yet played in game): ending after sets, and the setting split in three: `ends`
-   (endless, matches, sets), `ends_count` (all, won, lost) and `ends_after`. By decision a set has no
-   length: it is the matches against one opponent until they disconnect, and the player is asked before
-   the last one ends the run (`design.md`, Sets). Endless stays the default. To check in game: that the
-   title sees each kind of disconnect, reconnecting by both the network menu and InGameHostlist, the
-   opponent's name on both sides, and the settings rows and new screen in both languages.
-   Changed (2026-12-19, not yet played in game): by decision, the end of a run asks "Is this the end of the
-   run?" for matches and sets alike. Yes ends it; no makes that run alone endless. In exchange, a run with
-   a match played can be ended by hand from the character menu or the deck screen, which shows its score
-   (`design.md`, The end of a run). Then (2026-12-19): disconnecting between matches ends a set; during a
-   match it does not, unless a player quit (closed the game or pressed Esc). The game sends QUIT however a
-   player leaves (tested: Esc, Alt+F4, the X, Task Manager), so the mod notices a quit itself and tells the
-   opponent's mod. "Decide later" and the 10-minute reconnect window are gone. The default became 2 sets
-   lost, for the Waunament. To check in game: closing the window mid-match is logged "quitting the ..." on
-   that side and "the ... quit" on the other, and Task Manager mid-match keeps the set going.
-   Open: a fifth way, a tournament ("Waunament"). Ending after 2 sets lost now covers most of it; what
-   follows is what was thought before sets were built, where they differ. Events follow a strict format, usually double
+   Open: a fifth way, a tournament ("Waunament"). Events follow a strict format, usually double
    elimination, first to 2, with grand finals first to 3 and a bracket reset first to 2. The run
    would count sets rather than matches, and end after 2 lost sets. To be designed before building.
    Thinking so far (2026-11-30):
-   - A set is the matches against one opponent, known by their profile name (`profile1name`; the
-     run's save keeps it for the set being played, while the history has only the character). It is decided once either player has won 2 matches (3 in grand
+   - A set is the matches against one opponent, known by their profile name (`profile1name`, which
+     the history already keeps). It is decided once either player has won 2 matches (3 in grand
      finals), and the next match against that name starts a new set, so meeting twice (winners,
      then losers) needs nothing more. A match that drops part way has no result and already does
      not count, so a set's score stays right.
@@ -386,6 +370,12 @@ from after the draft (20) is mod-only and not yet placed: it needs none of these
    - Open: event formats differ.
    Showing the opponent's full deck (the old "opponent deck display" setting) may pair with the end
    of a run.
+   Changed (2026-12-19, by the developer's decision on PR 9): runs no longer end on their own. "Run ends"
+   is removed, and the tournament end above (by sets, built on a branch) is dropped: an automatic end
+   raised more cases than it was worth. The player ends a run instead: End run on the F7 menu and Start
+   over on the deck screen both show the score screen first, if a match was played. End run then deletes
+   the run; Start over takes it back to the deck it drafted, with the same seed (save format 8), or a new
+   draft for an older save (`design.md`, Ending and starting over).
 13. (done, for v0.2) Screen background: every mod screen draws over something not meant for it
    (the stopped battle scene after a match, so plain black; the title menu before one, showing
    through the text). Now every screen draws the deck editor's gear background

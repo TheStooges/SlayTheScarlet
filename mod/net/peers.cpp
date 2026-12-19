@@ -17,10 +17,6 @@
  * players, GAME_MATCH's match byte does not count up (seen as 229 and 36 in every match), so a change
  * is for the next match after it arrives.
  *
- * Quitting (after 0.9.2): the kind alone, sent by a player to their opponent just before the game's QUIT
- * when the player chose to go (closed the game, or pressed Esc), rather than the connection dropping, which
- * sends QUIT too. A match cut off by it ends its set. An older version ignores it.
- *
  * Changes are acknowledged hop by hop, as the game does with GAME_MATCH: sent once to each peer with
  * the mod, sent again only while that peer has not acknowledged it, at a growing gap, and no more once
  * a GAME_MATCH goes by (the next match is starting, and its decks carry the change). A change is passed
@@ -59,10 +55,6 @@
 #define CHANGE_FIRST_GAP_MS 500
 #define CHANGE_MAX_GAP_MS 4000
 #define CHANGE_MAX_SENDS 12
-#define KIND_QUITTING 4
-#define QUITTING_LENGTH 6
-/* A QUIT sent this soon after the player closed the game or pressed Esc is the player quitting. */
-#define QUITTING_MS 2000
 
 /* Hellos go out with the game's own packets to that peer, at most this often, and stop after this many
  * without an answer: that peer does not have the mod. Its own hello still gets an answer later. */
@@ -111,10 +103,6 @@ static volatile LONG g_own_rules_hash = 0;
 static volatile LONG g_own_seed_hash = 0;
 /* A hash of this DLL's file, made once when the hooks go in. */
 static uint32_t g_own_build_hash = 0;
-/* When the player last chose to go, set by the game's thread; and whether this player or their opponent
- * quit the last connection. */
-static volatile LONG g_quitting_at = 0;
-static volatile LONG g_quit = 0;
 
 /* The latest change of each side's deck still being delivered, and how far each peer has got with it. */
 typedef struct {
@@ -135,7 +123,6 @@ static int g_seen[2];
 static int g_seen_serial[2];
 
 static void on_change(const peer *from, const unsigned char *packet, int len);
-static peer_relation opponent_relation();
 static void on_change_ack(const peer *from, const unsigned char *packet, int len);
 static int is_game_match(const unsigned char *packet, int len);
 static void stop_changes();
@@ -335,29 +322,6 @@ void peers_install(int send_nothing, void *original_sendto) {
     slog("peers: version %s, build %08x", STS_MOD_VERSION, (unsigned)g_own_build_hash);
 }
 
-void peers_note_quitting() {
-    InterlockedExchange(&g_quitting_at, (LONG)GetTickCount());
-}
-
-int peers_take_quit() {
-    return (int)InterlockedExchange(&g_quit, 0);
-}
-
-/* The game is leaving this peer. If it is the opponent and the player just chose to go, they quit: the
- * opponent's mod is told so first. Call with the lock held. */
-static void leave_opponent(peer *known, DWORD now) {
-    unsigned char packet[QUITTING_LENGTH];
-
-    if (known->relation != opponent_relation() || now - (DWORD)g_quitting_at > QUITTING_MS)
-        return;
-    InterlockedExchange(&g_quit, 1);
-    slog("peers: quitting the %s", relation_name(known->relation));
-    if (!known->heard_from || !known->same_protocol || g_send_nothing)
-        return;
-    write_header(packet, KIND_QUITTING);
-    g_send(known->socket_handle, (const char *)packet, QUITTING_LENGTH, 0, known->address, known->address_length);
-}
-
 void peers_on_send(UINT_PTR socket_handle, const unsigned char *packet, int len, const void *to, int tolen) {
     DWORD now = GetTickCount();
     peer *known;
@@ -377,7 +341,6 @@ void peers_on_send(UINT_PTR socket_handle, const unsigned char *packet, int len,
         else if (type == SokuLib::CLIENT_GAME)
             known->relation = PEER_PARENT;
         if (type == SokuLib::QUIT) {
-            leave_opponent(known, now);
             forget_peer(known, "was left");
         } else {
             maybe_announce(known);
@@ -425,12 +388,6 @@ static void on_hello(UINT_PTR socket_handle, peer *from, const unsigned char *pa
         send_hello(from);
 }
 
-/* Only players send it, and only to their opponent; it may come after the QUIT, when the peer is new. */
-static void on_quitting(const peer *from) {
-    InterlockedExchange(&g_quit, 1);
-    slog("peers: the %s quit", relation_name(from->relation));
-}
-
 int peers_on_receive(UINT_PTR socket_handle, const unsigned char *packet, int len, const void *from, int fromlen) {
     DWORD now = GetTickCount();
     peer *known;
@@ -459,8 +416,6 @@ int peers_on_receive(UINT_PTR socket_handle, const unsigned char *packet, int le
             on_change(known, packet, len);
         else if (own && packet[5] == KIND_CHANGE_ACK)
             on_change_ack(known, packet, len);
-        else if (own && packet[5] == KIND_QUITTING && opponent_relation() != PEER_UNKNOWN)
-            on_quitting(known);
         else
             maybe_announce(known);
     }

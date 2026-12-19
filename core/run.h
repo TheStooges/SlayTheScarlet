@@ -19,23 +19,14 @@ typedef enum {
     STS_PHASE_DRAFT,    /* building the starting deck; offers are waiting */
     STS_PHASE_READY,    /* the deck is legal and can be played */
     STS_PHASE_REWARD,   /* a match ended and offers are waiting */
-    STS_PHASE_FINISHED, /* the run is over: its deck can be viewed but not played */
-    /* Its rules say it is over (run_ends): the player is asked whether it is, before anything else. Its last
-     * match's reward is owed, for if it goes on. */
-    STS_PHASE_ENDING
+    /* The run is over: its deck can be viewed but not played. Only the score screen of a run being ended
+     * or started over uses it now, and saves from before [run] ends was removed. */
+    STS_PHASE_FINISHED
 } sts_run_phase;
 
 /* Matches whose reward waits behind an offer still on screen, as after a disconnect during an
  * offer and a reconnect without taking it. */
 #define STS_RUN_OWED_MAX 32
-
-/* Who a match was against, to tell one set from the next. */
-#define STS_OPPONENT_NAME_SIZE 32
-
-typedef struct {
-    int online;                          /* only online can a set be picked up again after the players part */
-    char name[STS_OPPONENT_NAME_SIZE];   /* their profile's name, taken on trust; empty for the computer */
-} sts_opponent;
 
 /* How a match went, from this player's side. */
 typedef struct {
@@ -46,7 +37,6 @@ typedef struct {
     /* Picks the rarity of the reward's offers. The mod makes one per match, the same for both its
      * players: online from the match's seed (sts_match_tier_roll), so both machines agree. */
     uint32_t tier_roll;
-    sts_opponent against;
 } sts_match_result;
 
 /* A match's tier roll from the seed its GAME_MATCH carries, which both machines have. */
@@ -66,8 +56,8 @@ typedef enum {
 /* The most cards one reward can bring in or take out. */
 #define STS_RUN_CHANGE_MAX 8
 
-/* The most matches a run remembers, at least the most a run can end after. A longer run forgets its
- * oldest; its totals (matches_won, rounds_won, rounds_lost) still count every match. */
+/* The most matches a run remembers. A longer run forgets its oldest; its totals (matches_won, rounds_won,
+ * rounds_lost) still count every match. */
 #define STS_RUN_HISTORY_MAX 100
 
 /* One match of a run and what its reward changed. */
@@ -83,21 +73,6 @@ typedef struct {
     uint16_t removed[STS_RUN_CHANGE_MAX];
 } sts_match_record;
 
-/* How the set being played stands. */
-typedef enum {
-    STS_SET_PLAYING,   /* the players are still connected, as far as is known (or there is no set) */
-    STS_SET_LEFT,      /* they parted between matches, or a player quit during one: it is over */
-    STS_SET_CUT_OFF    /* the connection dropped during a match: it goes on when they meet again */
-} sts_set_status;
-
-/* The set being played: the matches against one opponent until the players disconnect, at least one. */
-typedef struct {
-    int matches;   /* 0 for no set */
-    int won;
-    sts_opponent against;
-    sts_set_status status;
-} sts_set;
-
 typedef struct {
     uint32_t settings_hash;
     int character;
@@ -107,20 +82,11 @@ typedef struct {
     int matches_won;        /* of matches_played */
     int rounds_won;         /* over every match played, for the score */
     int rounds_lost;
-    /* The player chose to go on when asked whether the run was over: its rules no longer end it. Not part of
-     * its rules, so it still follows them in every other way. */
-    int endless;
-    /* Sets that are over. A tied one is neither won nor lost. Kept whatever the settings, so a run can
-     * take on rules that count them. */
-    int sets_played;
-    int sets_won;
-    int sets_lost;
-    sts_set set;            /* the one being played */
     sts_rng rng;
     sts_deck deck;
     sts_offer offers[STS_OFFER_MAX];
     int offer_count;
-    /* Oldest first: whether each owed match was won. Only non-empty in REWARD and ENDING. */
+    /* Oldest first: whether each owed match was won. Only non-empty in REWARD. */
     uint8_t owed_won[STS_RUN_OWED_MAX];
     uint32_t owed_roll[STS_RUN_OWED_MAX];   /* and each one's tier roll */
     int owed_count;
@@ -146,6 +112,11 @@ typedef struct {
     sts_offer rolled[STS_OFFER_MAX];
     int rolled_count;
     int rolled_pick;
+    /* The deck and random state the draft ended with, which starting over goes back to. drafted is 0 in
+     * the draft, and for a run saved before format 8. */
+    int drafted;
+    sts_deck drafted_deck;
+    sts_rng drafted_rng;
 } sts_run;
 
 typedef enum {
@@ -174,6 +145,12 @@ const char *sts_run_status_str(sts_run_status status);
 sts_run_status sts_run_start(sts_run *run, const sts_card_db *db, const sts_settings *settings,
                              int character, uint64_t random_bits);
 
+/* Takes the run back to where its draft ended: that deck and random state, READY, with no match played,
+ * no reward waiting and no action used. The same results then bring the same offers. Its seed, rules and
+ * restarts stay. Returns STS_RUN_WRONG_PHASE, changing nothing, if the run has no end of draft to go back
+ * to (in the draft, or saved before format 8), or STS_RUN_ILLEGAL if that deck breaks the rules now. */
+sts_run_status sts_run_start_over(sts_run *run, const sts_settings *settings);
+
 /* Returns NULL if every character can use every card of their starter, or a message naming the
  * first one who cannot. sts_settings_validate checks the starter's size and copies. */
 const char *sts_run_check_starters(const sts_card_db *db, const sts_settings *settings);
@@ -187,26 +164,15 @@ sts_run_status sts_run_draft_pick(sts_run *run, const sts_card_db *db, const sts
 typedef enum {
     STS_REWARD_NONE,    /* no change to the deck; still READY */
     STS_REWARD_AUTO,    /* nothing to choose (offer_pick and replacement random): the deck has changed; still READY */
-    STS_REWARD_OFFERS,  /* offers are waiting; call sts_run_reward_pick */
-    STS_REWARD_ASK_END  /* that match is where the run ends (settings run_ends): the run is ENDING */
+    STS_REWARD_OFFERS   /* offers are waiting; call sts_run_reward_pick */
 } sts_reward_outcome;
 
-/* Call once when a match ends, from READY or REWARD. The match joins the history and the totals, and goes
- * on with the set being played or, if that set is over, starts a new one. From REWARD the offers on screen
- * stay, the match's reward is owed until they are taken, and *outcome is OFFERS. When the reward of the
- * match where the run ends comes up (at once, or once the offers before it are taken), the run is ENDING
- * instead, with that reward owed: the player is asked (sts_run_end, sts_run_go_on). For a run that ends
- * after sets that is the first match after the last set, when that set's connection dropped during a match
- * and the next match was against someone else.
- * Returns STS_RUN_WRONG_PHASE from DRAFT, ENDING or FINISHED, after the match where the run ends, or when
- * STS_RUN_OWED_MAX rewards are already owed, leaving *outcome as NONE and the run as it was. */
+/* Call once when a match ends, from READY or REWARD. The match joins the history and the totals. From
+ * REWARD the offers on screen stay, the match's reward is owed until they are taken, and *outcome is
+ * OFFERS. Returns STS_RUN_WRONG_PHASE from DRAFT or FINISHED, or when STS_RUN_OWED_MAX rewards are
+ * already owed, leaving *outcome as NONE and the run as it was. */
 sts_run_status sts_run_begin_reward(sts_run *run, const sts_card_db *db, const sts_settings *settings,
                                     const sts_match_result *result, sts_reward_outcome *outcome);
-
-/* How far the run has come towards its end: the matches or sets that count (as settings run_ends and
- * run_ends_count say; every match for an endless run). Matches count up to and including the one whose
- * reward is on screen or came last, and not those owed after it; sets count once they are over. */
-int sts_run_progress(const sts_run *run, const sts_settings *settings);
 
 /* 1 if the action can be used now, on offer `index` (REROLL and SKIP are about them all and ignore it):
  * offers wait after a match for the player to choose from (not offer_pick random), the rules allow it
@@ -216,42 +182,14 @@ int sts_run_can_use_action(const sts_run *run, const sts_settings *settings, sts
 
 /* Uses it. New offers keep the tier and the total of copies of the ones they replace, so what the
  * match gave its two players stays the same, and come from the run's random state. A reroll leaves
- * the pinned offer alone. SKIP ends the reward as sts_run_reward_pick does, so the run may be READY, in
- * REWARD with an owed reward's offers, or ENDING; a pinned card stays pinned. On an error nothing
+ * the pinned offer alone. SKIP ends the reward as sts_run_reward_pick does, so the run may be READY, or in
+ * REWARD with an owed reward's offers; a pinned card stays pinned. On an error nothing
  * changes. */
 sts_run_status sts_run_use_action(sts_run *run, const sts_card_db *db, const sts_settings *settings,
                                   sts_reward_action action, int index);
 
 /* Which offer on screen is the one pinned in an earlier reward, or -1. */
 int sts_run_pinned_offer(const sts_run *run);
-
-/* ---------- sets ---------- */
-
-/* The player is back where no match can follow straight on (the title screen): they and their opponent
- * have parted. Between matches the set is over, though counted only at the next match or the end of the
- * run. cut_off, if not NULL, is an online match that never finished, with only who it was against; if it
- * belonged to the set being played, that set goes on, unless quit says a player chose to leave it (closed
- * the game, or pressed Esc). Returns 1 if the set changed, so the run needs saving. */
-int sts_run_leave_set(sts_run *run, const sts_match_result *cut_off, int quit);
-
-/* ---------- the end of a run ---------- */
-
-/* 1 if the player is to be asked whether the run is over: it is ENDING, or it is READY, the set being played
- * is over (LEFT), and that set is the run's last (the run ends after sets, and this one makes up the
- * number), so the run becomes ENDING. */
-int sts_run_asks_end(sts_run *run, const sts_settings *settings);
-
-/* 1 if the question is about the set left, rather than a match where the run ends. */
-int sts_run_asks_about_set(const sts_run *run);
-
-/* The answers. Yes: the run is FINISHED, its set counted, giving up any offers still waiting or owed. No:
- * the run is endless from now on, and the owed rewards come up, its last match's first. */
-void sts_run_end(sts_run *run, const sts_settings *settings);
-void sts_run_go_on(sts_run *run, const sts_card_db *db, const sts_settings *settings);
-
-/* 1 if the player can end the run by hand, which shows its score: it is not finished, and at least one
- * match was played. Ending it is sts_run_end. */
-int sts_run_has_results(const sts_run *run);
 
 /* What a REPLACE removes. Only the field matching settings.reward.replace is read. */
 typedef struct {
@@ -261,7 +199,7 @@ typedef struct {
 } sts_replace_choice;
 
 /* Takes offer `index` and returns to READY, or starts the oldest owed reward, which may leave the run in
- * REWARD with new offers, or ENDING if its match is where the run ends. Owed rewards that give no offer are used
+ * REWARD with new offers. Owed rewards that give no offer are used
  * up on the way (an automatic change, with nothing to choose, is made then). On any error nothing
  * changes and the offers stay, so the screen can simply ask again. choice may be NULL unless the mode
  * needs it. */
@@ -306,10 +244,8 @@ sts_run_status sts_run_validate(const sts_run *run, const sts_card_db *db, const
 
 /* Moves a run made under other rules onto these. Returns STS_RUN_ILLEGAL, changing nothing, if
  * its deck breaks them. Offers on screen are kept if still possible, so editing the settings is
- * not a free reroll; otherwise they are rolled again, which may end a reward or a draft. Rules under
- * which the run has already ended (run_ends) finish it, unless the player chose to go on. An ENDING run
- * stays ENDING if the run ends under them too, or else goes on with its owed rewards. A finished run stays
- * finished. */
+ * not a free reroll; otherwise they are rolled again, which may end a reward or a draft. A finished run
+ * stays finished. */
 sts_run_status sts_run_adopt_rules(sts_run *run, const sts_card_db *db, const sts_settings *settings);
 
 /* 1 if the run knows the rules it was made under and they still give its fingerprint, so putting

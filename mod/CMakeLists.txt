@@ -31,7 +31,6 @@ add_library(SlayTheScarlet MODULE
   screens/animations.cpp
   screens/changes_screen.cpp
   screens/choose_screen.cpp
-  screens/end_screen.cpp
   screens/gallery.cpp
   screens/history.cpp
   screens/offer_effects.cpp

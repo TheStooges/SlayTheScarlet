@@ -360,10 +360,6 @@ void share_profile_name(int side, char *name, size_t size) {
     }
 }
 
-void share_opponent_name(char *name, size_t size) {
-    share_profile_name(1 - share_own_side(), name, size);
-}
-
 int share_own_change(int *character, sts_deck *added, sts_deck *removed) {
     int side;
     int match;

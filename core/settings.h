@@ -24,29 +24,6 @@
 #define STS_TIME_LIMIT_DEFAULT 0   /* no limit */
 #define STS_TIME_LIMIT_ON 30
 
-/* When a run ends: never, or after a number of matches or sets. Matches count, not rounds, and the match
- * that ends the run gives no offer, as its card would never be played. A set is the matches against one
- * opponent until the players disconnect, so its last match is only known afterwards: that one does give
- * an offer, and the player says whether the set was over before the run ends (see run.h). */
-typedef enum {
-    STS_RUN_ENDS_NEVER,
-    STS_RUN_ENDS_MATCHES,
-    STS_RUN_ENDS_SETS
-} sts_run_ends;
-
-/* Which of those matches or sets count. A run that counts every match keeps them all in its history
- * (STS_RUN_HISTORY_MAX); any other may play more and keep only the latest. A tied set is neither won nor
- * lost. */
-typedef enum {
-    STS_RUN_COUNTS_ALL,
-    STS_RUN_COUNTS_WON,
-    STS_RUN_COUNTS_LOST
-} sts_run_counts;
-
-/* How many matches or sets a run can end after, and the default. */
-#define STS_RUN_ENDS_AFTER_MAX 20
-#define STS_RUN_ENDS_AFTER_DEFAULT 2
-
 /* When this player gets a card offer, from their own result alone. Each player's mod applies it
  * by itself, so nothing is exchanged with the opponent. With no offer the deck stays unchanged. */
 typedef enum {
@@ -106,12 +83,6 @@ typedef struct {
      * rule change rather than being a rule, so it is not part of the fingerprint. */
     int allow_rule_changes;
     int run_deck;   /* the deck slot a run deck takes over while in use: 1 to 4 (green, red, blue, yellow) */
-    /* When a run ends, which matches or sets count towards it, and after how many (1 to
-     * STS_RUN_ENDS_AFTER_MAX). The last two are not used, and not part of the fingerprint, while the run
-     * never ends. */
-    sts_run_ends run_ends;
-    sts_run_counts run_ends_count;
-    int run_ends_after;
     /* A set seed for events, or empty for a random one. With one, every run of a character starts from
      * the same random state, so the draft is the same for everyone, and on starting over. Capitals
      * and small letters differ. */
@@ -199,7 +170,6 @@ typedef enum {
     STS_PROBLEM_REWARD_RARITY,
     STS_PROBLEM_REWARD_SIZE,        /* add or remove with a fixed deck size */
     STS_PROBLEM_RANDOM_CHANCE,      /* random_chance above 100 */
-    STS_PROBLEM_RUN_ENDS_AFTER,     /* ends_after outside 1 to STS_RUN_ENDS_AFTER_MAX, for a run that ends */
     STS_PROBLEM_TIME_LIMIT,         /* time_limit above STS_TIME_LIMIT_MAX */
     STS_PROBLEM_RUN_DECK            /* deck not from 1 to 4 */
 } sts_settings_problem;

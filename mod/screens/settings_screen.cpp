@@ -164,26 +164,6 @@ static int build_menu_rows(int menu, settings_row *rows) {
         add_value_help(row, "", tr("Off: each draft is random."));
         add_help_line(row, tr("A set seed fixes the draft and rewards."));
         add_help_line(row, tr("Accepts letters, digits, hyphens, and underscores."));
-        row = add_row("run", "ends", tr("Run ends"), NULL);
-        add_value_help(row, "endless", tr("Endless: the run goes on until you start over."));
-        add_value_help(row, "matches", tr("After matches: the run ends after a chosen number of matches."));
-        add_value_help(row, "matches", tr("At the last match, you are asked whether the run is over."));
-        add_value_help(row, "sets", tr("After sets: the run ends after a chosen number of sets."));
-        add_value_help(row, "sets", tr("A set is every match against one opponent until you disconnect."));
-        add_value_help(row, "sets", tr("If the connection drops during a match, the set goes on."));
-        add_value_help(row, "sets", tr("After the last set, you are asked whether the run is over."));
-        if (g_settings_edit.run_ends != STS_RUN_ENDS_NEVER) {
-            int sets = g_settings_edit.run_ends == STS_RUN_ENDS_SETS;
-
-            row = add_row("run", "ends_count", sets ? tr("Which sets count") : tr("Which matches count"), NULL);
-            add_value_help(row, "all", sets ? tr("All: every set counts, ties too.") : tr("All: every match counts."));
-            add_value_help(row, "won", sets ? tr("Won: only sets where you won more matches than you lost.")
-                                            : tr("Won: only matches you won."));
-            add_value_help(row, "lost", sets ? tr("Lost: only sets where you lost more matches than you won.")
-                                             : tr("Lost: only matches you lost."));
-            row = add_row("run", "ends_after", sets ? tr("Number of sets") : tr("Number of matches"), NULL);
-            add_help_line(row, sets ? tr("From 1 to 20.") : tr("From 1 to 20. Counts matches, not rounds."));
-        }
         row = add_row("run", "deck", tr("Deck slot"),
                       tr("Which of the character's four decks the mod's deck replaces while in use."));
         add_help_line(row, tr("Your own deck stays safe in your profile and comes back afterwards."));
@@ -261,10 +241,8 @@ static const char *choice_text(const char *raw) {
     if (strcmp(raw, "once_per_run") == 0) return tr("Once per run");
     if (strcmp(raw, "endless") == 0) return tr("Endless");
     if (strcmp(raw, "matches") == 0) return tr("After matches");
-    if (strcmp(raw, "sets") == 0) return tr("After sets");
-    if (strcmp(raw, "all") == 0) return tr("All");
-    if (strcmp(raw, "won") == 0) return tr("Won");
-    if (strcmp(raw, "lost") == 0) return tr("Lost");
+    if (strcmp(raw, "wins") == 0) return tr("After wins");
+    if (strcmp(raw, "losses") == 0) return tr("After losses");
     return NULL;
 }
 
@@ -466,10 +444,6 @@ static void describe_problem(sts_settings_problem problem, const sts_settings_pr
     switch (problem) {
     case STS_PROBLEM_NONE:
         return;
-    case STS_PROBLEM_RUN_ENDS_AFTER:
-        format_bounded(out, size, tr("The number of matches or sets must be from 1 to %d."),
-                       STS_RUN_ENDS_AFTER_MAX);
-        break;
     /* The rest are about settings only code sets (sts_settings_in_file): the player cannot cause them or
      * fix them, so they only ask for a report. The log names the problem (sts_settings_validate). */
     default:
@@ -847,7 +821,7 @@ static void close_menu() {
     g_dirty = 1;
 }
 
-/* ---------- the text box, for the seed and for the number a run ends after ---------- */
+/* ---------- the text box, for the seed ---------- */
 
 /* The setting being typed, or NULL while the box is closed. */
 static const char *g_text_entry_key = NULL;
@@ -890,30 +864,21 @@ static int key_pressed(int key) {
     return pressed;
 }
 
-static int typing_number() {
-    return g_text_entry_key && strcmp(g_text_entry_key, "ends_after") == 0;
-}
-
-/* A number takes digits only, from 1 up to STS_RUN_ENDS_AFTER_MAX, with no 0 in front. */
 static void add_typed_letter(char letter) {
-    size_t length = strlen(g_text_entry);
-    int refused = length + 1 >= sizeof g_text_entry;
-
-    if (!refused && typing_number())
-        refused = letter < '0' || letter > '9' || (length == 0 && letter == '0')
-               || atoi(g_text_entry) * 10 + (letter - '0') > STS_RUN_ENDS_AFTER_MAX;
-    if (refused) {
+    if (strlen(g_text_entry) + 1 >= sizeof g_text_entry) {
         SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CANCEL);
         return;
     }
+    size_t length = strlen(g_text_entry);
+
     g_text_entry[length] = letter;
     g_text_entry[length + 1] = 0;
     SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_MOVE);
     g_dirty = 1;
 }
 
-/* Letters as typed (seeds tell capitals from small letters), digits, - and _; only digits for a
- * number. Enter keeps it, Esc leaves it as it was. A number cannot be left empty. */
+/* Letters as typed (seeds tell capitals from small letters), digits, - and _. Enter keeps it, Esc leaves
+ * it as it was. */
 void text_entry_update() {
     DWORD process = 0;
     int key;
@@ -947,10 +912,6 @@ void text_entry_update() {
         g_dirty = 1;
     }
     if (key_pressed(VK_RETURN)) {
-        if (typing_number() && !g_text_entry[0]) {
-            SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CANCEL);
-            return;
-        }
         sts_settings_set(&g_settings_edit, "run", g_text_entry_key, g_text_entry);
         g_text_entry_key = NULL;
         rebuild_rows_keeping_cursor();
@@ -970,7 +931,7 @@ static const char *settings_typed_row() {
     if (g_settings_menu < 0 || g_cursor >= g_settings_row_count || !g_settings_rows[g_cursor].key)
         return NULL;
     key = g_settings_rows[g_cursor].key;
-    return strcmp(key, "seed") == 0 || strcmp(key, "ends_after") == 0 ? key : NULL;
+    return strcmp(key, "seed") == 0 ? key : NULL;
 }
 
 void on_settings_event(screen_event event) {
@@ -1151,18 +1112,15 @@ static int add_settings_error(int help_bottom) {
     return help_bottom - (error_lines - 1) * 17;
 }
 
-/* The text box for the seed or a number, in place of the help while it is open. */
+/* The text box for the seed, in place of the help while it is open. */
 static void add_text_entry() {
-    int number = strcmp(text_entry_key(), "ends_after") == 0;
     char line[256];
 
     format_text(line, "%s_", g_text_entry);
-    add_label(number ? tr("Type a number:") : tr("Type a seed:"), small_font(), 36, SEED_BOX_Y + 8, 140, 20,
-              COLOR_WHITE);
+    add_label(tr("Type a seed:"), small_font(), 36, SEED_BOX_Y + 8, 140, 20, COLOR_WHITE);
     add_label(line, big_font(), 176, SEED_BOX_Y + 4, 420, 28, COLOR_GOLD);
-    add_label(number ? tr("From 1 to 20.")
-                     : tr("Up to 24 case-sensitive letters, digits, - and _. Empty turns the seed off."),
-              small_font(), 36, SEED_BOX_Y + 38, 580, 20, COLOR_GREY);
+    add_label(tr("Up to 24 case-sensitive letters, digits, - and _. Empty turns the seed off."), small_font(), 36,
+              SEED_BOX_Y + 38, 580, 20, COLOR_GREY);
     add_prompts(NULL, tr("Enter: done   Esc: cancel   Backspace: delete"));
 }
 

@@ -7,6 +7,12 @@ What changed in each release of Slay the Scarlet. Releases are on the
 
 ### Changed
 
+- **Runs no longer end on their own: the "Run ends" setting is gone.** End a run yourself instead.
+  End run (the F7 menu's Strong Shot twice, which used to delete the run) now shows the run's results
+  first, then deletes it. Start over (the deck screen's Strong Shot twice) shows the results too, then
+  takes the run back to the deck you drafted, with the same seed, rather than a new draft. The same
+  results then bring the same offers.
+
 - **Spiritual Strike Talisman and Divine Raiment of the Dragon Fish count as Uncommon** in offers, in
   place of Rare. Sword of Scarlet Perception and Illness Recovery Charm are Rare instead, so a Rare
   offer's system card is now A Penny Saved, Sword of Scarlet Perception or Illness Recovery Charm.
@@ -19,6 +25,10 @@ What changed in each release of Slay the Scarlet. Releases are on the
 
 - Runs from 0.9.2 carry on: the reward odds are unchanged. Both players should update, so that they
   are offered from the same rarities.
+- Use the new `settings.ini`: one with `ends` or `ends_after` under `[run]` is refused. A run from 0.9.2
+  that used Run ends shows "Rules changed".
+- A run from 0.9.2 has no drafted deck saved, so starting it over starts a new draft, as before. Runs
+  that finished under Run ends can still be viewed.
 
 ## 0.9.2 - 2026-12-14
 

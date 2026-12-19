@@ -3,15 +3,12 @@
 #include <string.h>
 #include "internal.h"
 #include "netlog.h"
-#include "peers.h"
-#include "spectator.h"
 
 /* What the last battle scene showed, kept for when the scene has gone, for each player: whether their
  * run deck was played, on which side, and against whom. */
 static int g_match_used_run_deck[RUN_PLAYERS];
 static int g_match_run_on_right[RUN_PLAYERS];
 static int g_match_opponent[RUN_PLAYERS] = {-1, -1};
-static sts_opponent g_match_against[RUN_PLAYERS];
 static int g_match_score_left = 0;
 static int g_match_score_right = 0;
 /* For each player: g_match_reward_due asks for the reward screen, after a new match (g_match_new) or
@@ -19,43 +16,8 @@ static int g_match_score_right = 0;
 static int g_match_reward_due[RUN_PLAYERS];
 static int g_match_new[RUN_PLAYERS];
 /* The last finished match, from each run deck's side. */
-static sts_match_result g_match_result[RUN_PLAYERS] = {{0, 0, 0, -1, 0, {}}, {0, 0, 0, -1, 0, {}}};
+static sts_match_result g_match_result[RUN_PLAYERS] = {{0, 0, 0, -1, 0}, {0, 0, 0, -1, 0}};
 static int g_match_no_offer = 0;
-/* For each player: whether the set they were playing is still to be looked at on the title, having played
- * or been at character select since, and the online match that never finished, if the last one did not. */
-static int g_set_unchecked[RUN_PLAYERS];
-static int g_match_was_cut_off[RUN_PLAYERS];
-static sts_match_result g_match_cut_off[RUN_PLAYERS];
-
-void match_check_set(int player) {
-    g_set_unchecked[player] = 1;
-}
-
-/* Away from the title, where a set may be played. */
-static void note_away_from_title() {
-    for (int player = 0; player < RUN_PLAYERS; player++)
-        g_set_unchecked[player] = 1;
-}
-
-/* Back on the title, players have left their sets: one at a time, as each may be asked about theirs, and
- * only once nothing else is on screen, such as the offer of the last match. */
-static void check_sets_left() {
-    int selected = g_player;
-
-    for (int player = 0; player < RUN_PLAYERS; player++) {
-        if (g_state != ST_CLOSED)
-            return;
-        if (!g_set_unchecked[player])
-            continue;
-        g_set_unchecked[player] = 0;
-        select_player(player);
-        /* Only player 1 plays online. */
-        leave_set(g_match_was_cut_off[player] ? &g_match_cut_off[player] : NULL, player == 0 && peers_take_quit());
-        g_match_was_cut_off[player] = 0;
-    }
-    if (g_state == ST_CLOSED)
-        select_player(selected);
-}
 
 int match_reward_due(int player) {
     return g_match_reward_due[player];
@@ -124,16 +86,8 @@ static void finish_match() {
         slog("match over for player %d: rounds won %d to %d", player + 1, left, right);
         if (left == right || (left < 2 && right < 2)) {
             slog("match was not finished, no reward");
-            /* Offline, leaving a match is the player's own choice. */
-            if (g_match_against[player].online) {
-                g_match_was_cut_off[player] = 1;
-                memset(&g_match_cut_off[player], 0, sizeof g_match_cut_off[player]);
-                g_match_cut_off[player].against = g_match_against[player];
-            }
             continue;
         }
-        g_match_was_cut_off[player] = 0;
-        result->against = g_match_against[player];
         result->rounds_won = g_match_run_on_right[player] ? right : left;
         result->rounds_lost = g_match_run_on_right[player] ? left : right;
         result->won = result->rounds_won > result->rounds_lost;
@@ -243,15 +197,11 @@ void deck_on_title_frame() {
     players_on_title_frame();
     finish_match();
     maybe_start_reward();
-    /* A reward now on screen keeps its player selected: its run is saved in their folder. */
-    if (g_state != ST_CLOSED)
-        selected = g_player;
     for (player = 0; player < RUN_PLAYERS; player++) {
         select_player(player);
         note_slot_change("title");
     }
     select_player(selected);
-    check_sets_left();
 }
 
 /* Online, only player 1's deck is kept up: player 2 never plays online. Pausing an online scene for a
@@ -260,7 +210,6 @@ void deck_on_title_frame() {
 void deck_on_net_select_frame() {
     int selected = g_player;
 
-    note_away_from_title();
     select_player(0);
     keep_run_deck_in_place("online character select");
     select_player(selected);
@@ -277,12 +226,8 @@ void deck_on_select_frame() {
         slog("character select entered, run deck %s", run_deck_character() >= 0 ? "active" : "not active");
     last_tick = now;
 
-    note_away_from_title();
     finish_match();
     maybe_start_reward();
-    /* As on the title. */
-    if (g_state != ST_CLOSED)
-        selected = g_player;
 
     /* Player 2's run deck only plays in VS Player, against player 1. */
     for (player = 0; player < RUN_PLAYERS; player++) {
@@ -292,20 +237,6 @@ void deck_on_select_frame() {
         keep_run_deck_in_place("character select");
     }
     select_player(selected);
-}
-
-/* Who each player is up against, to tell one set from the next. */
-static void note_opponents(int online, int two_players) {
-    memset(g_match_against, 0, sizeof g_match_against);
-    peers_take_quit();   /* about the connection before this one */
-    g_match_against[0].online = online;
-    if (online) {
-        share_opponent_name(g_match_against[0].name, sizeof g_match_against[0].name);
-    } else if (SokuLib::mainMode == SokuLib::BATTLE_MODE_VSPLAYER) {
-        format_text(g_match_against[0].name, "%s", player_profile_name(1));
-    }
-    if (two_players)
-        format_text(g_match_against[1].name, "%s", player_profile_name(0));
 }
 
 /* Returns 1 if this side is playing the selected player's run deck. */
@@ -333,34 +264,10 @@ static int log_battle_side(const char *name, int character, int deck_slot, SokuL
     return 0;
 }
 
-/* How many frames Esc has been held, counted by the game (docs/findings.md, Keyboard keys): 1 the frame it
- * is pressed. */
-#define ESC_HELD_FRAMES (*(volatile int *)0x8998DC)
-
-static WNDPROC g_og_window_proc = NULL;
-
-/* Closing the game (the window's X, Alt+F4) is the player choosing to go. */
-static LRESULT CALLBACK on_window_message(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
-    if (message == WM_CLOSE || message == WM_DESTROY || (message == WM_SYSCOMMAND && (wparam & 0xFFF0) == SC_CLOSE))
-        peers_note_quitting();
-    return CallWindowProcA(g_og_window_proc, window, message, wparam, lparam);
-}
-
-void watch_for_quitting() {
-    if (g_og_window_proc || !SokuLib::window)
-        return;
-    g_og_window_proc = (WNDPROC)SetWindowLongPtrA(SokuLib::window, GWLP_WNDPROC, (LONG_PTR)on_window_message);
-    slog("window messages watched over %p", (void *)g_og_window_proc);
-}
-
 void deck_on_battle_frame() {
     static DWORD last_tick = 0;
     DWORD now = GetTickCount();
 
-    /* A player quitting a match online: Esc, should it leave the connection. */
-    if (ESC_HELD_FRAMES == 1)
-        peers_note_quitting();
-    note_away_from_title();
     /* Diagnostics only, and they read game memory directly: a bad read must not end the match. */
     if (now - last_tick > 1000) {
         __try {
@@ -392,7 +299,6 @@ void deck_on_battle_frame() {
             select_player(selected);
 
             /* Only VS matches played by a person earn a reward: not practice, replays or spectating. */
-            note_opponents(host || client, two_players);
             g_match_run_on_right[0] = client;
             g_match_opponent[0] = (int)(client ? SokuLib::leftPlayerInfo.character
                                                : SokuLib::rightPlayerInfo.character);

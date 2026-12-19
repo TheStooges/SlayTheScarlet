@@ -137,17 +137,8 @@ numbering). Version 1 and 2 saves loaded with these empty at the time; they no l
 format 6). Older releases refuse a newer save as from a different version.
 
 Save format 5 adds to the `matches` line the run's totals: matches won, rounds won, and rounds lost,
-over every match, forgotten ones too. A run can end after a number of matches, of any kind, won, or lost
-(`[run] ends`, `ends_count` and `ends_after`, up to 20; matches count, not rounds), and one that counts
-only wins or losses can last longer than the history, so the end and the score screen use the totals, not the
-history. What counts towards the end is the match whose reward is on screen and those before it:
-a match owed behind it counts once its own reward comes up, and it is at that match that the player is
-asked whether the run is over (The end of a run, below). No match is taken in after the one where the run
-ends. `ends_count` and
-`ends_after` are part of the fingerprint only while the run ends, so changing them on an endless run
-changes no rules. Up to v0.9.2 `ends` was `endless`, `matches`, `wins` or `losses`: the last two still load,
-as `matches` with `ends_count` won or lost, with the fingerprint they had, and are written the new way the
-next time the settings screen saves.
+over every match, forgotten ones too. A run can last longer than the history, so the score screen
+uses the totals, not the history.
 
 Save format 6 adds, after the `seed` line, the run's `seed_word`: the set seed it was started with,
 or the random word made for it, which the deck screen shows so the draft can be played again (the
@@ -158,7 +149,37 @@ saves still load, without a word; older ones are refused.
 Save format 7 adds, after the `offer_frames` line, an `actions` line: how often the reroll, the pin, the
 ban and the skip were used, then the banned card and the pinned offer, each after a count of 0 or 1:
 `actions 1 1 1 0 1 205 1 13 0 2`. Format 6 saves still load, with none used, and format 5 as before.
-Format 7 also holds the sets (below).
+
+Save format 8 adds, after the `restarts` line, a `drafted` line: the random state and deck the draft
+ended with, for starting over (below), after a count of 0 or 1: `drafted 1 <rng as 4 hex words> 20
+<card IDs>`, or `drafted 0` in the draft. Format 5 to 7 saves still load, with nothing to start over from.
+
+## Ending and starting over (by decision, 2026-12-19, not yet played in game)
+
+Runs no longer end on their own. Ending a run after a number of matches, wins, or losses (`[run] ends`
+and `ends_after`, v0.8) is gone, and with it the plan to end runs after a number of sets: by the
+developer's decision on PR 9, an automatic end raised more cases to settle (what a set is, how players
+disconnect, whether the run is really over) than it was worth. A run ends when the player ends it:
+
+- **End run** (F7 menu, Strong Shot twice, before "delete run"): the run is deleted at once (and counted
+  as started over, as before), then its results show on the score screen, which leads back to the menu.
+  Opening the character starts a new draft.
+- **Start over** (deck screen, Strong Shot twice): the run goes back to the end of its draft
+  (`sts_run_start_over`): the drafted deck and random state, with no match, reward, action, pin or ban,
+  keeping its seed and rules, and counting one more start over. It is saved at once, then the old run's
+  results show, leading on to the run as it is now. As the random state goes back too, the same results
+  bring the same offers. A run with nothing to go back to (in its draft, or saved before format 8)
+  starts a new draft instead, as starting over did before. Rules taken on since may refuse the drafted
+  deck; then too it starts a new draft.
+
+The results are shown only for a run that has played a match. The score screen shows a copy of the run as
+it was, marked finished in memory and never saved, so closing the game there loses nothing. Its title
+still says the run is over; its last match is numbered like the others, as it gave its offer.
+
+A save from before this, finished under the old setting, still loads and shows its score, and starting it
+over starts a new draft. `[run] ends` in `settings.ini` is refused like any setting that is gone (no
+compatibility before the open beta), and in a run's saved rules it is skipped (`rule_removed`). The
+fingerprint hashes a 0 where `run_ends` was, as an endless run did, so runs from 0.9.2 carry on.
 
 ## Skip, reroll, pin and ban (built 2026-12-16; the skip 2026-12-17, not yet played in game)
 
@@ -198,68 +219,6 @@ pinned card show in theirs, small, with their rarity's outline, and their descri
 when the cursor is on them. The pinned card is taken from its slot, so the offers themselves stay three
 side by side. It is dark while it cannot be taken: on the reward it was pinned from, or when no copy
 fits the deck.
-
-Save format 7 also adds, after the `actions` line, `sets` (over, won, lost) and `set`, the one being
-played: its matches and those won, how it stands, when the players parted, whether it is online, and
-the opponent's profile name in hex; then `endless`, 1 once the player chose to go on when asked whether
-the run was over, and the phase may be `ending`. Formats 5 and 6 still load, with no sets. Sets are kept
-for every run, so a run can take on rules that count them.
-
-## Sets (2026-12-17, not yet played in game)
-
-By decision (2026-12-19), the default is a run that ends after 2 sets lost (`ends=sets`,
-`ends_count=lost`, `ends_after=2`), for the community's tournaments ("Waunament"): double elimination.
-Endless was the default before; a `settings.ini` that names `ends=endless` keeps it.
-
-By decision, a set is the matches against one opponent until the two disconnect, at least one. There is
-no set length ("first to"), so when and how they disconnect says whether the set is over. By decision
-(2026-12-19): between matches, disconnecting ends the set, however it happened. During a match, the set
-goes on, unless a player quit: closed the game (the X, Alt+F4) or pressed Esc. Esc in a match normally
-sends both players back to character select without disconnecting, and quitting a match should never
-happen in an event, so it counts as meaning it. Anything else during a match (Task Manager, a crash, the
-connection) is taken as an accident.
-
-Tested by the developer: the game sends QUIT in all of these cases, so QUIT alone cannot tell them apart.
-The mod watches the window's close messages and Esc in battle, and a QUIT sent within 2 seconds of either
-is the player quitting; it then tells the opponent's mod (`KIND_QUITTING` in peers.cpp) before the QUIT
-goes. With a vanilla opponent only this player's own quit is known, so the opponent quitting looks like a
-dropped connection. The player who quits finds their own set over when the game next starts, as a run
-resumed at start-up does not know a match was cut off.
-
-- **The last match gives its offer**, unlike a run ending after matches, as no one knows it is the last
-  until it is too late to hold the offer back. At worst its card is never played.
-- **Disconnecting** always leads to the title. Between matches, or quitting a match, the set is over. A
-  match cut off by the connection keeps the set going against the same opponent (by profile name, taken
-  on trust), however much later. Against anyone else it is a new set. A set is counted at the next match,
-  or when the run ends. Offline, a match left is the player's choice, so it never keeps the set going.
-  The 10-minute window to reconnect between matches is gone (2026-12-19).
-- **Whoever won more matches won the set.** A tie counts only under `ends_count=all`.
-- **The last set**, once over: on the title (after any offer), the player is asked whether the run is over
-  (below). Cut off, nothing is asked: the players may meet again, and the set go on.
-- **A match that starts a new set** after a last set that was cut off shows it was over: that match asks, as
-  the match where the run ends, with its own reward owed. It is in the history, but its set is not
-  counted.
-
-## The end of a run (2026-12-19, not yet played in game)
-
-By decision, a run whose rules end it asks the player "Is this the end of the run?", the same screen
-whether it ends after matches or sets: at the match where it ends, before that match's reward, or on the
-title after its last set ended. There is no "decide later": a set that may go on is not
-asked about. The run waits in a phase of its own (`ending`, saved), so closing
-the game asks again at the next start.
-
-- **Yes** ends it and shows the score, as before. The match it was asked at gives no offer.
-- **No** makes this run endless (`endless` in its save): its rules, `settings.ini` and other runs stay as
-  they are, so it is not a rule change. The match's reward then comes up. The cursor starts on No, which
-  can be undone by ending the run by hand; yes cannot.
-
-To make up for no, and on its own, **a run with a match played can be ended by hand**, which shows its
-score: Strong Shot twice on the character menu (in place of deleting it) or on the deck screen (in place
-of starting over). The score screen then deletes it or starts it over as for any finished run. A run with
-no match played (a draft, or a deck not yet used) is deleted or started over as before.
-
-If the rules change while a run asks, it goes on under rules where it would not end there, and keeps
-asking under rules where it would.
 
 ## Player 2, in local VS (built for v0.5, not yet played in game)
 

@@ -81,7 +81,6 @@ typedef enum {
     ST_SWEEP,           /* cards that left at random, shown by the cursor running over the deck */
     ST_RULES,           /* the run was made under other rules: continue or start over? */
     ST_RULES_RESTORE,   /* going back to the run's own rules: what settings.ini would change */
-    ST_ASK_END,         /* the run's rules end it here: is it over, or does it go on with no end? */
     ST_SETTINGS,        /* settings.ini as a list to change */
     ST_SETTINGS_CONFIRM,/* saving would change the rules of saved runs: save anyway? */
     ST_SCORE,           /* a finished run: its results and each match */
@@ -263,9 +262,6 @@ void match_reward_begun();
 void match_owe_waiting_reward(int player);
 /* The match earned no offer: the result menu closes without appearing. */
 void match_earned_no_offer();
-/* A player's run came back into use as the game started: the set it was left in is looked at, as on each
- * return to the title. */
-void match_check_set(int player);
 
 /* screen.cpp: what every screen shares. */
 extern screen_state g_state;
@@ -288,21 +284,19 @@ int alt_twice();
 
 /* run_screen.cpp: the run's screens (ST_DRAFT, ST_DECK, the ST_REWARD ones, ST_ROULETTE, ST_SWEEP),
  * and the reward flow after a match. */
-/* Shows g_run as its phase calls for: the draft, the deck or offers, whether it is over, or a finished run's
- * score. */
+/* Shows g_run as its phase calls for: the draft, the deck or offers, or a finished run's score. */
 void enter_phase();
-/* As enter_phase, for a run being opened: first asks whether it is over, if its last set may be. */
-void open_run();
-/* Starts a new run for this character, in place of any it has, and shows it. */
-void start_new_run(int character);
-/* The run just ended: its deck stops being used. */
-void on_run_finished();
-/* Ends g_run, which has results (sts_run_has_results), and shows its score: the player said it is over, or
- * ended it from the menu. */
-void end_run_by_hand();
-/* The run goes on after the question whether it is over: the reward of the match it was asked at comes up,
- * with the deck `before` it to show what an automatic one changed. */
-void show_owed_reward(const sts_deck *before);
+/* Starts a new run for this character, in place of any it has, and shows it. Returns 0, changing
+ * nothing, if it cannot. */
+int start_new_run(int character);
+/* What the score screen leads to: back as for any finished run (one from before [run] ends was removed), the
+ * mod menu (the run was ended), or the run (it was started over). */
+typedef enum { RESULTS_THEN_BACK, RESULTS_THEN_MENU, RESULTS_THEN_RUN } results_then;
+/* Shows the results of a run that is going away (results, copied into g_run and never saved) on the score
+ * screen, which leads on to `then`. */
+void show_results_then(sts_run *results, results_then then);
+/* The run as starting over left it, back in g_run and shown, after its old results. */
+void back_to_run_after_results();
 /* A character's run is going away (started over or deleted): one more started over under the rules
  * it was made under; its run deck stops being used, which puts the player's own deck back, and it no
  * longer waits on a rule change. */
@@ -313,8 +307,9 @@ void run_screens_from_menu();
  * its deck stop or start being used. Between the games of a set (the screens after a match) the deck
  * stays as it is but for the reward: a new draft or the player's own deck would change it far more. */
 int run_opened_from_menu();
-/* The third button on the deck or score screen: the second press ends a run with results, showing its
- * score, or else starts it over, where allowed. */
+/* The third button on the deck or score screen: the second press starts the run over, where allowed. A run
+ * with results shows them first (show_results_then), then goes back to the end of its draft, or a new draft
+ * if it cannot. */
 void start_over_on_second_press();
 /* Leaving the deck or score screen: it closes if it opened after a match, else the characters show. */
 void leave_deck_screen();
@@ -333,10 +328,6 @@ void maybe_start_reward();
 /* A match whose screen after it was skipped: its reward starts without a screen and is saved, so its
  * offers come up after the next match, as an owed reward's do. Player 1 only (online). */
 void record_skipped_reward();
-/* Back on the title: the selected player's run in use has left its set (cut_off: in the middle of this
- * match, or NULL; quit: either player chose to go, as sts_run_leave_set). If that was the run's last set,
- * or a match where the run ends was not asked about, the player is asked whether the run is over. */
-void leave_set(const sts_match_result *cut_off, int quit);
 /* On the win quote: the reward starts at once, and waits for the screen after the match to show it. */
 void begin_reward_early();
 int reward_waits_for_screen();
@@ -371,7 +362,7 @@ void add_rule_change_table(int top, int rows);
 #define RULE_TABLE_Y 107
 #define RULE_TABLE_ROW_H 19
 void open_settings();
-/* The text box for the seed and for the number a run ends after, typed into with the keyboard.
+/* The text box for the seed, typed into with the keyboard.
  * text_entry_key is the setting being typed, or NULL while the box is closed. While it is open, the
  * screen's buttons do nothing: text_entry_update reads the keys instead. */
 const char *text_entry_key();
@@ -398,7 +389,7 @@ void choose_rebuild();
 void choose_draw();
 
 /* score_screen.cpp: a finished run (ST_SCORE), and its deck at each point on the deck screen. */
-void open_score();
+void open_score(results_then then);
 /* The point of the run the deck screen shows for a finished run: a match's index in the history, -1
  * for the draft, or another value for the run's own deck. */
 int score_viewed_match();
@@ -415,12 +406,6 @@ void on_rules_event(screen_event event);
 void on_rules_restore_event(screen_event event);
 void rules_rebuild();
 void rules_draw();
-
-/* end_screen.cpp: whether g_run is over (ST_ASK_END), for a run that is ENDING. */
-void open_end_screen();
-void on_end_event(screen_event event);
-void end_rebuild();
-void end_draw();
 
 /* changes_screen.cpp: the Deck changes screens (ST_OPPONENT, ST_WATCH). opponent_tick runs each frame:
  * it waits for the opponent, and closes the screen when its time is up. */

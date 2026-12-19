@@ -13,7 +13,6 @@ static rules_option g_rules_options[RULES_OPTION_COUNT];
 static int g_rules_option_count = 0;
 static int g_rules_start_over_armed = 0;
 static int g_rules_restore_others = 0;   /* other runs that going back to this run's rules would affect */
-static int g_rules_continue_ends = 0;    /* continuing would end the run: it is past the new Run ends */
 static int g_rule_table_top = 0;         /* the first line of the rule change table in view */
 static char g_rules_problem[128];
 
@@ -39,8 +38,6 @@ void open_rules_screen() {
     trial = g_run;
     status = sts_run_adopt_rules(&trial, &g_db, &g_settings);
     can_continue = g_settings.allow_rule_changes && status == STS_RUN_OK;
-    /* A Run ends lowered below where the run is ends it as it continues; the screen warns first. */
-    g_rules_continue_ends = can_continue && trial.phase == STS_PHASE_FINISHED;
     can_restore = sts_run_rules_restorable(&g_run);
     /* Back first, where the cursor starts, so an accidental press changes nothing. */
     g_rules_option_count = 0;
@@ -70,17 +67,10 @@ static void carry_on_under_new_rules() {
     slog("run for character %d now follows the current rules", g_run.character);
     SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CONFIRM);
     save_run();
-    /* The run may already have ended under the new rules. */
-    if (g_run.phase == STS_PHASE_FINISHED) {
-        forget_rules_changed(g_run.character);
-        on_run_finished();
-        enter_phase();
-        return;
-    }
     /* The run that was in use before the rules changed goes back into use. */
     if (rules_changed_character() == g_run.character && g_run.phase != STS_PHASE_DRAFT)
         activate_run_deck();
-    open_run();
+    enter_phase();
 }
 
 /* First shows what settings.ini would change, and which other runs it would affect. */
@@ -112,7 +102,7 @@ static void go_back_to_run_rules() {
     }
     slog("run for character %d continues under its own rules again", g_run.character);
     SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CONFIRM);
-    open_run();
+    enter_phase();
 }
 
 static void start_over_from_rules() {
@@ -246,17 +236,11 @@ static void rebuild_rules() {
     for (wau = 0; wau < g_rules_option_count; wau++) {
         int pos_y = RULES_ROW_Y + wau * RULES_ROW_PITCH;
         const char *note = NULL;
-        unsigned note_color = COLOR_GREY;
 
         switch (g_rules_options[wau]) {
         case RULES_CARRY_ON:
             add_label(tr("Continue under the current rules"), big_font(), 56, pos_y, 500, 28, COLOR_WHITE);
-            if (g_rules_continue_ends) {
-                note = tr("Ends the run now: it has already reached the new end.");
-                note_color = COLOR_RED;
-            } else {
-                note = tr("Your deck and progress stay as they are.");
-            }
+            note = tr("Your deck and progress stay as they are.");
             break;
         case RULES_RESTORE:
             add_label(tr("Go back to this run's rules"), big_font(), 56, pos_y, 500, 28, COLOR_WHITE);
@@ -275,7 +259,7 @@ static void rebuild_rules() {
             break;
         }
         if (note)
-            add_label(note, small_font(), 72, pos_y + 26, 540, 20, note_color);
+            add_label(note, small_font(), 72, pos_y + 26, 540, 20, COLOR_GREY);
     }
     if (g_rules_start_over_armed)
         format_text(line, tr("Press %s again to discard this run.   %s: cancel"), BUTTON_A, BUTTON_B);
