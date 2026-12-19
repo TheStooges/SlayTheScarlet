@@ -56,7 +56,7 @@ void enter_phase() {
     if (g_run.phase == STS_PHASE_DRAFT) {
         g_state = ST_DRAFT;
     } else if (g_run.phase == STS_PHASE_FINISHED) {
-        open_score();
+        open_score(RESULTS_THEN_BACK);
     } else {
         g_state = g_run.phase == STS_PHASE_REWARD ? ST_REWARD : ST_DECK;
         /* Opening a run only looks at it. A run already in use picks up any new deck. */
@@ -163,12 +163,6 @@ static int roulette_for_rolled_pick() {
 }
 
 /* The run just ended: Deck 1 goes back to the player's own deck. */
-void on_run_finished() {
-    slog("the run for character %d is finished after %d matches", g_run.character, g_run.matches_played);
-    if (run_deck_in_use())
-        deactivate_run_deck();
-}
-
 /* The mod's screen was already open when a match ended. If it is an offer from an earlier match (a
  * disconnect left it under the game's network menu and the player reconnected from there), this
  * match's reward waits behind it, and comes up once it is taken. Anything else on screen loses it. */
@@ -225,9 +219,7 @@ void record_skipped_reward() {
     if (status != STS_RUN_OK)
         return;
     save_run();
-    if (outcome == STS_REWARD_FINISHED)
-        on_run_finished();
-    else if (outcome == STS_REWARD_AUTO)
+    if (outcome == STS_REWARD_AUTO)
         activate_run_deck();   /* nothing to choose: the deck changed, and the next match plays it */
 }
 
@@ -267,8 +259,6 @@ static int begin_match_reward() {
     if (status != STS_RUN_OK)
         return 0;
     save_run();
-    if (outcome == STS_REWARD_FINISHED)
-        on_run_finished();
     if (outcome == STS_REWARD_NONE) {
         match_earned_no_offer();
         return 0;
@@ -447,7 +437,7 @@ static void time_out_reward_at(int index) {
                                 && (g_settings.reward.replace != STS_REPLACE_CHOOSE || count < copies));
 }
 
-/* The same after any reward: the deck screen shows what changed, then the score or more offers. */
+/* The same after any reward: the deck screen shows what changed, then more offers if any are owed. */
 static void after_reward_taken(const sts_deck *before, int random_removal) {
     sweep_then then = g_run.phase == STS_PHASE_READY ? SWEEP_THEN_ENTER_PHASE : SWEEP_THEN_SHOW_DECK;
 
@@ -455,8 +445,6 @@ static void after_reward_taken(const sts_deck *before, int random_removal) {
     g_selected_count = 0;
     describe_deck_change(before);
     save_run();
-    if (g_run.phase == STS_PHASE_FINISHED)
-        on_run_finished();   /* the match owed behind this offer was the last: this change, then the score */
     if (g_run.phase == STS_PHASE_REWARD)
         slog("owed reward: new offers, %d more owed", g_run.owed_count);
     /* Cards that left at random are shown leaving first. */
@@ -584,7 +572,7 @@ void discard_run(int character) {
     forget_rules_changed(character);
 }
 
-void start_new_run(int character) {
+int start_new_run(int character) {
     LARGE_INTEGER ticks;
     sts_run_status status;
     static sts_run fresh;
@@ -595,7 +583,7 @@ void start_new_run(int character) {
     status = sts_run_start(&fresh, &g_db, &g_settings, character, (uint64_t)ticks.QuadPart);
     if (status != STS_RUN_OK) {
         set_error(tr("Could not start a run"), sts_run_status_str(status));
-        return;
+        return 0;
     }
     discard_run(character);
     g_run = fresh;
@@ -604,6 +592,7 @@ void start_new_run(int character) {
     g_run.restarts = restart_count(character, g_run.settings_hash);
     save_run();
     enter_phase();
+    return 1;
 }
 
 void run_screens_from_menu() {
@@ -614,13 +603,49 @@ int run_opened_from_menu() {
     return !g_close_after_deck;
 }
 
+/* What a run is after starting over, while the score screen shows what it was. */
+static sts_run g_run_after_results;
+
+void show_results_then(sts_run *results, results_then then) {
+    g_run = *results;
+    g_run.phase = STS_PHASE_FINISHED;   /* on screen only: it is never saved */
+    g_run.offer_count = 0;
+    g_run.owed_count = 0;
+    open_score(then);
+    g_dirty = 1;
+}
+
+void back_to_run_after_results() {
+    g_run = g_run_after_results;
+    enter_phase();
+}
+
+/* 1 if the run has a match to show on the score screen. */
+static int has_results(const sts_run *run) {
+    return run->matches_played > 0;
+}
+
+/* A new run in place of this one; a run with results shows them first (a finished one is already showing
+ * them), then the new draft. */
+static void start_over() {
+    static sts_run results;
+
+    results = g_run;
+    if (!start_new_run(g_run.character))
+        return;
+    if (results.phase != STS_PHASE_FINISHED && has_results(&results)) {
+        g_run_after_results = g_run;
+        show_results_then(&results, RESULTS_THEN_RUN);
+    }
+}
+
 void start_over_on_second_press() {
     if (!run_opened_from_menu())
         return;
     if (alt_twice()) {
         g_error[0] = 0;
         g_status[0] = 0;
-        start_new_run(g_run.character);
+        start_over();
     }
     g_dirty = 1;
 }
@@ -1210,25 +1235,9 @@ static const sts_offer *shown_offers(int *count) {
     return g_run.offers;
 }
 
-/* The match whose offer is on screen, and how far the run has come towards its end. */
+/* The match whose offer is on screen. */
 static void add_run_progress(char *line, size_t size) {
-    int match = g_run.matches_played - g_run.owed_count;
-    int progress = sts_run_progress(&g_run, &g_settings);
-
-    switch (g_settings.run_ends) {
-    case STS_RUN_ENDS_MATCHES:
-        format_bounded(line, size, tr("Match %d of %d"), match, g_settings.run_ends_after);
-        break;
-    case STS_RUN_ENDS_WINS:
-        format_bounded(line, size, tr("Match %d   Wins %d of %d"), match, progress, g_settings.run_ends_after);
-        break;
-    case STS_RUN_ENDS_LOSSES:
-        format_bounded(line, size, tr("Match %d   Losses %d of %d"), match, progress, g_settings.run_ends_after);
-        break;
-    default:
-        format_bounded(line, size, tr("Match %d"), match);
-        break;
-    }
+    format_bounded(line, size, tr("Match %d"), g_run.matches_played - g_run.owed_count);
 }
 
 /* What the offers are for, and where the run is: the match on the reward screen, the pick and the deck

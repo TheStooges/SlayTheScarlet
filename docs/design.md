@@ -137,13 +137,8 @@ numbering). Version 1 and 2 saves loaded with these empty at the time; they no l
 format 6). Older releases refuse a newer save as from a different version.
 
 Save format 5 adds to the `matches` line the run's totals: matches won, rounds won, and rounds lost,
-over every match, forgotten ones too. A run can end after a number of matches, wins, or losses
-(`[run] ends` and `ends_after`, up to 20; matches count, not rounds), and one that ends after wins
-or losses can last longer than the history, so the end and the score screen use the totals, not the
-history. What counts towards the end is the match whose reward is on screen and those before it:
-a match owed behind it counts once its own reward comes up, and it is that match which ends the run
-and gives no offer. No match is taken in after the one that ends the run. `ends_after` is part of the
-fingerprint only while the run ends, so changing it on an endless run changes no rules.
+over every match, forgotten ones too. A run can last longer than the history, so the score screen
+uses the totals, not the history.
 
 Save format 6 adds, after the `seed` line, the run's `seed_word`: the set seed it was started with,
 or the random word made for it, which the deck screen shows so the draft can be played again (the
@@ -154,6 +149,30 @@ saves still load, without a word; older ones are refused.
 Save format 7 adds, after the `offer_frames` line, an `actions` line: how often the reroll, the pin, the
 ban and the skip were used, then the banned card and the pinned offer, each after a count of 0 or 1:
 `actions 1 1 1 0 1 205 1 13 0 2`. Format 6 saves still load, with none used, and format 5 as before.
+
+## Ending and starting over (by decision, 2026-12-19, not yet played in game)
+
+Runs no longer end on their own. Ending a run after a number of matches, wins, or losses (`[run] ends`
+and `ends_after`, v0.8) is gone, and with it the plan to end runs after a number of sets: by the
+developer's decision on PR 9, an automatic end raised more cases to settle (what a set is, how players
+disconnect, whether the run is really over) than it was worth. A run ends when the player ends it:
+
+- **End run** (F7 menu, Strong Shot twice, before "delete run"): the run is deleted at once (and counted
+  as started over, as before), then its results show on the score screen, which leads back to the menu.
+  Opening the character starts a new draft.
+- **Start over** (deck screen, Strong Shot twice): a new draft replaces the run, as before, and is saved
+  at once; then the old run's results show, leading on to the new draft. Going back to the deck the draft
+  left, with the same seed, was built and then dropped by decision (2026-12-20): next to Start over it
+  would only confuse (roadmap item 20 stays an idea).
+
+The results are shown only for a run that has played a match. The score screen shows a copy of the run as
+it was, marked finished in memory and never saved, so closing the game there loses nothing. Its title
+still says the run is over; its last match is numbered like the others, as it gave its offer.
+
+A save from before this, finished under the old setting, still loads and shows its score, and can be
+started over. `[run] ends` in `settings.ini` is refused like any setting that is gone (no
+compatibility before the open beta), and in a run's saved rules it is skipped (`rule_removed`). The
+fingerprint hashes a 0 where `run_ends` was, as an endless run did, so runs from 0.9.2 carry on.
 
 ## Skip, reroll, pin and ban (built 2026-12-16; the skip 2026-12-17, not yet played in game)
 

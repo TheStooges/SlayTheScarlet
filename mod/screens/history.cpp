@@ -31,18 +31,10 @@ static void card_list(const uint16_t *ids, int count, char *out, size_t size) {
 void describe_match(const sts_run *run, int index, char *result, size_t result_size, char *change, size_t change_size) {
     const sts_match_record *record = &run->history[index];
     int number = run->history_forgotten + index + 1;
-    int final_match = run->phase == STS_PHASE_FINISHED && index == run->history_count - 1;
     char added[256];
     char removed[256];
 
-    if (final_match && record->opponent >= 0)
-        format_bounded(result, result_size,
-                       record->won ? tr("Final match: won %d-%d against %s") : tr("Final match: lost %d-%d against %s"),
-                       record->rounds_won, record->rounds_lost, character_label(record->opponent));
-    else if (final_match)
-        format_bounded(result, result_size, record->won ? tr("Final match: won %d-%d") : tr("Final match: lost %d-%d"),
-                       record->rounds_won, record->rounds_lost);
-    else if (record->opponent >= 0)
+    if (record->opponent >= 0)
         format_bounded(result, result_size,
                        record->won ? tr("Match %d: won %d-%d against %s") : tr("Match %d: lost %d-%d against %s"),
                        number, record->rounds_won, record->rounds_lost, character_label(record->opponent));
@@ -54,8 +46,6 @@ void describe_match(const sts_run *run, int index, char *result, size_t result_s
     card_list(record->removed, record->removed_count, removed, sizeof removed);
     if (record->pending)
         format_bounded(change, change_size, "%s", tr("Reward still to come"));
-    else if (final_match)
-        change[0] = 0;   /* no offer, which goes without saying */
     /* What left is shown as cards on the score screen, so the line only names what came in. */
     else if (record->added_count)
         format_bounded(change, change_size, tr("In: %s"), added);

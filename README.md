@@ -82,10 +82,10 @@ A match on another character or deck slot is a normal match: your deck is unchan
 
 Each profile has its own runs, and only one of them can be in use at a time. On the F7 menu, the button
 shown at the bottom starts or stops using the selected character's deck. The deck screen does the
-same, and lets you look through your deck or start over. The F7 menu can also delete a
-character's progress. Starting over and deleting both need two presses. The deck screen after a match
-only shows the deck: starting over and starting or stopping the deck are only on the F7 menu, so a
-run's deck stays the same between the games of a set, apart from its offers.
+same, and lets you look through your deck or start over. The F7 menu can also end a character's run.
+Starting over and ending both need two presses. The deck screen after a match only shows the deck:
+starting over and starting or stopping the deck are only on the F7 menu, so a run's deck stays the same
+between the games of a set, apart from its offers.
 
 Under the offers are four buttons, each usable once per run (the settings can turn them off): Skip
 leaves your deck as it is, Reroll swaps the offers for other cards, Pin sets one aside to take after
@@ -96,12 +96,15 @@ An offer is saved, so closing the game brings back the same cards, not new ones.
 drops during an offer, the game goes back to the title with the offer still on screen, and the
 game's network menu appears once you have taken or skipped it.
 
-Runs are endless unless they are set to end after a number of matches, wins, or losses (up to 20;
-matches count, not rounds). Then the match that ends the run gives no offer: the run ends and shows
-its score, with your wins and losses and what each match's offer changed. Choosing a match
-shows the deck as it was after it: cards it brought in are outlined in green, and the ones it took
-out are shown beside them in red. The deck slot goes back to your own deck, and the score can still
-be viewed from the F7 menu until you start that character over.
+A run goes on until you end it or start it over, and either one first shows its results, if it has
+played a match: your wins and losses and what each match's offer changed. Choosing a match shows the
+deck as it was after it: cards it brought in are outlined in green, and the ones it took out are shown
+beside them in red.
+
+- **End run** (F7 menu, Strong Shot twice): the run is deleted, and the deck slot goes back to your own
+  deck. After the results you are back on the menu; opening that character starts a new draft.
+- **Start over** (deck screen, Strong Shot twice): the run is replaced by a new draft, which comes up
+  after the results.
 
 ### Player 2
 
@@ -159,8 +162,7 @@ Open the mod's menu (Use Card or F7) and choose **Settings**, under the characte
   win, or only if you lose), whether you choose the card that comes in or it is picked at random,
   what leaves the deck (cards you choose, a type you choose, or random cards), whether you can skip,
   reroll, pin, and ban, a time limit, and which card types are offered.
-- **Runs:** a set seed, when a run ends (never, or after a number of matches, wins, or losses),
-  which deck slot is used, and whether a deck continues after a rule change.
+- **Runs:** a set seed, which deck slot is used, and whether a deck continues after a rule change.
 - **Netplay:** sharing deck changes with your opponent, showing them when spectating, and warning
   when your opponent's rules or set seed differ from yours.
 - **Display:** the effects and sounds of uncommon and rare offers (their outlines stay either way),
@@ -181,8 +183,8 @@ spell card. 12 picks fill the rest.
 made are kept and the rest are made at random. The time spent is saved, so closing the game does not give you more.
 
 **Set seed**, for events: a word such as `OCE2026`, typed with the keyboard (Enter to keep it, Esc
-to cancel; capitals count). Everyone on the same character then gets the same draft, and starting
-over gives the same draft back. The score screen shows the seed, the rules fingerprint, and how many
+to cancel; capitals count). Everyone on the same character then gets the same draft, and a new run
+gives the same draft back. The score screen shows the seed, the rules fingerprint, and how many
 times that character's run was started over, for a screenshot.
 Every run has a seed, random ones too (such as `K7Q2-MX9P`), shown on the deck screen under the
 card count. Set it as the seed to play the same draft again, with the same character and rules.

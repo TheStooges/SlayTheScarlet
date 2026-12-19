@@ -301,21 +301,29 @@ static void switch_player() {
     g_dirty = 1;
 }
 
-/* Deletes a character's run from the character menu. Opening the character afterwards starts a new
- * draft. A run in use stops first, which puts the player's own deck back. */
-static void delete_run(int character) {
+/* Ends a character's run from the character menu: it is deleted, and a run with a match played shows its
+ * results first, leading back here. Opening the character afterwards starts a new draft. A run in use
+ * stops first, which puts the player's own deck back. */
+static void end_run(int character) {
     char path[MAX_PATH + 96];
+    static sts_run results;
 
-    discard_run(character);
     run_path(path, sizeof path, character);
+    int show = sts_run_load(path, &results) == STS_RUN_OK && results.phase != STS_PHASE_FINISHED
+               && results.matches_played > 0;
+    discard_run(character);
     if (remove(path) != 0) {
         set_error(character_label(character), tr("the run could not be deleted"));
         return;
     }
-    slog("deleted the run for character %d", character);
+    slog("ended the run for character %d", character);
     g_error[0] = 0;
     g_character = character;
     scan_saves();
+    if (show) {
+        load_card_text(character);
+        show_results_then(&results, RESULTS_THEN_MENU);
+    }
 }
 
 /* The player switch: left, right and confirm change player; the buttons for runs do nothing. Returns
@@ -401,13 +409,15 @@ void on_choose_event(screen_event event) {
         g_state = ST_CLOSED;
         return;
     case EV_ALT:
-        /* Nothing to delete on a character with no run. */
+        /* Nothing to end on a character with no run. */
         if (g_data_ok && !blocking_mod() && run_file_exists(g_cursor) && alt_twice())
-            delete_run(g_cursor);
+            end_run(g_cursor);
         g_dirty = 1;
         return;
     case EV_TOGGLE:
         toggle_from_chooser(g_cursor);
+        return;
+    case EV_CARD:   /* no card to show here */
         return;
     }
     SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_MOVE);
@@ -510,14 +520,14 @@ void choose_rebuild() {
             break;
         }
         if (g_alt_armed)
-            format_text(line, tr("Press %s again to delete this character's run."), BUTTON_C);
+            format_text(line, tr("Press %s again to end this character's run and see its results."), BUTTON_C);
         else if (g_cursor == CHOOSE_PLAYER)
             format_text(line, tr("%s: close"), BUTTON_B);
         else if (g_cursor == CHOOSE_SETTINGS || g_cursor == CHOOSE_RANDOM || g_cursor == CHOOSE_GALLERY
                  || !run_file_exists(g_cursor))
             format_text(line, tr("%s: open   %s: close"), BUTTON_A, BUTTON_B);
         else
-            format_text(line, tr("%s: open   %s: close   %s twice: delete run"), BUTTON_A, BUTTON_B, BUTTON_C);
+            format_text(line, tr("%s: open   %s: close   %s twice: end run"), BUTTON_A, BUTTON_B, BUTTON_C);
         add_key_prompts(g_cursor == CHOOSE_PLAYER ? tr("Up/Down: choose   Left/Right: switch player")
                                                   : tr("Arrows: choose"),
                         line, g_alt_armed ? COLOR_RED : COLOR_GREY, toggle, COLOR_GREY);

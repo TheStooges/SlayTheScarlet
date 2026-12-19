@@ -82,10 +82,6 @@ static const named_value g_copy_odds[] = {
 static const named_value g_time_limits[] = {
     {"false", 0}, {"true", STS_TIME_LIMIT_ON}, {NULL, 0}
 };
-static const named_value g_run_ends[] = {
-    {"endless", STS_RUN_ENDS_NEVER}, {"matches", STS_RUN_ENDS_MATCHES}, {"wins", STS_RUN_ENDS_WINS},
-    {"losses", STS_RUN_ENDS_LOSSES}, {NULL, 0}
-};
 static const named_value g_bool[] = {
     {"false", 0}, {"true", 1}, {NULL, 0}
 };
@@ -182,8 +178,6 @@ void sts_settings_defaults(sts_settings *settings) {
     settings->time_limit = STS_TIME_LIMIT_DEFAULT;
     settings->allow_rule_changes = 0;
     settings->run_deck = 1;
-    settings->run_ends = STS_RUN_ENDS_NEVER;
-    settings->run_ends_after = STS_RUN_ENDS_AFTER_DEFAULT;
     settings->draft_show_deck = 1;
     settings->reward_roulette = 1;
     settings->rarity_effects = 1;
@@ -293,8 +287,6 @@ static const setting_def g_setting_defs[] = {
     BOOL_SETTING("netplay", "share_changes", USE_PREFERENCE, share_changes),
     BOOL_SETTING("netplay", "spectator_changes", USE_PREFERENCE, spectator_changes),
     BOOL_SETTING("netplay", "rule_warnings", USE_PREFERENCE, rule_warnings),
-    NAMED_SETTING("run", "ends", USE_RULE, run_ends, g_run_ends),
-    INT_SETTING("run", "ends_after", USE_RULE, run_ends_after, 1, STS_RUN_ENDS_AFTER_MAX),
     {"run", "seed", USE_RULE, KIND_SEED, FIELD(seed), NULL, 0, 0, 1, NO_FIELD, NO_FIELD},
     BOOL_SETTING("run", "allow_rule_changes", USE_PREFERENCE, allow_rule_changes),
     INT_SETTING("run", "deck", USE_PREFERENCE, run_deck, 1, 4),
@@ -682,9 +674,6 @@ sts_settings_problem sts_settings_check(const sts_settings *settings, sts_settin
 
     if (settings->random_chance > 100)
         return STS_PROBLEM_RANDOM_CHANCE;
-    if (settings->run_ends != STS_RUN_ENDS_NEVER
-        && (settings->run_ends_after < 1 || settings->run_ends_after > STS_RUN_ENDS_AFTER_MAX))
-        return STS_PROBLEM_RUN_ENDS_AFTER;
     if (settings->time_limit > STS_TIME_LIMIT_MAX)
         return STS_PROBLEM_TIME_LIMIT;
     if (settings->run_deck < 1 || settings->run_deck > 4)
@@ -721,7 +710,6 @@ const char *sts_settings_validate(const sts_settings *settings) {
         return "with rarity on, common_weight, uncommon_weight and rare_weight cannot all be 0";
     case STS_PROBLEM_REWARD_SIZE:       return "reward mode add or remove needs size_min below size_max";
     case STS_PROBLEM_RANDOM_CHANCE:     return "random_chance cannot be above 100";
-    case STS_PROBLEM_RUN_ENDS_AFTER:    return "ends_after must be from 1 to 20";
     case STS_PROBLEM_TIME_LIMIT:        return "time_limit cannot be above 90";
     case STS_PROBLEM_RUN_DECK:          return "deck must be from 1 to 4";
     case STS_PROBLEM_STARTER_TOO_BIG:
@@ -808,9 +796,9 @@ uint32_t sts_settings_hash(const sts_settings *settings) {
         hash = hash_starter_list(hash, &settings->starter[character]);
     hash = hash_int(hash, settings->random_chance);
     hash = hash_int(hash, (int)settings->offer_pick);
-    hash = hash_int(hash, (int)settings->run_ends);
-    if (settings->run_ends != STS_RUN_ENDS_NEVER)
-        hash = hash_int(hash, settings->run_ends_after);
+    /* Where [run] ends was, endless, until it was removed (2026-12-19): runs from 0.9.2 keep their
+     * fingerprint. */
+    hash = hash_int(hash, 0);
     hash = hash_int(hash, settings->time_limit);
     hash = hash_int(hash, (int)strlen(settings->seed));
     hash = sts_fnv1a(hash, settings->seed, strlen(settings->seed));
