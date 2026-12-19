@@ -559,17 +559,17 @@ static void test_settings_rewrite(void) {
     free(result);
 
     /* Changes rewrite only their own lines; every comment stays. */
-    CHECK(sts_settings_set(&settings, "run", "ends", "sets") == STS_SETTINGS_OK);
+    CHECK(sts_settings_set(&settings, "run", "ends", "endless") == STS_SETTINGS_OK);
     CHECK(sts_settings_set(&settings, "starter", "enabled", "true") == STS_SETTINGS_OK);
     CHECK(sts_settings_set(&settings, "reward", "who_picks", "winner") == STS_SETTINGS_OK);
     result = rewrite_checked(shipped, &settings);
     if (result) {
-        CHECK(strstr(result, "\nends=sets\n") && strstr(result, "\nenabled=true\n")
+        CHECK(strstr(result, "\nends=endless\n") && strstr(result, "\nenabled=true\n")
               && strstr(result, "\nwho_picks=winner\n"));
         CHECK(strstr(result, "\nwho_picks=both\n") == NULL);
-        /* endless to sets is three shorter, false to true one shorter, both to winner two longer. */
-        CHECK(strlen(result) == strlen(shipped) - 3 - 1 + 2);
-        CHECK(strstr(result, "asks before ending the run.\nends=sets\nends_count=all\nends_after=10\n") != NULL);
+        /* sets to endless is three longer, false to true one shorter, both to winner two longer. */
+        CHECK(strlen(result) == strlen(shipped) + 3 - 1 + 2);
+        CHECK(strstr(result, "2 sets lost.\nends=endless\nends_count=lost\nends_after=2\n") != NULL);
         free(result);
     }
 
@@ -726,8 +726,8 @@ static void test_settings_old_run_ends(void) {
     free(rewrite_checked("[run]\nends=losses\nends_after=7\n", &settings));
 }
 
-/* When a run ends: endless by default; what counts and its number only in the fingerprint, and the number
- * only checked, while the run ends; the number from 1 to 20. */
+/* When a run ends: after 2 sets lost by default; what counts and its number only in the fingerprint, and the
+ * number only checked, while the run ends; the number from 1 to 20. */
 static void test_settings_run_ends(void) {
     static const char *const ends[] = {"endless", "matches", "sets"};
     static const char *const counts[] = {"all", "won", "lost"};
@@ -739,9 +739,11 @@ static void test_settings_run_ends(void) {
     int line = 0;
 
     sts_settings_defaults(&settings);
+    CHECK(settings.run_ends == STS_RUN_ENDS_SETS && settings.run_ends_count == STS_RUN_COUNTS_LOST
+          && settings.run_ends_after == 2 && settings.run_ends_after == STS_RUN_ENDS_AFTER_DEFAULT);
+    CHECK(parse_ini("[run]\nends=endless\n", &settings, &line) == STS_SETTINGS_OK);
     before = settings;
-    CHECK(settings.run_ends == STS_RUN_ENDS_NEVER && settings.run_ends_after == STS_RUN_ENDS_AFTER_DEFAULT);
-    CHECK(parse_ini("[run]\nends=endless\nends_count=lost\nends_after=15\n", &settings, &line) == STS_SETTINGS_OK);
+    CHECK(parse_ini("[run]\nends=endless\nends_count=all\nends_after=15\n", &settings, &line) == STS_SETTINGS_OK);
     CHECK(sts_settings_hash(&settings) == sts_settings_hash(&before));
     /* Each way to end is a different rule, and so is each number. */
     for (int wau = 0; wau < 3; wau++) {
@@ -769,7 +771,7 @@ static void test_settings_run_ends(void) {
     CHECK(parse_ini("[run]\nends=matches\nends_after=0\n", &settings, &line) == STS_SETTINGS_OK);
     CHECK(sts_settings_check(&settings, NULL) == STS_PROBLEM_RUN_ENDS_AFTER);
     /* An endless run does not use the number, so it is not checked. */
-    CHECK(parse_ini("[run]\nends_after=0\n", &settings, &line) == STS_SETTINGS_OK
+    CHECK(parse_ini("[run]\nends=endless\nends_after=0\n", &settings, &line) == STS_SETTINGS_OK
           && sts_settings_validate(&settings) == NULL);
     CHECK(parse_ini("[run]\nends_after=-1\n", &settings, &line) == STS_SETTINGS_BAD_VALUE);
     CHECK(parse_ini("[run]\nends=rounds\n", &settings, &line) == STS_SETTINGS_BAD_VALUE);
@@ -778,8 +780,8 @@ static void test_settings_run_ends(void) {
 
     /* Stepping goes round both ways, within 1 to 20. */
     sts_settings_defaults(&settings);
-    CHECK(sts_settings_step(&settings, "run", "ends", -1) && settings.run_ends == STS_RUN_ENDS_SETS);
     CHECK(sts_settings_step(&settings, "run", "ends", 1) && settings.run_ends == STS_RUN_ENDS_NEVER);
+    CHECK(sts_settings_step(&settings, "run", "ends", -1) && settings.run_ends == STS_RUN_ENDS_SETS);
     settings.run_ends_after = 1;
     CHECK(sts_settings_step(&settings, "run", "ends_after", -1) && settings.run_ends_after == STS_RUN_ENDS_AFTER_MAX);
     CHECK(sts_settings_step(&settings, "run", "ends_after", 1) && settings.run_ends_after == 1);

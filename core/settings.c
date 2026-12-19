@@ -188,8 +188,9 @@ void sts_settings_defaults(sts_settings *settings) {
     settings->time_limit = STS_TIME_LIMIT_DEFAULT;
     settings->allow_rule_changes = 0;
     settings->run_deck = 1;
-    settings->run_ends = STS_RUN_ENDS_NEVER;
-    settings->run_ends_count = STS_RUN_COUNTS_ALL;
+    /* For events: a run is a tournament, over after two sets lost (double elimination). */
+    settings->run_ends = STS_RUN_ENDS_SETS;
+    settings->run_ends_count = STS_RUN_COUNTS_LOST;
     settings->run_ends_after = STS_RUN_ENDS_AFTER_DEFAULT;
     settings->draft_show_deck = 1;
     settings->reward_roulette = 1;

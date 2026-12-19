@@ -1,6 +1,6 @@
 # Slay the Scarlet: code map
 
-A map of the source as of 2026-12-18 (v0.9.2 and the changes after it): what each file and each block
+A map of the source as of 2026-12-19 (v0.9.2 and the changes after it): what each file and each block
 of code is for, and how they call each other. Section 3 follows the code through what a player does;
 sections 4 and 5 go file by file. Function names are as in the source, so Ctrl+Shift+F finds them.
 
@@ -222,7 +222,8 @@ stateDiagram-v2
     ST_CHOOSE --> ST_REWARD : open a character, offers waiting
     ST_CHOOSE --> ST_SCORE : open a finished run
     ST_CHOOSE --> ST_RULES : run made under other rules
-    ST_CHOOSE --> ST_SET_OVER : open a run in its last set
+    ST_CHOOSE --> ST_ASK_END : open a run that is asking whether it is over
+    ST_CHOOSE --> ST_SCORE : end a run with results (Strong Shot twice)
     ST_CHOOSE --> ST_SETTINGS : Settings
     ST_CHOOSE --> ST_GALLERY_KINDS : Gallery
     ST_CHOOSE --> ST_CLOSED : cancel
@@ -253,12 +254,15 @@ stateDiagram-v2
     ST_RULES_RESTORE --> ST_DECK : settings.ini rewritten
     ST_RULES --> ST_DRAFT : start over
     ST_RULES --> ST_CHOOSE : back
-    ST_RULES --> ST_SET_OVER : the run is in its last set
+    ST_RULES --> ST_ASK_END : the run asks whether it is over
 
-    ST_CLOSED --> ST_SET_OVER : back on the title after the run's last set
-    ST_SET_OVER --> ST_SCORE : end the run
-    ST_SET_OVER --> ST_CLOSED : not over (opened on the title)
-    ST_SET_OVER --> ST_DECK : not over (opened from the menu)
+    ST_CLOSED --> ST_ASK_END : the match where the run ends, or the title after its last set
+    ST_DECK --> ST_ASK_END : the change of the offer before it was seen
+    ST_DECK --> ST_SCORE : end a run with results (Strong Shot twice)
+    ST_ASK_END --> ST_SCORE : yes
+    ST_ASK_END --> ST_REWARD : no, and the match's offer comes up
+    ST_ASK_END --> ST_DECK : no or later, opened from the menu
+    ST_ASK_END --> ST_CLOSED : no or later, opened after a match or on the title
 
     ST_SETTINGS --> ST_SETTINGS_CONFIRM : saving changes saved runs' rules
     ST_SETTINGS_CONFIRM --> ST_SETTINGS
@@ -284,7 +288,7 @@ Which file owns which states:
 | `ST_CHOOSE` | `choose_screen.cpp` | `go_to_chooser`, `go_to_chooser_at` |
 | `ST_DRAFT`, `ST_DECK`, `ST_REWARD`, `ST_REWARD_TYPE`, `ST_REWARD_REMOVE`, `ST_REWARD_CONFIRM`, `ST_ROULETTE`, `ST_SWEEP` | `run_screen.cpp` (the animations themselves in `animations.cpp`) | `enter_phase`, `start_new_run`, `maybe_start_reward` |
 | `ST_RULES`, `ST_RULES_RESTORE` | `rules_screen.cpp` | `open_rules_screen` |
-| `ST_SET_OVER` | `set_screen.cpp` | `open_set_screen` (from `leave_set` and `open_run`) |
+| `ST_ASK_END` | `end_screen.cpp` | `open_end_screen` (from `enter_phase` and `leave_set`) |
 | `ST_SETTINGS`, `ST_SETTINGS_CONFIRM` | `settings_screen.cpp` | `open_settings` |
 | `ST_SCORE` (and the finished run's deck screen) | `score_screen.cpp` | `open_score` |
 | `ST_GALLERY_KINDS`, `ST_GALLERY_CHARACTERS`, `ST_GALLERY_CARDS` | `gallery.cpp` | `open_gallery` |
@@ -305,9 +309,8 @@ flowchart LR
     LOAD -->|"loaded"| VAL["sts_run_validate"]
     VAL -->|"rules changed"| RS["open_rules_screen<br/>rules_screen.cpp"]
     VAL -->|"other problem"| ERR["set_error"]
-    VAL -->|"ok"| OR["open_run"]
-    OR -->|"in its last set"| SET["open_set_screen<br/>set_screen.cpp"]
-    OR -->|"otherwise"| EP
+    VAL -->|"ok"| OR["open_run: sts_run_asks_end,<br/>ENDING if its last set may be over"]
+    OR --> EP
 
     NEW --> START["sts_run_start: seed word (set or random),<br/>starter deck, first offers"]
     START --> DISC["discard_run: count the old run as started over,<br/>stop its run deck"]
@@ -319,6 +322,7 @@ flowchart LR
     EP -->|"READY"| DECKS["ST_DECK"]
     EP -->|"REWARD"| REW["ST_REWARD"]
     EP -->|"FINISHED"| SCORE["open_score"]
+    EP -->|"ENDING"| ASK["open_end_screen<br/>end_screen.cpp"]
 
     DRAFT -->|"confirm"| TAKE["take_draft_offer"]
     TAKE --> PICK["sts_run_draft_pick<br/>adds the card, advance_draft rolls the next"]
@@ -337,12 +341,14 @@ flowchart LR
   count; a run saved before format 6 has none.
 - On the deck screen, Dash toggles the run deck in use (`activate_run_deck` or `deactivate_run_deck`),
   and Strong Shot twice starts the run over (`start_over_on_second_press`: `alt_twice`, then
-  `start_new_run`). Both only when the screen was opened from the mod menu (`run_opened_from_menu`):
+  `start_new_run`), or for a run with a match played (`sts_run_has_results`) ends it and shows its score
+  (`end_run_by_hand`). The score screen's Strong Shot twice then starts it over. Both only when the screen was opened from the mod menu (`run_opened_from_menu`):
   the screens after a match never start a run over or switch its deck, as a new draft or the player's
   own deck mid-set changes far more than a reward.
   `go_to_chooser_at` calls `run_screens_from_menu`, so the run's screens count as opened from the menu.
 - From the character menu, Dash does the same without opening the run (`toggle_from_chooser`), and
-  Strong Shot twice deletes it (`delete_run`).
+  Strong Shot twice ends a run with results and shows its score (`end_run_from_menu`, `ends_run`), or
+  deletes any other (`delete_run`).
 
 ---
 
@@ -399,7 +405,7 @@ sequenceDiagram
     Match->>RunS: maybe_start_reward - player 1, then player 2
     RunS->>RunS: start_player_reward - load_active_run
     RunS->>Core: sts_run_begin_reward(result)
-    Core-->>RunS: NONE, AUTO, OFFERS, or FINISHED
+    Core-->>RunS: NONE, AUTO, OFFERS, or ASK_END
     RunS->>RunS: save_run
     alt NONE (no offer for this result)
         RunS->>Match: match_earned_no_offer - the result menu closes unseen
@@ -407,6 +413,8 @@ sequenceDiagram
         RunS->>RunS: describe_deck_change, prepare_sweep
     else OFFERS
         RunS->>RunS: show_reward - roulette first if picked at random
+    else ASK_END (the match where the run ends)
+        RunS->>RunS: show_reward - ST_ASK_END, see "The end of a run" below
     end
     Note over RunS: ST_REWARD - the player takes an offer
     RunS->>RunS: take_reward_offer - type or removal screens if the rules want them
@@ -454,10 +462,21 @@ Details worth knowing:
   battle starts). Each counted match goes on with the set being played or closes it and starts another
   (`set_goes_on`, `close_set`). Any scene a set is played from marks it unchecked
   (`note_away_from_title`); back on the title, once any offer is taken, `check_sets_left` calls
-  `leave_set` for each player. That saves when the players parted and whether a match was cut off
-  (`sts_run_leave_set`), and if it may have been the run's last set (`sts_run_in_last_set`), asks
-  (`ST_SET_OVER`): `sts_run_end_at_set` or `sts_run_keep_set`. A run resumed at start-up is checked the same
-  way (`match_check_set`). A match against someone else after the last set ends the run uncounted.
+  `leave_set` for each player (`sts_run_leave_set`). Parting between matches ends the set (`STS_SET_LEFT`).
+  A match cut off online keeps it going (`STS_SET_CUT_OFF`), unless a player quit it. The game sends QUIT
+  however a player goes, so quitting means closing the game (`watch_for_quitting`, `on_window_message`) or
+  Esc in battle (`ESC_HELD_FRAMES`), noted by `peers_note_quitting`, just before this machine's QUIT; or the
+  opponent's mod saying so (`leave_opponent`, `KIND_QUITTING`, `on_quitting`); read by `peers_take_quit`.
+  An ended set asks whether the run is over, if it was the last (`sts_run_asks_end`). A run resumed at
+  start-up is checked the same way (`match_check_set`).
+- **The end of a run.** A run whose rules end it becomes ENDING and asks (`ST_ASK_END`, end_screen.cpp):
+  at the match where it ends, with that match's reward owed (`reward_for_match`, `owe_first`), or on the
+  title after its last set ended (`sts_run_asks_end`, from `leave_set` and `open_run`). Yes
+  is `end_run_by_hand` (`sts_run_end`, then the score). No is `go_on_with_run`: `sts_run_go_on` sets
+  `endless` and starts the owed rewards, which `show_owed_reward` shows. The screen tells the two apart by
+  `sts_run_asks_about_set`. A last set cut off and not picked up again asks at the first match of the next
+  set, as the match where the run ends; a set begun after the last one is not counted when the run
+  ends (`finish_run`).
 
 ---
 
@@ -676,9 +695,10 @@ Portable C, no game or Windows headers, built as the `sts_core` library and test
 | Block | Functions | Purpose |
 |---|---|---|
 | Draft | `sts_run_start` (with `random_seed_word`, `seed_from_word`), `sts_run_check_starters`, `sts_run_draft_pick` (internally `advance_draft`, `draft_offers`, `drafted_rares`) | The seed word (set or random) and the seed made from it; starter deck, then one card per pick until `size_min` |
-| After a match | `sts_run_begin_reward`, `sts_run_reward_pick`, `sts_run_random_offer`, `sts_run_reward_time_out`, `sts_run_progress` (internally `record_match`, `settle_reward`, `start_owed_rewards`, `keep_one_offer_at_random`, `finish_run`, `count_towards_end`, `run_has_ended`, `random_type_of`, `removals_on_time_out`) | Records the match, rolls the reward or makes it automatically, queues owed rewards, ends the run |
+| After a match | `sts_run_begin_reward`, `sts_run_reward_pick`, `sts_run_random_offer`, `sts_run_reward_time_out`, `sts_run_progress` (internally `record_match`, `settle_reward`, `start_owed_rewards`, `keep_one_offer_at_random`, `owe_first`, `finish_run`, `count_towards_end`, `run_has_ended`, `random_type_of`, `removals_on_time_out`) | Records the match, rolls the reward or makes it automatically, queues owed rewards, ends the run |
 | Skip, reroll, pin, ban | `sts_run_can_use_action`, `sts_run_use_action`, `sts_run_pinned_offer` (internally `replace_offers`, `set_offer_aside`, `cards_not_offered`, `exclude`, `roll_reward`, `add_pinned_offer`, `end_reward`) | Changes a reward's offers, or skips it, as often as the rules allow |
-| Sets | `sts_run_leave_set`, `sts_run_in_last_set`, `sts_run_keep_set`, `sts_run_end_at_set` (internally `set_goes_on`, `close_set`) | Which set a match belongs to, when one is over, and ending a run after sets |
+| Sets | `sts_run_leave_set` (internally `set_goes_on`, `close_set`) | Which set a match belongs to, and when one is over |
+| The end of a run | `sts_run_asks_end` (with `in_last_set`), `sts_run_asks_about_set`, `sts_run_end`, `sts_run_go_on`, `sts_run_has_results` | ENDING: whether the run is over, and the answers; ending a run by hand |
 | Tier roll | `sts_match_tier_roll` | A match's rarity roll from its shared seed |
 | Save format | `sts_run_serialize`, `sts_run_parse`, `sts_run_save`, `sts_run_load` (internally `checksum_matches`, `parse_run_cards`, `parse_run_details`, `read_seed_word`, `read_actions`, `read_offer`, `read_sets`, `hex_digit`, `read_cards`, `read_int` and the like) | ASCII text with a checksum; atomic save through a `.tmp` file. Format 7 (`RUN_FORMAT_VERSION`); format 6 loads with no reward action used and no sets, and 5 (`RUN_FORMAT_OLDEST`) without a seed word either |
 | Checking and rules | `sts_run_validate` (with `offer_names_card`), `sts_run_adopt_rules`, `sts_run_rules_restorable` | Can a loaded run continue; move it onto new rules |
@@ -799,8 +819,9 @@ Owns `g_dir`, `g_data_ok`, `g_db`, `g_settings`, `g_run`. `load_data` (3.1), `sa
 |---|---|---|
 | Reward due | `match_reward_due`, `match_reward_is_new`, `match_result`, `match_take_reward`, `match_reward_begun`, `match_owe_waiting_reward`, `match_earned_no_offer` | The state run_screen.cpp asks about |
 | Ending a match | `match_tier_roll`, `finish_match` | Result and tier roll for each player who played a run deck |
-| Sets | `match_check_set`, `note_away_from_title`, `check_sets_left`, `note_opponents`, `seconds_now` | 3.6: who each match is against, and leaving a set on the title |
+| Sets | `match_check_set`, `note_away_from_title`, `check_sets_left`, `note_opponents` | 3.6: who each match is against, and leaving a set on the title |
 | Scene frames | `deck_on_title_frame`, `deck_on_select_frame`, `deck_on_net_select_frame`, `deck_on_battle_frame`, `log_battle_side`, `deck_on_result_frame` | Called by main.cpp's hooks |
+| Quitting | `watch_for_quitting`, `on_window_message` | Closing the game counts as quitting a match (from `install_connect_hooks`) |
 | Result menu | `deck_take_result_skip`, `deck_log_result_close` | Closing the menu when a match earned no offer |
 | Online | `deck_on_win_quote_frame`, `deck_on_skipped_result` | 3.7 |
 
@@ -831,7 +852,7 @@ Owns `g_state`, `g_cursor`, `g_alt_armed`, `g_dirty`, `g_error`, `g_status`.
 |---|---|---|
 | Saved runs | `scan_saves`, `saved_run_follows` | What each character's run is doing, for the menu and for settings |
 | Opening | `open_character`, `go_to_chooser_at`, `go_to_chooser`, `open_character_from_menu` | 3.4 |
-| Toggle and delete | `choose_toggle_for`, `toggle_from_chooser`, `delete_run` | Dash and Strong Shot on a character |
+| Toggle, end and delete | `choose_toggle_for`, `toggle_from_chooser`, `ends_run`, `end_run_from_menu`, `delete_run` | Dash and Strong Shot on a character |
 | Moving | `on_last_choose_row`, `on_last_row_event`, `on_player_switch_event`, `last_row_index`, `choose_row`, `move_choose_vertically`, `switch_player` | The grid, the player row, and the bottom row |
 | Random character | `choose_roulette_running`, `random_other_character`, `choose_random_character`, `choose_tick`, `on_choose_roulette_event` | The cursor spins and lands |
 | Input and drawing | `on_choose_event`, `confirm_choice`, `run_status`, `choose_rebuild`, `choose_draw` | |
@@ -842,12 +863,12 @@ Owns `g_state`, `g_cursor`, `g_alt_armed`, `g_dirty`, `g_error`, `g_status`.
 | Phase | `enter_phase`, `open_run`, `show_deck`, `on_reward_screen`, `set_deck_status`, `start_deck_timer` | Which screen the run's phase shows |
 | Animations glue | `start_roulette`, `prepare_sweep`, `show_after_pick`, `finish_roulette`, `finish_sweep`, `on_roulette_event`, `on_sweep_event`, `tick_animations`, `roulette_for_rolled_pick` | What follows the roulette and sweep |
 | Starting rewards | `maybe_start_reward`, `start_player_reward`, `load_active_run`, `begin_match_reward`, `begin_reward_early`, `reward_waits_for_screen`, `record_skipped_reward`, `owe_reward_behind_open_screen`, `show_reward` | 3.6 and 3.7 |
-| Sets | `leave_set` | 3.6: the run in use has left its set; asks if it was the last |
+| Sets | `leave_set` | 3.6: the run in use has left its set; asks whether the run is over if it may be |
 | Taking rewards | `take_reward_offer`, `commit_reward`, `commit_selected_removals`, `preview_selected_swap`, `toggle_removal`, `next_available_type`, `time_out_reward`, `time_out_reward_at`, `after_reward_taken` | |
 | Skip, reroll, pin, ban | `slot_column`, `slot_in_column`, `slot_shown`, `action_needs_offer`, `slots_shown`, `offers_in_row`, `slot_under_cursor`, `move_to_slot`, `move_to_row`, `can_use_action`, `slot_card`, `use_action`, `press_action`, `confirm_slot`, `move_between_rows`, `move_along_slots`, `back_to_offers` | The slots under the offers, and the cursor between them |
 | Change list | `describe_deck_change`, `clear_deck_change` | What a reward changed, shown beside the deck |
 | Clocks | `run_tick`, `reward_seconds_left`, `deck_seconds_left` | |
-| Runs | `on_run_finished`, `discard_run`, `start_new_run`, `run_screens_from_menu`, `run_opened_from_menu`, `start_over_on_second_press`, `leave_deck_screen` | Starting over and the deck toggle only from the mod menu |
+| Runs | `on_run_finished`, `end_run_by_hand`, `show_owed_reward`, `discard_run`, `start_new_run`, `run_screens_from_menu`, `run_opened_from_menu`, `start_over_on_second_press`, `leave_deck_screen` | Starting over and the deck toggle only from the mod menu |
 | Input | `move_offer_cursor`, `move_grid_cursor`, `take_draft_offer`, `on_draft_event`, `on_deck_event`, `on_reward_event`, `on_reward_type_event`, `on_reward_remove_event`, `on_reward_confirm_event`, `on_run_event` | One per state, dispatched by `on_run_event` |
 | Shown deck | `show_deck_cards`, `mark_deck_card` | For the score screen and the sweep |
 | Building the text | `add_reward_notice`, `add_run_progress`, `add_offers_heading`, `add_offer_card`, `add_slot`, `add_slot_help` (with `slot_help`, `slot_blocked`), `add_offer_text`, `add_reward_prompts`, `rebuild_draft`, `add_change_section`, `add_change_list`, `rebuild_reward_remove`, `rebuild_sweep`, `rebuild_reward_type`, `rebuild_deck`, `run_rebuild` | `rebuild_deck` also shows the run's seed word |
@@ -883,11 +904,11 @@ screen.
 | Choices | `carry_on_under_new_rules`, `ask_to_go_back_to_run_rules`, `go_back_to_run_rules`, `start_over_from_rules` | 3.10 |
 | Input and drawing | `on_rules_event`, `on_rules_restore_event`, `rebuild_rules`, `rebuild_rules_restore`, `rules_rebuild`, `rules_draw` | |
 
-### mod/screens/set_screen.cpp
+### mod/screens/end_screen.cpp
 | Block | Functions | Purpose |
 |---|---|---|
-| Opening and choices | `open_set_screen`, `go_on_with_set`, `end_run_at_set` | Is the run's last set over? |
-| Input and drawing | `on_set_event`, `set_rebuild`, `set_draw` | |
+| Opening and choices | `open_end_screen`, `leave_end_screen`, `go_on_with_run` | Is the run over? |
+| Input and drawing | `on_end_event`, `add_match_reason`, `add_set_reason`, `end_rebuild`, `end_draw` | |
 
 ### mod/screens/settings_screen.cpp
 | Block | Functions | Purpose |
@@ -930,6 +951,7 @@ screen.
 | Peers | `find_peer`, `same_address`, `relation_name`, `forget_peer`, `forget_quiet_peers`, `forget_peer_in_flights`, `end_connection`, `maybe_announce` | Who this machine talks to: parent or child |
 | Handshake | `send_hello`, `maybe_send_hello`, `on_hello`, `build_hash`, `peers_set_settings`, `put_u32`, `get_u32` | Hellos with settings, build, and version |
 | Packets in and out | `peers_install`, `peers_on_send`, `peers_on_receive` | Called by netlog's hooks |
+| Quitting | `peers_note_quitting`, `leave_opponent`, `on_quitting`, `peers_take_quit` | A player's quit before QUIT, told to the opponent's mod, for sets |
 | Opponent | `opponent_relation`, `opponent_peer`, `peers_opponent_version_differs`, `opponent_settings_differ`, `peers_opponent_rules_differ`, `peers_opponent_seed_differs`, `peers_opponent_shares`, `peers_opponent_lacks_mod` | The warnings and sharing |
 | Deck changes | `write_header`, `write_cards`, `read_cards`, `may_hear_changes`, `pump_changes`, `start_flight`, `peers_send_change`, `on_change`, `on_change_ack`, `is_game_match`, `stop_changes` | Delivery with acknowledgements and resends, passed down the tree |
 

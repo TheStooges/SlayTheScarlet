@@ -12,6 +12,10 @@ void deck_on_net_select_frame();
 void deck_on_battle_frame();
 void deck_on_result_frame();
 
+/* From the first title frame, when the window exists: the window's messages are watched, so closing the
+ * game (its X, Alt+F4) counts as the player quitting a match online, which ends its set. */
+void watch_for_quitting();
+
 /* True once after a run match that earned no offer: the game's list of card unlocks should
  * not be shown during a run, so the result menu should close without appearing. */
 int deck_take_result_skip();

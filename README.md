@@ -96,15 +96,23 @@ An offer is saved, so closing the game brings back the same cards, not new ones.
 drops during an offer, the game goes back to the title with the offer still on screen, and the
 game's network menu appears once you have taken or skipped it.
 
-Runs are endless unless they are set to end after a number of matches or sets (up to 20), counting all of
-them, only those you won, or only those you lost. Matches count, not rounds. In a run that ends after
-matches, the last one gives no offer.
+By default a run ends after 2 sets lost, as in a double-elimination tournament. It can instead be endless,
+or end after a number of matches or sets (up to 20), counting all of them, only those you won, or only
+those you lost. Matches count, not rounds. When a run reaches its end,
+the mod asks "Is this the end of the run?" Yes ends it and shows its score, and the last match gives no
+offer. No keeps the run going with no end, starting with that match's offer; only that run changes, not
+your settings.
 
 A set is every match against one opponent until you disconnect. Whoever won more matches won the set; a
-tie counts only when all sets count. If you reconnect to the same opponent within 10 minutes, or the
-connection dropped during a match, the set goes on. After what may be the last set, the main menu asks
-whether it is over before ending the run. If you say it is not, you can play on against the same
-opponent, but a match against anyone else ends the run and is not counted.
+tie counts only when all sets count. If the connection drops during a match, the set goes on when you next
+play the same opponent; but quitting a match (closing the game, or Esc) ends the set. Your opponent
+quitting is only seen if they have the mod too; without it, it looks like a dropped connection. The
+question after the last set comes on the main menu. If the last set was cut off and you then play someone
+else, that match asks instead.
+
+You can also end any run that has played a match yourself, to see its score: Strong Shot twice on the
+character in the F7 menu, or on the deck screen. A run with no match yet is deleted or started over
+instead.
 
 When a run ends it shows its score, with your wins and losses and what each match's offer changed.
 Choosing a match shows the deck as it was after it: cards it brought in are outlined in green, and the ones it took
@@ -167,7 +175,8 @@ Open the mod's menu (Use Card or F7) and choose **Settings**, under the characte
   win, or only if you lose), whether you choose the card that comes in or it is picked at random,
   what leaves the deck (cards you choose, a type you choose, or random cards), whether you can skip,
   reroll, pin, and ban, a time limit, and which card types are offered.
-- **Runs:** a set seed, when a run ends (never, or after a number of matches or sets),
+- **Runs:** a set seed, when a run ends (never, or after a number of matches or sets; by default after 2
+  sets lost),
   which deck slot is used, and whether a deck continues after a rule change.
 - **Netplay:** sharing deck changes with your opponent, showing them when spectating, and warning
   when your opponent's rules or set seed differ from yours.

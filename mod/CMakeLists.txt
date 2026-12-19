@@ -31,6 +31,7 @@ add_library(SlayTheScarlet MODULE
   screens/animations.cpp
   screens/changes_screen.cpp
   screens/choose_screen.cpp
+  screens/end_screen.cpp
   screens/gallery.cpp
   screens/history.cpp
   screens/offer_effects.cpp
@@ -39,7 +40,6 @@ add_library(SlayTheScarlet MODULE
   screens/score_screen.cpp
   screens/screen.cpp
   screens/screen_draw.cpp
-  screens/set_screen.cpp
   screens/settings_screen.cpp
   net/netlog.cpp
   net/peers.cpp

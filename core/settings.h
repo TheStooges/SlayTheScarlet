@@ -45,7 +45,7 @@ typedef enum {
 
 /* How many matches or sets a run can end after, and the default. */
 #define STS_RUN_ENDS_AFTER_MAX 20
-#define STS_RUN_ENDS_AFTER_DEFAULT 10
+#define STS_RUN_ENDS_AFTER_DEFAULT 2
 
 /* When this player gets a card offer, from their own result alone. Each player's mod applies it
  * by itself, so nothing is exchanged with the opponent. With no offer the deck stays unchanged. */

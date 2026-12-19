@@ -9,6 +9,7 @@
 #define STS_PEERS_H
 
 #include <stdint.h>
+#include <windows.h>
 #include "deck.h"
 
 /* What a change says. A status has no cards: sent at the start of a battle, it tells spectators why no
@@ -68,6 +69,14 @@ int peers_opponent_shares();
 
 /* 1 if this machine is a player and its opponent did not answer the hellos: it does not have the mod. */
 int peers_opponent_lacks_mod();
+
+/* The player chose to go: closed the game, or pressed Esc. A QUIT sent soon after is the player quitting,
+ * and the opponent's mod is told. Called by the game's thread. */
+void peers_note_quitting();
+
+/* 1 if this player or their opponent (when they have the mod) quit the last connection, rather than it
+ * dropping. Clears it, for the next connection. */
+int peers_take_quit();
 
 /* Delivers this machine's own deck change to every peer with the mod. A newer change of the same side
  * replaces the one being delivered. Called by the game's thread. */

@@ -349,6 +349,15 @@ from after the draft (20) is mod-only and not yet placed: it needs none of these
    the last one ends the run (`design.md`, Sets). Endless stays the default. To check in game: that the
    title sees each kind of disconnect, reconnecting by both the network menu and InGameHostlist, the
    opponent's name on both sides, and the settings rows and new screen in both languages.
+   Changed (2026-12-19, not yet played in game): by decision, the end of a run asks "Is this the end of the
+   run?" for matches and sets alike. Yes ends it; no makes that run alone endless. In exchange, a run with
+   a match played can be ended by hand from the character menu or the deck screen, which shows its score
+   (`design.md`, The end of a run). Then (2026-12-19): disconnecting between matches ends a set; during a
+   match it does not, unless a player quit (closed the game or pressed Esc). The game sends QUIT however a
+   player leaves (tested: Esc, Alt+F4, the X, Task Manager), so the mod notices a quit itself and tells the
+   opponent's mod. "Decide later" and the 10-minute reconnect window are gone. The default became 2 sets
+   lost, for the Waunament. To check in game: closing the window mid-match is logged "quitting the ..." on
+   that side and "the ... quit" on the other, and Task Manager mid-match keeps the set going.
    Open: a fifth way, a tournament ("Waunament"). Ending after 2 sets lost now covers most of it; what
    follows is what was thought before sets were built, where they differ. Events follow a strict format, usually double
    elimination, first to 2, with grand finals first to 3 and a bracket reset first to 2. The run

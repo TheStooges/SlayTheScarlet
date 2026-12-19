@@ -398,6 +398,7 @@ static void install_connect_hooks() {
     if (installed)
         return;
     installed = 1;
+    watch_for_quitting();
     VirtualProtect((PVOID)RDATA_SECTION_OFFSET, RDATA_SECTION_SIZE, PAGE_EXECUTE_WRITECOPY, &old);
     g_og_connect_process = SokuLib::TamperDword(&SokuLib::VTable_ConnectMenu.onProcess, on_connect_process);
     g_og_connect_render = SokuLib::TamperDword(&SokuLib::VTable_ConnectMenu.onRender, on_connect_render);

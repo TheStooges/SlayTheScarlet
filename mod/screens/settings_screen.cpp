@@ -167,10 +167,11 @@ static int build_menu_rows(int menu, settings_row *rows) {
         row = add_row("run", "ends", tr("Run ends"), NULL);
         add_value_help(row, "endless", tr("Endless: the run goes on until you start over."));
         add_value_help(row, "matches", tr("After matches: the run ends after a chosen number of matches."));
-        add_value_help(row, "matches", tr("The last match gives no offer, and the final score is shown."));
+        add_value_help(row, "matches", tr("At the last match, you are asked whether the run is over."));
         add_value_help(row, "sets", tr("After sets: the run ends after a chosen number of sets."));
         add_value_help(row, "sets", tr("A set is every match against one opponent until you disconnect."));
-        add_value_help(row, "sets", tr("After the last set, you are asked before the run ends."));
+        add_value_help(row, "sets", tr("If the connection drops during a match, the set goes on."));
+        add_value_help(row, "sets", tr("After the last set, you are asked whether the run is over."));
         if (g_settings_edit.run_ends != STS_RUN_ENDS_NEVER) {
             int sets = g_settings_edit.run_ends == STS_RUN_ENDS_SETS;
 

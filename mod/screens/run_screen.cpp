@@ -57,6 +57,8 @@ void enter_phase() {
         g_state = ST_DRAFT;
     } else if (g_run.phase == STS_PHASE_FINISHED) {
         open_score();
+    } else if (g_run.phase == STS_PHASE_ENDING) {
+        open_end_screen();
     } else {
         g_state = g_run.phase == STS_PHASE_REWARD ? ST_REWARD : ST_DECK;
         /* Opening a run only looks at it. A run already in use picks up any new deck. */
@@ -67,10 +69,9 @@ void enter_phase() {
 }
 
 void open_run() {
-    if (sts_run_in_last_set(&g_run, &g_settings))
-        open_set_screen();
-    else
-        enter_phase();
+    if (sts_run_asks_end(&g_run, &g_settings))
+        save_run();
+    enter_phase();
 }
 
 /* The deck screen, whatever the phase. With offers waiting it leads on to them. */
@@ -176,6 +177,15 @@ void on_run_finished() {
         deactivate_run_deck();
 }
 
+void end_run_by_hand() {
+    g_error[0] = 0;
+    g_status[0] = 0;
+    sts_run_end(&g_run, &g_settings);
+    save_run();
+    on_run_finished();
+    enter_phase();
+}
+
 /* The mod's screen was already open when a match ended. If it is an offer from an earlier match (a
  * disconnect left it under the game's network menu and the player reconnected from there), this
  * match's reward waits behind it, and comes up once it is taken. Anything else on screen loses it. */
@@ -195,11 +205,6 @@ static void owe_reward_behind_open_screen(int new_match) {
     if (status == STS_RUN_OK)
         save_run();
     g_dirty = 1;
-    /* The match was against someone new after the run's last set, so the run was over before it. */
-    if (outcome == STS_REWARD_FINISHED) {
-        on_run_finished();
-        enter_phase();
-    }
 }
 
 static int load_active_run();
@@ -237,9 +242,8 @@ void record_skipped_reward() {
     if (status != STS_RUN_OK)
         return;
     save_run();
-    if (outcome == STS_REWARD_FINISHED)
-        on_run_finished();
-    else if (outcome == STS_REWARD_AUTO)
+    /* Whether the run is over is asked on the title. */
+    if (outcome == STS_REWARD_AUTO)
         activate_run_deck();   /* nothing to choose: the deck changed, and the next match plays it */
 }
 
@@ -262,18 +266,20 @@ static int load_active_run() {
     return 1;
 }
 
-void leave_set(const sts_match_result *cut_off, uint32_t now) {
+void leave_set(const sts_match_result *cut_off, int quit) {
     if (run_deck_character() < 0 || !load_active_run())
         return;
-    if (sts_run_leave_set(&g_run, cut_off, now)) {
+    if (sts_run_leave_set(&g_run, cut_off, quit)) {
         slog("player %d left a set at %d-%d, %s", g_player + 1, g_run.set.won, g_run.set.matches - g_run.set.won,
-             g_run.set.status == STS_SET_CUT_OFF ? "during a match" : "between matches");
+             g_run.set.status == STS_SET_CUT_OFF ? "the connection dropped during a match"
+             : quit ? "a player quit" : "between matches");
         save_run();
     }
-    if (sts_run_in_last_set(&g_run, &g_settings) && g_run.set.status != STS_SET_KEPT) {
+    if (sts_run_asks_end(&g_run, &g_settings)) {
+        save_run();
         g_status[0] = 0;
         g_close_after_deck = 1;
-        open_set_screen();
+        open_end_screen();
     }
 }
 
@@ -295,8 +301,6 @@ static int begin_match_reward() {
     if (status != STS_RUN_OK)
         return 0;
     save_run();
-    if (outcome == STS_REWARD_FINISHED)
-        on_run_finished();
     if (outcome == STS_REWARD_NONE) {
         match_earned_no_offer();
         return 0;
@@ -483,8 +487,7 @@ static void after_reward_taken(const sts_deck *before, int random_removal) {
     g_selected_count = 0;
     describe_deck_change(before);
     save_run();
-    if (g_run.phase == STS_PHASE_FINISHED)
-        on_run_finished();   /* the match owed behind this offer was the last: this change, then the score */
+    /* An ENDING run's match owed behind this offer is where it ends: this change, then the question. */
     if (g_run.phase == STS_PHASE_REWARD)
         slog("owed reward: new offers, %d more owed", g_run.owed_count);
     /* Cards that left at random are shown leaving first. */
@@ -648,9 +651,29 @@ void start_over_on_second_press() {
     if (alt_twice()) {
         g_error[0] = 0;
         g_status[0] = 0;
-        start_new_run(g_run.character);
+        if (sts_run_has_results(&g_run)) {
+            slog("the run for character %d was ended from the deck screen", g_run.character);
+            end_run_by_hand();
+        } else {
+            start_new_run(g_run.character);
+        }
     }
     g_dirty = 1;
+}
+
+void show_owed_reward(const sts_deck *before) {
+    g_error[0] = 0;
+    g_status[0] = 0;
+    clear_deck_change();
+    sweep_forget();
+    SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CONFIRM);
+    /* With nothing to choose, the change was made already, and is shown as after a match. */
+    if (g_run.phase == STS_PHASE_READY) {
+        describe_deck_change(before);
+        prepare_sweep(before, SWEEP_THEN_ENTER_PHASE);
+    }
+    if (!roulette_for_rolled_pick())
+        show_after_pick();
 }
 
 /* Leaving the deck or score screen: it closes if it opened after a match, else the characters show. */
@@ -738,7 +761,7 @@ static void on_deck_event(screen_event event) {
     case EV_CONFIRM:
     case EV_CANCEL:
         clear_deck_change();
-        if (g_run.phase == STS_PHASE_REWARD) {
+        if (g_run.phase == STS_PHASE_REWARD || g_run.phase == STS_PHASE_ENDING) {
             SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CONFIRM);
             if (!roulette_for_rolled_pick())
                 enter_phase();
@@ -747,8 +770,8 @@ static void on_deck_event(screen_event event) {
         leave_deck_screen();
         break;
     case EV_ALT:
-        /* Not on the way to an owed reward's offers. */
-        if (g_run.phase != STS_PHASE_REWARD)
+        /* Not on the way to an owed reward's offers or the question. */
+        if (g_run.phase != STS_PHASE_REWARD && g_run.phase != STS_PHASE_ENDING)
             start_over_on_second_press();
         break;
     default:
@@ -1247,7 +1270,7 @@ static void add_run_progress(char *line, size_t size) {
     int sets = g_settings.run_ends == STS_RUN_ENDS_SETS;
     int number = sets ? g_run.sets_played + 1 : match;
 
-    if (g_settings.run_ends == STS_RUN_ENDS_NEVER)
+    if (g_settings.run_ends == STS_RUN_ENDS_NEVER || g_run.endless)
         format_bounded(line, size, tr("Match %d"), match);
     else if (g_settings.run_ends_count == STS_RUN_COUNTS_ALL)
         format_bounded(line, size, sets ? tr("Set %d of %d") : tr("Match %d of %d"), number, g_settings.run_ends_after);
@@ -1619,10 +1642,16 @@ static void rebuild_deck() {
             format_text(toggle, run_deck_in_use() ? tr("%s: stop using this deck") : tr("%s: use this deck"), BUTTON_D);
         if (g_run.phase == STS_PHASE_REWARD)
             format_text(line, tr("%s: next offer"), BUTTON_A);
+        else if (g_run.phase == STS_PHASE_ENDING)
+            format_text(line, tr("%s: next"), BUTTON_A);
         else if (!run_opened_from_menu())
             format_text(line, tr("%s: back"), BUTTON_B);
+        else if (g_alt_armed && sts_run_has_results(&g_run))
+            format_text(line, tr("Press %s again to end this run and see its score."), BUTTON_C);
         else if (g_alt_armed)
             format_text(line, tr("Press %s again to discard this run and start over."), BUTTON_C);
+        else if (sts_run_has_results(&g_run))
+            format_text(line, tr("%s: back   %s twice: end run"), BUTTON_B, BUTTON_C);
         else
             format_text(line, tr("%s: back   %s twice: start over"), BUTTON_B, BUTTON_C);
         add_key_prompts(tr("Arrows: inspect"), line, g_alt_armed ? COLOR_RED : COLOR_GREY, toggle, COLOR_GREY);

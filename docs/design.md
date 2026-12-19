@@ -141,8 +141,9 @@ over every match, forgotten ones too. A run can end after a number of matches, o
 (`[run] ends`, `ends_count` and `ends_after`, up to 20; matches count, not rounds), and one that counts
 only wins or losses can last longer than the history, so the end and the score screen use the totals, not the
 history. What counts towards the end is the match whose reward is on screen and those before it:
-a match owed behind it counts once its own reward comes up, and it is that match which ends the run
-and gives no offer. No match is taken in after the one that ends the run. `ends_count` and
+a match owed behind it counts once its own reward comes up, and it is at that match that the player is
+asked whether the run is over (The end of a run, below). No match is taken in after the one where the run
+ends. `ends_count` and
 `ends_after` are part of the fingerprint only while the run ends, so changing them on an endless run
 changes no rules. Up to v0.9.2 `ends` was `endless`, `matches`, `wins` or `losses`: the last two still load,
 as `matches` with `ends_count` won or lost, with the fingerprint they had, and are written the new way the
@@ -200,32 +201,65 @@ fits the deck.
 
 Save format 7 also adds, after the `actions` line, `sets` (over, won, lost) and `set`, the one being
 played: its matches and those won, how it stands, when the players parted, whether it is online, and
-the opponent's profile name in hex. Formats 5 and 6 still load, with no sets. Sets are kept for every run,
-so a run can take on rules that count them.
+the opponent's profile name in hex; then `endless`, 1 once the player chose to go on when asked whether
+the run was over, and the phase may be `ending`. Formats 5 and 6 still load, with no sets. Sets are kept
+for every run, so a run can take on rules that count them.
 
 ## Sets (2026-12-17, not yet played in game)
 
+By decision (2026-12-19), the default is a run that ends after 2 sets lost (`ends=sets`,
+`ends_count=lost`, `ends_after=2`), for the community's tournaments ("Waunament"): double elimination.
+Endless was the default before; a `settings.ini` that names `ends=endless` keeps it.
+
 By decision, a set is the matches against one opponent until the two disconnect, at least one. There is
-no set length ("first to"): nothing says when a set is over, and a dropped connection looks the same as
-leaving. So the mod guesses where a mistake only moves the count by one, and asks where it would end
-the run:
+no set length ("first to"), so when and how they disconnect says whether the set is over. By decision
+(2026-12-19): between matches, disconnecting ends the set, however it happened. During a match, the set
+goes on, unless a player quit: closed the game (the X, Alt+F4) or pressed Esc. Esc in a match normally
+sends both players back to character select without disconnecting, and quitting a match should never
+happen in an event, so it counts as meaning it. Anything else during a match (Task Manager, a crash, the
+connection) is taken as an accident.
+
+Tested by the developer: the game sends QUIT in all of these cases, so QUIT alone cannot tell them apart.
+The mod watches the window's close messages and Esc in battle, and a QUIT sent within 2 seconds of either
+is the player quitting; it then tells the opponent's mod (`KIND_QUITTING` in peers.cpp) before the QUIT
+goes. With a vanilla opponent only this player's own quit is known, so the opponent quitting looks like a
+dropped connection. The player who quits finds their own set over when the game next starts, as a run
+resumed at start-up does not know a match was cut off.
 
 - **The last match gives its offer**, unlike a run ending after matches, as no one knows it is the last
   until it is too late to hold the offer back. At worst its card is never played.
-- **Disconnecting** always leads to the title. The set is then left, not closed: the next match decides.
-  Against the same opponent (by profile name, taken on trust), the set goes on if they parted in the
-  middle of a match, or if the match starts within 10 minutes (`STS_SET_RECONNECT_SECONDS`). Later, or
-  against anyone else, it is a new set. Offline, nothing can drop, so leaving ends the set.
+- **Disconnecting** always leads to the title. Between matches, or quitting a match, the set is over. A
+  match cut off by the connection keeps the set going against the same opponent (by profile name, taken
+  on trust), however much later. Against anyone else it is a new set. A set is counted at the next match,
+  or when the run ends. Offline, a match left is the player's choice, so it never keeps the set going.
+  The 10-minute window to reconnect between matches is gone (2026-12-19).
 - **Whoever won more matches won the set.** A tie counts only under `ends_count=all`.
-- **The last set:** on the title (after any offer), the player is asked whether it is over. "Not over"
-  keeps the deck in use for that opponent, however much later; opening the run from the F7 menu asks
-  again, so it can be ended then. The cursor starts there, and cancel means it too, since ending cannot be
-  undone. Closing the game instead asks at the next start.
-- **A match against someone else** after that shows the last set was over, so the run had ended: the
-  match is not counted, and the score shows.
+- **The last set**, once over: on the title (after any offer), the player is asked whether the run is over
+  (below). Cut off, nothing is asked: the players may meet again, and the set go on.
+- **A match that starts a new set** after a last set that was cut off shows it was over: that match asks, as
+  the match where the run ends, with its own reward owed. It is in the history, but its set is not
+  counted.
 
-A player can say "not over" when it was. That is accepted: a run is the player's own, and they can
-already start over.
+## The end of a run (2026-12-19, not yet played in game)
+
+By decision, a run whose rules end it asks the player "Is this the end of the run?", the same screen
+whether it ends after matches or sets: at the match where it ends, before that match's reward, or on the
+title after its last set ended. There is no "decide later": a set that may go on is not
+asked about. The run waits in a phase of its own (`ending`, saved), so closing
+the game asks again at the next start.
+
+- **Yes** ends it and shows the score, as before. The match it was asked at gives no offer.
+- **No** makes this run endless (`endless` in its save): its rules, `settings.ini` and other runs stay as
+  they are, so it is not a rule change. The match's reward then comes up. The cursor starts on No, which
+  can be undone by ending the run by hand; yes cannot.
+
+To make up for no, and on its own, **a run with a match played can be ended by hand**, which shows its
+score: Strong Shot twice on the character menu (in place of deleting it) or on the deck screen (in place
+of starting over). The score screen then deletes it or starts it over as for any finished run. A run with
+no match played (a draft, or a deck not yet used) is deleted or started over as before.
+
+If the rules change while a run asks, it goes on under rules where it would not end there, and keeps
+asking under rules where it would.
 
 ## Player 2, in local VS (built for v0.5, not yet played in game)
 

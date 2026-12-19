@@ -15,6 +15,7 @@ typedef struct {
     int picks;
     uint32_t rules_hash;
     int rules_changed;   /* not finished, and made under other rules than the current ones */
+    int has_results;     /* not finished, with a match played: the third button ends it rather than deletes it */
 } saved_run;
 static saved_run g_saved[STS_NUM_CHARACTERS];
 
@@ -36,6 +37,7 @@ void scan_saves() {
         /* A finished run is not played any more, so new rules do not matter to it. */
         saved->rules_changed = saved->exists && tmp.phase != STS_PHASE_FINISHED
             && tmp.settings_hash != sts_settings_hash(&g_settings);
+        saved->has_results = saved->exists && sts_run_has_results(&tmp);
     }
 }
 
@@ -98,8 +100,9 @@ static choose_toggle choose_toggle_for(int character) {
         return TOGGLE_NONE;
     if (run_deck_character() == character)
         return TOGGLE_STOP;
-    if (g_saved[character].exists && !g_saved[character].rules_changed && g_saved[character].phase != STS_PHASE_DRAFT
-        && g_saved[character].phase != STS_PHASE_FINISHED && rules_changed_character() != character)
+    if (g_saved[character].exists && !g_saved[character].rules_changed
+        && (g_saved[character].phase == STS_PHASE_READY || g_saved[character].phase == STS_PHASE_REWARD)
+        && rules_changed_character() != character)
         return TOGGLE_USE;
     return TOGGLE_NONE;
 }
@@ -301,6 +304,29 @@ static void switch_player() {
     g_dirty = 1;
 }
 
+/* 1 if the third button ends the run under the cursor, rather than deleting it. */
+static int ends_run(int cursor) {
+    return cursor >= 0 && cursor < STS_NUM_CHARACTERS && g_saved[cursor].has_results;
+}
+
+/* Ends a character's run from the character menu and shows its score, whatever its rules are now. */
+static void end_run_from_menu(int character) {
+    char path[MAX_PATH + 96];
+    sts_run_status status;
+
+    run_path(path, sizeof path, character);
+    status = sts_run_load(path, &g_run);
+    if (status != STS_RUN_OK) {
+        set_error(character_label(character), sts_run_status_str(status));
+        return;
+    }
+    g_character = character;
+    load_card_text(character);
+    forget_rules_changed(character);
+    slog("the run for character %d was ended from the character menu", character);
+    end_run_by_hand();
+}
+
 /* Deletes a character's run from the character menu. Opening the character afterwards starts a new
  * draft. A run in use stops first, which puts the player's own deck back. */
 static void delete_run(int character) {
@@ -401,13 +427,19 @@ void on_choose_event(screen_event event) {
         g_state = ST_CLOSED;
         return;
     case EV_ALT:
-        /* Nothing to delete on a character with no run. */
-        if (g_data_ok && !blocking_mod() && run_file_exists(g_cursor) && alt_twice())
-            delete_run(g_cursor);
+        /* Nothing to delete on a character with no run. A run with results ends, showing its score. */
+        if (g_data_ok && !blocking_mod() && run_file_exists(g_cursor) && alt_twice()) {
+            if (ends_run(g_cursor))
+                end_run_from_menu(g_cursor);
+            else
+                delete_run(g_cursor);
+        }
         g_dirty = 1;
         return;
     case EV_TOGGLE:
         toggle_from_chooser(g_cursor);
+        return;
+    case EV_CARD:   /* no card to show here */
         return;
     }
     SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_MOVE);
@@ -437,6 +469,9 @@ static void run_status(int character, char (&out)[128], unsigned *color) {
     } else if (g_saved[character].phase == STS_PHASE_FINISHED) {
         format_text(out, tr("Finished"));
         *color = COLOR_GREY;
+    } else if (g_saved[character].phase == STS_PHASE_ENDING) {
+        format_text(out, tr("Is it over?"));
+        *color = COLOR_GOLD;
     } else if (run_deck_character() == character) {
         format_text(out, tr("In use"));
         *color = COLOR_GREEN;
@@ -509,13 +544,17 @@ void choose_rebuild() {
         case TOGGLE_NONE:
             break;
         }
-        if (g_alt_armed)
+        if (g_alt_armed && ends_run(g_cursor))
+            format_text(line, tr("Press %s again to end this character's run and see its score."), BUTTON_C);
+        else if (g_alt_armed)
             format_text(line, tr("Press %s again to delete this character's run."), BUTTON_C);
         else if (g_cursor == CHOOSE_PLAYER)
             format_text(line, tr("%s: close"), BUTTON_B);
         else if (g_cursor == CHOOSE_SETTINGS || g_cursor == CHOOSE_RANDOM || g_cursor == CHOOSE_GALLERY
                  || !run_file_exists(g_cursor))
             format_text(line, tr("%s: open   %s: close"), BUTTON_A, BUTTON_B);
+        else if (ends_run(g_cursor))
+            format_text(line, tr("%s: open   %s: close   %s twice: end run"), BUTTON_A, BUTTON_B, BUTTON_C);
         else
             format_text(line, tr("%s: open   %s: close   %s twice: delete run"), BUTTON_A, BUTTON_B, BUTTON_C);
         add_key_prompts(g_cursor == CHOOSE_PLAYER ? tr("Up/Down: choose   Left/Right: switch player")
