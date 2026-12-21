@@ -13,6 +13,9 @@
 #ifdef STS_EFFECT_PROBE
 #include "effect_probe.h"
 #endif
+#ifdef STS_PROPERTY_PROBE
+#include "property_probe.h"
+#endif
 
 /* The reward is done and the Result menu is being told to close. */
 static int g_result_closing = 0;
@@ -275,6 +278,9 @@ static int __fastcall on_battle_process(SokuLib::Battle *This) {
     deck_on_battle_frame();
 #ifdef STS_EFFECT_PROBE
     effect_probe_frame();
+#endif
+#ifdef STS_PROPERTY_PROBE
+    property_probe_frame();
 #endif
     if (SokuLib::menuManager.empty())
         g_result_closing = 0;
