@@ -210,11 +210,15 @@ community wiki (see `debug/property_probe/README.txt` for the log). Names are So
   and -14 on wrong block, 5C -19), so the wiki's numbers assume the hit lands on its first active
   frame; a later one gains the frames in between.
 - **Density and graze resistance** behave as `GameObject::checkProjectileHit` and `checkGrazed` in
-  SokuLib say. Two 5C bullets (B1) met as `BULLET_COLLIDE_SAME_DENSITY` and both went; a B bullet
-  erased Komachi's 5B bullets (action 800, lower tier) as `BULLET_COLLIDE_HIGH_DENSITY`; a grazed 5C
-  bullet went on its tenth graze frame (`grazeCounter` 1 a frame while `collisionType` is `GRAZED`).
-  The counter's last step happens as the bullet goes, so a probe sees one less. Where the tier itself
-  is kept is still unknown (not `attackType`, which is the strength).
+  SokuLib say. Two 5C bullets (B1) met as `BULLET_COLLIDE_SAME_DENSITY` and both went; a B bullet erased
+  Komachi's 5B bullets (action 800, lower tier) as `BULLET_COLLIDE_HIGH_DENSITY`; a grazed 5C bullet went
+  on its tenth graze frame (`grazeCounter` 1 a frame while `collisionType` is `GRAZED`). The counter's
+  last step happens as the bullet goes, so a probe sees one less. Where the tier itself is kept is still
+  unknown (not `attackType`, which is the strength). A used-up bullet is not always removed at once: its
+  `collisionLimit` reaches 0 when the density number or graze resistance is reached, and Reimu's
+  Cautionary Border then stayed on screen about 25 frames more, its `grazeCounter` still counting (to 35,
+  against a resistance of 10). The probe now reads the counts as `collisionLimit` reaches 0 ("used up"
+  line).
 - **Spirit regeneration** (the state line's refill rate, Komachi): 6 points a frame, so an orb (200) in
   about 34 frames and all five in about 167; in Hail 12 a frame. The delay before it starts
   (`spiritRegenDelay`, set one less than the frames waited) is 45 frames after a B bullet, 60 after a C
@@ -266,9 +270,17 @@ community wiki (see `debug/property_probe/README.txt` for the log). Names are So
   studying one move.
 - **Density tier** is not `attackType`, `power` or the attack flags: over 17 kinds of clashing bullet
   (Komachi, Reimu, Sakuya, Suwako) none of these orders the winners above the losers. The pose values
-  SokuLib has not named (`extra1-3`, `unknownA0/A2/A4`) were all 0 on the spell bullets compared. Still
-  to rule out: the object's own unnamed fields and creation data (`customData`), which the probe now
-  writes on each object's "new" line.
+  SokuLib has not named (`extra1-3`, `unknownA0/A2/A4`) were all 0 on the spell bullets compared.
+- **Density number and tier are not kept on the bullet.** Reimu's Cautionary Border (skill 520, object
+  815 seq 3, tier B) was erased by same-tier bullets (Komachi's 825 and 826) at density number 4 at level
+  0, 5 at level 1 and 6 at level MAX, as the wiki says, and grazed out after 10 frames. Of everything the
+  probe writes on the object (its fields, the unnamed ones, its creation data `customData`), only
+  `collisionLimit` moved with the level (2, 3, 4 at creation), and it is not the density number
+  (Komachi's 5C: density 1 with `collisionLimit` 1). So, as SokuLib's reimplementation of the check
+  (`GameObject::checkProjectileHit(int density)`) has it, the density number is an argument the
+  character's object code passes each frame, here chosen by the skill level; and the tier is decided
+  where the game sets `collisionType` to HIGH or SAME density, in its code. Changing either means finding
+  that code in th123.exe (SokuLib has no address for it), not changing data.
 - **Subterranean Sun** (Utsuho's spell, action 612, objects 862 and an 855) recreates itself at once when
   erased, so against a same-tier bullet such as Iku's Swimming Oarfish Shot (action 660, object 860) it
   hits every frame until the limit: base-game behaviour, not the spell's usual one. Most of the ~200

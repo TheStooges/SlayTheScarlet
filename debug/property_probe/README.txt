@@ -180,13 +180,15 @@ What the log holds (one line each, starting with the frame and P1 or P2)
               (unknown360, unknown362, gpShort[0-5], gpFloat[0-2], unknown384 as four words, and
               customData[0-3], the floats the character's code made it with; the last ones may read
               past what it was given),
-              and "gone" with how many frames it lasted, how it last met something, and its
-              otherProjectileHit and grazeCounter then. When a same-tier bullet or grazing erased
-              it, the line ends with its density number or graze resistance: the last contact or
-              graze frame is counted as it goes, after the probe's last look, so those are the
-              counts plus one (5C: "density number 1", "graze resistance 10 frames", as the wiki).
-              When another bullet erased it, the line also lists the kinds of object the other
-              player had out, one of which did it.
+              "used up" when another bullet or grazing brings its collisionLimit to 0: a same-tier
+              bullet after its density number of contacts, grazing after its graze resistance in
+              frames, a higher-tier bullet at once, with the kinds of object the other player had
+              out (one of which did it). A used-up bullet can stay on screen a while (Reimu's
+              Cautionary Border), still counting grazes, so these counts are read as it is used
+              up. Then "gone" with how many frames it lasted, how it last met something, and its
+              otherProjectileHit and grazeCounter then; for a bullet that went the frame it was
+              used up, unseen, the gone line gives the numbers instead, as the counts plus one
+              (5C: "density number 1", "graze resistance 10 frames", as the wiki).
               #N tells objects apart within a battle.
 
 Reading it
