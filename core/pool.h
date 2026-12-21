@@ -27,6 +27,9 @@ typedef enum {
     STS_RARITY_STARTER = 3
 } sts_rarity;
 
+/* The system card A Penny Saved ("Coin"). */
+#define STS_CARD_A_PENNY_SAVED 12
+
 /* The tiers an offer can roll: common, uncommon and rare. */
 #define STS_TIER_COUNT 3
 
