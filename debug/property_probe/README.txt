@@ -34,7 +34,11 @@ What the log holds (one line each, starting with the frame and P1 or P2)
                 active      frames its own attack boxes (hitboxes) are out, all spans together;
                             "active frames 7-9 12-13" lists them when there are gaps (multi-hits);
                 recovery    frames after its last active frame until another action takes over.
-                            Landing after an air move counts in its recovery.
+                            Landing after an air move counts in its recovery: "N of them
+                            landing" for the landing action (10), and "on the ground from frame
+                            N" for the frame it touched down, whatever action it was in (Komachi's
+                            j6A lands in its own sequence 1 on a whiff, and in action 10 on a
+                            hit; see the poses' guardAvailable to tell them apart).
               Then its cancel options, which the character's code decides from these:
                 cancellable          the frames whose frame flags allow a cancel ("never" if none);
                 highJumpCancellable  the frames that allow a high jump cancel;
@@ -118,14 +122,31 @@ What the log holds (one line each, starting with the frame and P1 or P2)
                   rate: steady outside Hail, Magic Potion and Patchouli's Photosynthesis, so measure
                   it once plainly and once with each, with the orb whole and broken. R below F means
                   it ticks every few frames; frames it was stopped (hitstop) are in F.
+              Besides SokuLib's named values, comboModifiers is written bit by bit (liftAttack,
+              smashAttack, borderResist, chainArt, chainSpell, counter, 0 or 1), and gpShort[0-5]
+              and gpFloat[0-5] are each character's own counters (stances, charges and the like),
+              named only by place: find what one means by when it changes.
+  <character> The fields only that character has, which SokuLib names in its class for it
+              (lib/SokuLib/src/Player.hpp), on their own line as they change, like the state line:
+              mostly the timers of a spell card's lasting effect (Reimu's fantasyHeavenTimer and
+              fantasyHeavenStacks, Sakuya's worldTimer, Youmu's youmuCloneTimeLeft, Remilia's
+              millVampireTimer, Tenshi's stateOfEnlightenmentTimeLeft, ...), and Alice's dollCount,
+              Udonge's fields and elixirUsed, Suwako's curse and punish types and timers. Marisa,
+              Patchouli, Yuyuko, Suika and Sanae have some too; the other eight characters none.
   hit         One line for each hit, block or crush that lands (the defender goes into stun or a
-              crush, or their hitstop starts), with the attacker's action and the move it belongs
-              to, then each of both players' values that changed on that frame: hp, redHP,
-              currentSpirit, maxSpirit,
-              handInfo.cardGauge, comboCount, comboDamage, comboLimit, realLimit, comboRate, untech,
-              hitStop. So the damage dealt, limit added, rate after, meter gained and spirit lost on
-              block, for checking a changed move. If a value moves a frame after the hit, it is on the
-              next state line instead.
+              crush, or their hitstop starts), "hit (counter hit)" when the defender's pose on the
+              frame before had chOnHit, with the attacker's action and the move it belongs to, then
+              each of both players' values that changed on that frame: hp, redHP, currentSpirit,
+              maxSpirit, handInfo.cardGauge, comboCount, comboDamage, comboLimit, realLimit,
+              comboRate, untech, hitStop, comboModifiers.counter, forcedCounterHits. So the damage
+              dealt, limit added, rate after, meter gained and spirit lost on block, for checking a
+              changed move. If a value moves a frame after the hit, it is on the next state line
+              instead. Two ways of telling a counter hit are logged until one is shown to match the
+              game: "(counter hit)" from chOnHit, and comboModifiers.counter.
+              Under it, "boxes then": the attacker's attack and hurt boxes and the defender's hurt
+              boxes as the game keeps them that frame (boxData), with both positions. Unlike the
+              pose's boxes, these look placed on the stage and turned to the facing; compare a hit
+              facing left with one facing right to check.
   weather     activeWeather, displayedWeather and displayedWeatherOrb as they change (numbers as in
               lib/SokuLib/src/Weather.hpp: 3 is Blue Sky, 4 Hail, ...). Not weatherCounter:
               Practice holds it at its top, so a crystal landing takes 5 off it (0.5 on screen) and

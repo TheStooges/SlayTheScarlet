@@ -232,9 +232,25 @@ community wiki (see `debug/property_probe/README.txt` for the log). Names are So
   800). Advantage on crush, on the first active frame: 5AAAA +25, Suika's 3[A] +14. A broken orb mends
   when `timeWithBrokenOrb` passes about 4790 (mended at 4790 to 4795): it goes back to 0, `maxSpirit`
   gains 200, and it climbs again while orbs are still broken. It climbs faster the more orbs are broken:
-  5 a frame with one (about 960 frames to mend), 7 with two, 18 with four; it pauses in hitstop. Blocked
-  the right way with one orb left, 6[A] and 3[A] took no spirit and did not crush (as 5AAAA,
-  right-blocked, took none).
+  5 a frame with one, 7 with two, 10 with three, 18 with four and 28 with all five (two players, every
+  orb broken and mended one by one: 959, 685, 479, 266 and 164 frames). It is not reset when another orb
+  breaks, only sped up, and it pauses in hitstop. Blocked the right way with one orb left, 6[A] and 3[A]
+  took no spirit and did not crush (as 5AAAA, right-blocked, took none).
+- **Magic Potion** (card 1, action 694) mends every broken orb at once (`maxSpirit` up 200 a frame to
+  1000) and, for about 360 to 400 frames, regenerates 10 points a frame instead of 6, from the frame
+  after spirit is spent: `spiritRegenDelay` is still set but no longer holds it back. SokuLib names its
+  timer `magicPotionTimeLeft`, now in the probe (with the other system cards' `stopwatchTimeLeft`,
+  `dragonStarTimeLeft`, `sacrificialDolls`, `controlRod`, `tenguFans` and `drops`), not yet seen in a
+  log.
+- **Photosynthesis** (Patchouli's card 210, action 610) gives the same regeneration as Magic Potion, 10 a
+  frame with no delay, while Patchouli is in its zone (a refill partly outside it averaged 8.13); how
+  long the zone lasts is not measured yet. In it `currentSpirit` went past 1000 (to 1140, 1190 and 1390),
+  and fell back when spirit was next spent; the cap is not understood yet.
+- **Landing lag:** Komachi's j6A lands for 7 frames either way, with the same images, but on a whiff in
+  its own sequence 1 (`stand cancellable`, no `guardAvailable`, so she cannot block) and on a hit in the
+  normal landing, action 10 (`guardAvailable`). The lag is the loss of blocking, not extra frames.
+  `counterHitDmgMultiplier` is not the counter hit itself: it changes only with Dust Storm and Meiling's
+  charge-up cards (to check).
 - **Spell cards:** the superflash sets the caster's `timeStop` to 40. On block, as the probe measures
   them on the first active frame: Komachi's 2A -4, 5AAA -24, spell 201 (action 601) -39.
 - **Skill cards:** a skill's index (`skillIndex`, `effectiveSkillLevel[]`) is its card id minus 100.
