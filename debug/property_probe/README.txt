@@ -49,7 +49,10 @@ What the log holds (one line each, starting with the frame and P1 or P2)
                                      some cancels need the move to have hit or been blocked.
               Then "objects 801 seq 0 x1, 801 seq 1 x8": each kind of object (action and sequence)
               the move's own objects showed while it ran, with how many started in it (no count:
-              reached later). Search the log for "object pose action 801 seq 1" for its data: a
+              reached later). Its own are those made since it began, and their children; when it
+              cancelled another move, those made on its first frame are the other move's, as a
+              bullet move becomes cancellable as it fires (6C's bullets go with 6C, not the spell
+              that cancelled it). Search the log for "object pose action 801 seq 1" for its data: a
               pose is written only the first time a battle shows it, perhaps under another move
               that uses the same object (6C's bullet is j6C's).
               Then the card it was played from with the card's cost ("card N (cost C)", ids as in
@@ -83,11 +86,13 @@ What the log holds (one line each, starting with the frame and P1 or P2)
               changed.
   card        "card N drawn", and "card N (cost C) left the hand in action A": the card used, or
               lost. N is the card's id, as in data/cards.csv. Turn off Practice's setting that keeps
-              cards from being used up, or no card ever leaves the hand.
+              cards from being used up, or no card ever leaves the hand. Several cards leaving at
+              once are a spell's cost being paid, or the hand reset with F2 or F3.
   skill levels  effectiveSkillLevel/skilledSkillLevel by skill index, all of them once a battle and
               then as they change ("[2] 0/-1>1/0").
-  advantage   A move's advantage on hit, on right block or on wrong block (blocked the way the
-              attack wanted, high or low, or the other way; air blocks count as right): how many
+  advantage   A move's advantage on hit, on right block, on wrong block (blocked the way the
+              attack wanted, high or low, or the other way; air blocks count as right) or on crush
+              (a block that broke an orb, action 143 or 145, instead of blockstun): how many
               frames sooner the attacker can act again than the defender (negative when later), with
               the game frame each became free. Advantage depends on which active frame lands: a
               hit on a later active frame leaves less recovery. So when it landed after the first
@@ -113,16 +118,18 @@ What the log holds (one line each, starting with the frame and P1 or P2)
                   rate: steady outside Hail, Magic Potion and Patchouli's Photosynthesis, so measure
                   it once plainly and once with each, with the orb whole and broken. R below F means
                   it ticks every few frames; frames it was stopped (hitstop) are in F.
-  hit         One line for each hit or block that lands (the defender goes into stun or their
-              hitstop starts), with the attacker's action and the move it belongs to, then each of
-              both players' values that changed on that frame: hp, redHP, currentSpirit,
+  hit         One line for each hit, block or crush that lands (the defender goes into stun or a
+              crush, or their hitstop starts), with the attacker's action and the move it belongs
+              to, then each of both players' values that changed on that frame: hp, redHP,
+              currentSpirit, maxSpirit,
               handInfo.cardGauge, comboCount, comboDamage, comboLimit, realLimit, comboRate, untech,
               hitStop. So the damage dealt, limit added, rate after, meter gained and spirit lost on
               block, for checking a changed move. If a value moves a frame after the hit, it is on the
               next state line instead.
   weather     activeWeather, displayedWeather and displayedWeatherOrb as they change (numbers as in
-              lib/SokuLib/src/Weather.hpp: 3 is Blue Sky, 4 Hail, ...), and weatherCounter when it
-              is set, jumps or runs out.
+              lib/SokuLib/src/Weather.hpp: 3 is Blue Sky, 4 Hail, ...). Not weatherCounter:
+              Practice holds it at its top, so a crystal landing takes 5 off it (0.5 on screen) and
+              Practice puts it straight back.
   pose        The first time a pose is shown in a battle, by the player or by one of its objects:
               its duration, the image it is drawn with, and its frame flags (stand, guarding, graze,
               invincibility, armour, ...). The rest of its sprite (rectangle, offset, blend) is in

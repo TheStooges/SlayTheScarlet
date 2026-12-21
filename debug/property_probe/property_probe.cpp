@@ -85,7 +85,7 @@ static const field g_player_fields[] = {
     PLAYER_FIELD(CHANGE_GAUGE, currentSpirit),
     PLAYER_FIELD(CHANGE_ANY, maxSpirit),
     PLAYER_FIELD(CHANGE_TIMER, spiritRegenDelay),
-    PLAYER_FIELD(CHANGE_TIMER, timeWithBrokenOrb),
+    PLAYER_FIELD(CHANGE_GAUGE, timeWithBrokenOrb),   /* climbs 18 a frame until the orb mends */
     PLAYER_FIELD(CHANGE_ANY, handInfo.cardGauge),
     PLAYER_FIELD(CHANGE_ANY, handInfo.cardCount),
     PLAYER_FIELD(CHANGE_ANY, comboCount),
@@ -151,13 +151,15 @@ static const field g_weather_fields[] = {
     WEATHER_FIELD(CHANGE_ANY, activeWeather),
     WEATHER_FIELD(CHANGE_ANY, displayedWeather),
     WEATHER_FIELD(CHANGE_ANY, displayedWeatherOrb),
-    WEATHER_FIELD(CHANGE_TIMER, weatherCounter),
+    /* Not weatherCounter: Practice holds it at its top, so it only shows a crystal taking 5 off (0.5
+     * on screen) and Practice putting it back, every time. */
 };
 #define WEATHER_FIELD_COUNT ((int)(sizeof g_weather_fields / sizeof g_weather_fields[0]))
 
 /* The players' values a hit or block line gives, for both players, when they changed. */
 static const char *const g_hit_fields[] = {
-    "hp", "redHP", "currentSpirit", "handInfo.cardGauge", "comboCount", "comboDamage", "comboLimit", "realLimit",
+    "hp", "redHP", "currentSpirit", "maxSpirit", "handInfo.cardGauge",
+    "comboCount", "comboDamage", "comboLimit", "realLimit",
     "comboRate", "untech", "hitStop"
 };
 
@@ -185,6 +187,7 @@ typedef struct {
     unsigned action;
     int id;          /* counted from 1 in each battle, to tell objects apart in the log */
     unsigned born;
+    unsigned origin; /* when the first of its parents was born, to know which move made it */
     field_state state;
 } seen_object;
 
@@ -222,7 +225,7 @@ typedef struct {
 /* An object the player showed this frame, for the move to list. */
 typedef struct {
     unsigned action, sequence;
-    unsigned born;
+    unsigned born, origin;
 } shown_object;
 
 /* One use of a move (an action from 5A, 300, on), counted while it runs, to write its frame data when
@@ -253,6 +256,7 @@ typedef struct {
     int sequence_count;
     move_object objects[MOVE_OBJECTS_MAX];
     int object_count;
+    int cancelled_into;   /* 1 when it began while another move ran */
 } move_tracker;
 
 /* A move that put the opponent in hitstun or blockstun, followed until both players can act again, to
@@ -571,6 +575,23 @@ static void write_gone(int side, unsigned frame, const seen_object *old) {
     fputc('\n', g_file);
 }
 
+/* When the parent of a new object was itself made, if it is one of the side's objects (seen last frame,
+ * or already this frame), so that a bullet's child counts as made by the bullet's move. The pointers
+ * are only compared. */
+static unsigned origin_of(int side, int now_count, const GameObject *object, unsigned frame) {
+    const void *parent = object->parentB ? (const void *)object->parentB : (const void *)object->parentObject;
+
+    if (!parent)
+        return frame;
+    for (int wau = 0; wau < now_count; wau++)
+        if (g_objects_now[wau].object == parent)
+            return g_objects_now[wau].origin;
+    for (int wau = 0; wau < g_object_count[side]; wau++)
+        if (g_objects[side][wau].object == parent)
+            return g_objects[side][wau].origin;
+    return frame;
+}
+
 static long probe_objects(int side, unsigned frame, Player *player) {
     int now_count = 0;
     long newest_hitting = -1;
@@ -595,6 +616,7 @@ static long probe_objects(int side, unsigned frame, Player *player) {
             now->action = object->frameState.actionId;
             now->id = g_next_object_id++;
             now->born = frame;
+            now->origin = origin_of(side, now_count - 1, object, frame);
         }
         format_text(start, "%u P%d object #%d%s action %u seq %u pose %u:", frame, side + 1, now->id,
                     before ? "" : " new", object->frameState.actionId, object->frameState.sequenceId,
@@ -604,6 +626,7 @@ static long probe_objects(int side, unsigned frame, Player *player) {
         shown->action = object->frameState.actionId;
         shown->sequence = object->frameState.sequenceId;
         shown->born = now->born;
+        shown->origin = now->origin;
         write_pose(frame, side, "object", object);
         if (can_hit(object) && (long)now->born > newest_hitting)
             newest_hitting = (long)now->born;
@@ -836,14 +859,16 @@ static void claim_card(int side, unsigned frame, move_tracker *move, int at_star
     pending->id = -1;
 }
 
-/* Lists the kinds of object the move's own objects (those started since it began) show this frame,
- * counting the ones that start in each. */
+/* Lists the kinds of object the move's own objects show this frame, counting the ones that start in
+ * each. Its own are those made since it began, with their children; when it cancelled another move,
+ * those made on its first frame are the other move's (a bullet move becomes cancellable as it fires,
+ * so a bullet made on the frame of a cancel is the cancelled move's). */
 static void note_objects(int side, unsigned frame, move_tracker *move) {
     for (int wau = 0; wau < g_shown_count[side]; wau++) {
         const shown_object *shown = &g_shown[side][wau];
         move_object *kind = NULL;
 
-        if (shown->born < move->start)
+        if (shown->origin < move->start || (move->cancelled_into && shown->origin == move->start))
             continue;
         for (int j = 0; j < move->object_count && !kind; j++)
             if (move->objects[j].action == shown->action && move->objects[j].sequence == shown->sequence)
@@ -880,7 +905,10 @@ static void track_move(int side, unsigned frame, const Player *player, long obje
     int started = action != g_last_action[side] || restarted;
 
     g_last_action[side] = action;
+    int cancelled = 0;
     if (move->running && ((action != move->action && !is_landing(action)) || restarted)) {
+        note_objects(side, frame, move);
+        cancelled = 1;
         write_move(side, frame, move, action);
         write_raw(side, move->frames);
         move->running = 0;
@@ -896,6 +924,7 @@ static void track_move(int side, unsigned frame, const Player *player, long obje
         move->card = -1;
         move->skill_index = -1;
         move->collision_before = (int)player->collisionType;
+        move->cancelled_into = cancelled;
         claim_card(side, frame, move, 1);
         raw_begin(side, player);
     }
@@ -1018,9 +1047,16 @@ static int is_blockstun(unsigned action) {
         && action <= SokuLib::ACTION_WRONGBLOCK_LOW_HUGE_BLOCKSTUN;
 }
 
+/* A guard crushed (an orb broken by blocking), on the ground or in the air. */
+static int is_crush(unsigned action) {
+    return action == SokuLib::ACTION_GROUND_CRUSHED || action == SokuLib::ACTION_AIR_CRUSHED;
+}
+
 /* How a hit landed, by the defender's action: a right block is the way the attack wanted (high or low),
  * a wrong block the other way. */
 static const char *landing_kind(unsigned action) {
+    if (is_crush(action))
+        return "crush";
     if (!is_blockstun(action))
         return "hit";
     return action <= SokuLib::ACTION_AIR_GUARD ? "right block" : "wrong block";
@@ -1058,7 +1094,7 @@ static void write_advantage(int side, unsigned frame, advantage_tracker *advanta
 /* 1 on the frame a hit or block lands on the defender: they go into stun, or their hitstop starts. */
 static int lands(advantage_tracker *advantage, const Player *opponent) {
     unsigned defender = opponent->frameState.actionId;
-    int stunned = is_hitstun(defender) || is_blockstun(defender);
+    int stunned = is_hitstun(defender) || is_blockstun(defender) || is_crush(defender);
     int landed = stunned && (defender != advantage->defender_action
                              || opponent->hitStop > advantage->defender_hit_stop);
 
