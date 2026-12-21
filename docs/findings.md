@@ -189,6 +189,10 @@ community wiki (see `debug/property_probe/README.txt` for the log). Names are So
   60); `spiritdamage` is in spirit points, 200 to an orb (5C's 100 is the wiki's 0.5, and a blocked 5C
   took 100 off `currentSpirit`). `comboFlags` 01 is the wiki's "Rift" modifier (DB, 5C), 00 none.
   Guard: `midHit` and `lowHit` both set is "HL" (blockable either way), `lowHit` alone is "L" (DB).
+  `attackType` is the hit's strength, for melee and bullets alike: on every block logged, 0, 1 and 2
+  put the defender in SokuLib's SMALL, MEDIUM and BIG blockstun actions (2A 0; 5A, 66A and the B
+  bullets 1; 3A, 5AA, 5AAA, 5AAAA, DB and the 5C and 6C bullets 2). Superheavy is presumably 3 (the
+  HUGE actions), not yet seen. It is not the density tier.
   A bullet's attack data is on its object's pose (5C's object action 801), not the player's.
 - **Frame counts:** counting the action's first frame as frame 1, the wiki's startup is the first
   frame with an attack box, and its total is the frames until the action ends: 4A and 5A 9 / 3 / 26,
@@ -197,9 +201,18 @@ community wiki (see `debug/property_probe/README.txt` for the log). Names are So
   `cancellable` runs from the first active frame on (4A and 5A 9-26). The talisman's invincibility,
   1-13, is `meleeInvincible`, `projectileInvincible` and `grabInvincible` together. DB's `graze`
   flag runs 4-34, where the wiki says 3-34: unexplained.
-- **Advantage** matches the wiki once taken on the first active frame (5A -2, DB -20 on right block,
-  5C -19), so the wiki's numbers assume the hit lands on its first active frame; a later one gains
-  the frames in between.
+- **Advantage** matches the wiki once taken on the first active frame (5A -2, DB -20 on right block
+  and -14 on wrong block, 5C -19), so the wiki's numbers assume the hit lands on its first active
+  frame; a later one gains the frames in between.
+- **Density and graze resistance** behave as `GameObject::checkProjectileHit` and `checkGrazed` in
+  SokuLib say. Two 5C bullets (B1) met as `BULLET_COLLIDE_SAME_DENSITY` and both went; a B bullet
+  erased Komachi's 5B bullets (action 800, lower tier) as `BULLET_COLLIDE_HIGH_DENSITY`; a grazed 5C
+  bullet went on its tenth graze frame (`grazeCounter` 1 a frame while `collisionType` is `GRAZED`).
+  The counter's last step happens as the bullet goes, so a probe sees one less. Where the tier itself
+  is kept is still unknown (not `attackType`, which is the strength).
+- **Skill cards:** a skill's index (`skillIndex`, `effectiveSkillLevel[]`) is its card id minus 100.
+  Playing card 104 (the other version of Komachi's first skill) set `[4]` to level 1 (`skilledSkillLevel`
+  1) and `skilledSkillLevel[0]` to -1, and the skill's moves then ran with `skillIndex` 4.
 - **Cancels are not all in the data:** 4A and 5A have the same `cancellable` frames and the same
   sequence locks (`moveLock` 10, `actionLock` 20), yet only 5A cancels into a dash: that is decided in
   the character's code. Locks seen: normals 10/20 or 20/30, bullets 40/50, DB 50/100, the talisman
@@ -207,7 +220,8 @@ community wiki (see `debug/property_probe/README.txt` for the log). Names are So
 - **The player's `collisionType`** is left over from the previous move and reset as an action starts
   (bullet moves start at HIT), so it only shows the move meeting something when it changes during it.
 - **Practice can keep cards from being used up**, a setting: with it on the hand stays full, so a card
-  leaving the hand is never seen. Turn it off to log cards. The talisman's move is action 695.
+  leaving the hand is never seen. Turn it off to log cards. The Spiritual Strike Talisman is card 0,
+  and its move is action 695.
 
 ### Findings from netplay (loopback, modded against an install without the mod, Giuroll on both)
 

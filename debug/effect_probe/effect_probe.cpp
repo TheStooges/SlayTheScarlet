@@ -1,10 +1,13 @@
 /* A probe for debug builds only: which sprites a card effect is drawn from, to draw two of them behind
  * rare offers (roadmap item 15): Remilia's Millennium Vampire and Tenshi's State of Enlightenment.
  *
+ * It also gives the sprite of each pose the property probe (debug/property_probe) writes, so that
+ * everything drawn is in one log.
+ *
  * In Practice mode it writes effects.log, beside the mod: each player's action as it changes, and each
- * distinct frame any of their objects shows (action, sequence, pose, the image's index in the
- * character's pattern file, the rectangle taken from it, blend and colour, and where it is from the
- * player). An image index is a line of data/character/<name>/<name>.pat's image list, which the
+ * distinct frame the player or any of their objects shows (action, sequence, pose, the image's index
+ * in the character's pattern file, the rectangle taken from it, blend and colour, and where it is from
+ * the player). An image index is a line of data/character/<name>/<name>.pat's image list, which the
  * pattern file names; the log does not hold the names. Nothing about the player or the machine is
  * written. Release builds leave it out. */
 #include <stdio.h>
@@ -99,8 +102,10 @@ static int open_file(void)
     return 1;
 }
 
-static void write_object_frame(int side, unsigned frame, SokuLib::v2::Player *player, SokuLib::v2::GameObject *object,
-                               int is_new)
+/* A distinct frame of something the player draws: one of its objects ("object"), or the player itself
+ * ("player"), which is never new. */
+static void write_object_frame(int side, unsigned frame, SokuLib::v2::Player *player,
+                               SokuLib::v2::AnimationObject *object, const char *who, int is_new)
 {
     SokuLib::v2::FrameData *data = object->frameData;
     const SokuLib::v2::BlendOptions *blend = data ? data->blendOptionsPtr : NULL;
@@ -109,6 +114,7 @@ static void write_object_frame(int side, unsigned frame, SokuLib::v2::Player *pl
     if (!data)
         return;
     hash = mix(hash, (uint32_t)side);
+    hash = mix(hash, (uint32_t)(object == player));
     hash = mix(hash, object->frameState.actionId);
     hash = mix(hash, object->frameState.sequenceId);
     hash = mix(hash, object->frameState.poseId);
@@ -120,13 +126,14 @@ static void write_object_frame(int side, unsigned frame, SokuLib::v2::Player *pl
     if (is_new)
         first_time(hash);
     fprintf(g_file,
-            "%u P%d %s object action %u seq %u pose %u: image %d rect %d,%d %dx%d offset %d,%d, %d frames, group %d, "
-            "blend %u color %08X scale %.2f,%.2f rot %.0f, tint %08X, at %+.0f,%+.0f%s\n",
-            frame, side + 1, is_new ? "new" : "   ", object->frameState.actionId, object->frameState.sequenceId,
+            "%u P%d %s %s action %u seq %u pose %u: image %d rect %d,%d %dx%d offset %d,%d, %d frames, group %d, "
+            "blend %u color %08X scale %.2f,%.2f rot %.0f,%.0f,%.0f, tint %08X, at %+.0f,%+.0f%s\n",
+            frame, side + 1, is_new ? "new" : "   ", who, object->frameState.actionId, object->frameState.sequenceId,
             object->frameState.poseId, data->texIndex, data->texOffset.x, data->texOffset.y, data->texSize.x,
             data->texSize.y, data->offset.x, data->offset.y, data->duration, (int)data->renderGroup,
             blend ? (unsigned)blend->mode : 0u, blend ? blend->color : 0xFFFFFFFFu, blend ? blend->scale.x : 1.0f,
-            blend ? blend->scale.y : 1.0f, blend ? blend->rotateZ : 0.0f, (unsigned)object->renderInfos.color.color,
+            blend ? blend->scale.y : 1.0f, blend ? blend->rotateX : 0.0f, blend ? blend->rotateY : 0.0f,
+            blend ? blend->rotateZ : 0.0f, (unsigned)object->renderInfos.color.color,
             object->position.x - player->position.x, object->position.y - player->position.y,
             object->textures == player->textures ? "" : ", own images");
 }
@@ -152,6 +159,7 @@ static void probe_side(int side, unsigned frame)
                 (unsigned)player->renderInfos.shaderColor.color);
         g_player_render[side] = render;
     }
+    write_object_frame(side, frame, player, player, "player", 0);
     if (!player->objectList)
         return;
     for (auto object : player->objectList->getList()) {
@@ -171,7 +179,7 @@ static void probe_side(int side, unsigned frame)
             now[now_count].pose = pose;
             now_count++;
         }
-        write_object_frame(side, frame, player, object, before == NULL);
+        write_object_frame(side, frame, player, object, "object", before == NULL);
         if (before && before->pose != pose && watched(object->frameState.actionId))
             fprintf(g_file, "%u P%d  watch action %u seq %u pose %u, %u frames after it appeared\n", frame, side + 1,
                     object->frameState.actionId, object->frameState.sequenceId, object->frameState.poseId,
