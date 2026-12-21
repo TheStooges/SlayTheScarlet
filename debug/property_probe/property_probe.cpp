@@ -75,6 +75,17 @@ typedef struct {
 #define PLAYER_FIELD(kind, member) \
     { #member, kind, [](const GameObjectBase *base) -> double { return (double)((const Player *)base)->member; }, \
       (int)offsetof(Player, member) }
+/* A word of an object's unnamed bytes, by the bytes' name and where in them it starts. */
+#define OBJECT_WORD(member, at) \
+    { #member "+" #at, CHANGE_TIMER, [](const GameObjectBase *base) -> double { \
+          return (double)*(const int *)((const char *)&((const GameObject *)base)->member + (at)); }, \
+      (int)offsetof(GameObject, member) + (at) }
+/* One of the floats an object was created with (customData), 0 when it has none. */
+#define OBJECT_CUSTOM(index) \
+    { "customData[" #index "]", CHANGE_TIMER, [](const GameObjectBase *base) -> double { \
+          const float *data = ((const GameObject *)base)->customData; \
+          return data ? (double)data[index] : 0.0; }, -1 }
+
 /* One bit of a player's comboModifiers, by SokuLib's name for it (bits have no offset). */
 #define COMBO_BIT(name, mask) \
     { "comboModifiers." name, CHANGE_ANY, [](const GameObjectBase *base) -> double { \
@@ -184,6 +195,28 @@ static const field g_object_fields[] = {
     OBJECT_FIELD(CHANGE_ANY, grazeCounter),
     OBJECT_FIELD(CHANGE_ANY, otherProjectileHit),
     OBJECT_FIELD(CHANGE_ANY, layer),
+    /* What SokuLib has not named on a bullet, to find where its density tier is kept: pose data holds
+     * none (two bullets of different tiers had the same). Timers, so a value moving every frame is quiet;
+     * the "new" line gives them all. customData is what the character's code passed at creation. */
+    OBJECT_FIELD(CHANGE_TIMER, unknown360),
+    OBJECT_FIELD(CHANGE_TIMER, unknown362),
+    OBJECT_FIELD(CHANGE_TIMER, gpShort[0]),
+    OBJECT_FIELD(CHANGE_TIMER, gpShort[1]),
+    OBJECT_FIELD(CHANGE_TIMER, gpShort[2]),
+    OBJECT_FIELD(CHANGE_TIMER, gpShort[3]),
+    OBJECT_FIELD(CHANGE_TIMER, gpShort[4]),
+    OBJECT_FIELD(CHANGE_TIMER, gpShort[5]),
+    OBJECT_FIELD(CHANGE_TIMER, gpFloat[0]),
+    OBJECT_FIELD(CHANGE_TIMER, gpFloat[1]),
+    OBJECT_FIELD(CHANGE_TIMER, gpFloat[2]),
+    OBJECT_WORD(unknown384, 0),
+    OBJECT_WORD(unknown384, 4),
+    OBJECT_WORD(unknown384, 8),
+    OBJECT_WORD(unknown384, 12),
+    OBJECT_CUSTOM(0),
+    OBJECT_CUSTOM(1),
+    OBJECT_CUSTOM(2),
+    OBJECT_CUSTOM(3),
 };
 #define OBJECT_FIELD_COUNT ((int)(sizeof g_object_fields / sizeof g_object_fields[0]))
 
@@ -295,6 +328,7 @@ enum gauge_change { GAUGE_QUIET, GAUGE_FALL, GAUGE_RISE_START, GAUGE_RISE_END };
 typedef struct {
     void *object;
     unsigned action;
+    unsigned sequence;   /* its sequence when last seen */
     int id;          /* counted from 1 in each battle, to tell objects apart in the log */
     unsigned born;
     unsigned origin; /* when the first of its parents was born, to know which move made it */
@@ -705,8 +739,9 @@ static void write_gone(int side, unsigned frame, const seen_object *old) {
     int type = (int)object_value(old, "collisionType");
     int contacts = (int)object_value(old, "otherProjectileHit"), grazes = (int)object_value(old, "grazeCounter");
 
-    fprintf(g_file, "%u P%d object #%d action %u gone after %u frames: last collisionType %s, otherProjectileHit "
-                    "%d, grazeCounter %d", frame, side + 1, old->id, old->action, frame - old->born,
+    fprintf(g_file, "%u P%d object #%d action %u seq %u gone after %u frames: last collisionType %s, "
+                    "otherProjectileHit %d, grazeCounter %d", frame, side + 1, old->id, old->action, old->sequence,
+            frame - old->born,
             collision_name(type), contacts, grazes);
     if (type == GameObjectBase::COLLISION_TYPE_BULLET_COLLIDE_SAME_DENSITY)
         fprintf(g_file, "; erased by a same-tier bullet: density number %d", contacts + 1);
@@ -762,6 +797,7 @@ static void probe_objects(int side, unsigned frame, Player *player) {
             now->born = frame;
             now->origin = origin_of(side, now_count - 1, object, frame);
         }
+        now->sequence = object->frameState.sequenceId;
         format_text(start, "%u P%d object #%d%s action %u seq %u pose %u:", frame, side + 1, now->id,
                     before ? "" : " new", object->frameState.actionId, object->frameState.sequenceId,
                     object->frameState.poseId);
@@ -1280,10 +1316,15 @@ static void write_world_boxes(const char *label, const SokuLib::Box *boxes, int 
 }
 
 static void write_hit(int side, unsigned frame, const Player *player, const Player *opponent, const char *landed) {
-    int counter = !strcmp(landed, "hit") && g_counter_hittable[1 - side];
+    int hit = !strcmp(landed, "hit");
+    /* comboModifiers.counter is set for a whole combo that began with a counter hit, so it is read as
+     * the combo starts (comboCount 1), not only when it changes. */
+    int counter_bit = hit && player->comboCount == 1 && (player->comboModifiers.value & 0x20);
+    int counter_pose = hit && g_counter_hittable[1 - side];
 
-    fprintf(g_file, "%u P%d %s%s by action %u seq %u pose %u (move action %u):", frame, side + 1,
-            landed, counter ? " (counter hit)" : "", player->frameState.actionId, player->frameState.sequenceId,
+    fprintf(g_file, "%u P%d %s%s%s by action %u seq %u pose %u (move action %u):", frame, side + 1, landed,
+            counter_bit ? " (counter hit: comboModifiers)" : "", counter_pose ? " (counter hit: chOnHit)" : "",
+            player->frameState.actionId, player->frameState.sequenceId,
             player->frameState.poseId, g_moves[side].action);
     for (int who = 0; who < 2; who++) {
         int player_side = who ? 1 - side : side;

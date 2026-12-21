@@ -245,15 +245,19 @@ community wiki (see `debug/property_probe/README.txt` for the log). Names are So
 - **Photosynthesis** (Patchouli's card 210, action 610) gives the same regeneration as Magic Potion, 10 a
   frame with no delay, while Patchouli is in its zone (a refill partly outside it averaged 8.13); how
   long the zone lasts is not measured yet. In it `currentSpirit` went past 1000 (to 1140, 1190 and 1390),
-  and fell back when spirit was next spent; the cap is not understood yet.
+  and fell back when spirit was next spent; this is a base-game bug of Photosynthesis, not intended, but
+  the game's own behaviour: leave it as it is.
 - **Landing lag:** Komachi's j6A lands for 7 frames either way, with the same images, but on a whiff in
   its own sequence 1 (`stand cancellable`, no `guardAvailable`, so she cannot block) and on a hit in the
   normal landing, action 10 (`guardAvailable`). The lag is the loss of blocking, not extra frames.
-- **Counter hits** set the attacker's `comboModifiers.counter` (bit 0x20) on the hit, and deal about 4/3
-  of the pose's damage (Remilia 800 to 1066, Udonge 850 to 1133; one Suwako hit, 200 to 320, is
-  unexplained). Whether the defender's `chOnHit` frame flag, read on the frame before, also marks them is
-  not tested yet. `counterHitDmgMultiplier` changes only with Dust Storm and Meiling's charge-up cards,
-  by the user's account (to check).
+- **Counter hits** deal about 4/3 of the pose's damage (Remilia 800 to 1066, Udonge 850 to 1133, Meiling
+  800 to 1066, 750 to 1000 and 600 to 800; one Suwako hit, 200 to 320, is unexplained). The attacker's
+  `comboModifiers.counter` (bit 0x20) is a combo modifier: set when a combo starts with a counter hit and
+  left set until a combo starts without one, so several counter hits in a row show no change. Meiling's
+  skill 530 sets her `forcedCounterHits` to 1, and her next hit uses it up as a counter hit; her spell
+  611 sets it to 256. The defender's `chOnHit` frame flag, read on the frame before, marked one counter
+  hit (an Iku spell) and missed Meiling's; not settled. `counterHitDmgMultiplier` changes only with Dust
+  Storm and Meiling's charge-up cards, by the user's account (not yet seen).
 - **Boxes in play** (`boxData` on the object, the probe's "boxes then" line) are the pose's boxes placed
   on the stage and mirrored for a character facing left: Tenshi's 5A box 24..118 became -118..-24 from
   her position. The pose data itself is written facing right.
@@ -261,8 +265,14 @@ community wiki (see `debug/property_probe/README.txt` for the log). Names are So
   (several change in flight, action 214, and in bullet moves), not lasting state. Read them while
   studying one move.
 - **Density tier** is not `attackType`, `power` or the attack flags: over 17 kinds of clashing bullet
-  (Komachi, Reimu, Sakuya, Suwako) none of these orders the winners above the losers. Next to check: the
-  pose values SokuLib has not named (`extra1-3`, `unknownA0/A2/A4`), now on the probe's attack line.
+  (Komachi, Reimu, Sakuya, Suwako) none of these orders the winners above the losers. The pose values
+  SokuLib has not named (`extra1-3`, `unknownA0/A2/A4`) were all 0 on the spell bullets compared. Still
+  to rule out: the object's own unnamed fields and creation data (`customData`), which the probe now
+  writes on each object's "new" line.
+- **Subterranean Sun** (Utsuho's spell, action 612, objects 862 and an 855) recreates itself at once when
+  erased, so against a same-tier bullet such as Iku's Swimming Oarfish Shot (action 660, object 860) it
+  hits every frame until the limit: base-game behaviour, not the spell's usual one. Most of the ~200
+  same-tier erasures of Iku's 860 in that test were this. Leave it as it is.
 - **Spell cards:** the superflash sets the caster's `timeStop` to 40. On block, as the probe measures
   them on the first active frame: Komachi's 2A -4, 5AAA -24, spell 201 (action 601) -39.
 - **Skill cards:** a skill's index (`skillIndex`, `effectiveSkillLevel[]`) is its card id minus 100.
