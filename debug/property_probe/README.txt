@@ -38,6 +38,8 @@ What the log holds (one line each, starting with the frame and P1 or P2)
               Then its cancel options, which the character's code decides from these:
                 cancellable          the frames whose frame flags allow a cancel ("never" if none);
                 highJumpCancellable  the frames that allow a high jump cancel;
+                graze, meleeInvincible, projectileInvincible, grabInvincible
+                                     the frames each of these frame flags is set on;
                 locks                each sequence it went through, with moveLock and actionLock,
                                      SokuLib's names for the sequence's cancel levels (which moves
                                      may cancel it is expected to follow from these: to be checked);
@@ -68,8 +70,10 @@ What the log holds (one line each, starting with the frame and P1 or P2)
               lost. N is the card's id, as in data/cards.csv.
   skill levels  effectiveSkillLevel/skilledSkillLevel by skill index, all of them once a battle and
               then as they change ("[2] 0/-1>1/0").
-  advantage   A move's advantage on hit or on block: how many frames sooner the attacker can act
-              again than the defender (negative when later), with the game frame each became free.
+  advantage   A move's advantage on hit, on right block or on wrong block (blocked the way the
+              attack wanted, high or low, or the other way; air blocks count as right): how many
+              frames sooner the attacker can act again than the defender (negative when later), with
+              the game frame each became free.
               Free is standing, crouching, walking, jumping or falling (actions 0 to 9). Counting
               starts when a hit or block lands (the defender goes into hitstun, 50 to 99, or
               blockstun, 150 to 166, or their hitstop starts); a later hit of the same move carries
