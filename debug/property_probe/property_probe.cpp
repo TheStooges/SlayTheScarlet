@@ -144,7 +144,7 @@ static const field g_player_fields[] = {
     PLAYER_FIELD(CHANGE_ANY, spotlightStrength),
     PLAYER_FIELD(CHANGE_ANY, isBELocked),
     PLAYER_FIELD(CHANGE_TIMER, spellBgTimer),
-    /* Each character's own counters (stances, charges, ...), named only by place. Written as timers,
+    /* General-purpose values each character's code uses as a move needs, named only by place. Timers,
      * so one that counts a frame at a time does not fill the log. */
     PLAYER_FIELD(CHANGE_TIMER, gpShort[0]),
     PLAYER_FIELD(CHANGE_TIMER, gpShort[1]),
@@ -397,11 +397,11 @@ static field_state g_player_state[2];
 static field_state g_character_state[2];   /* of the fields only the player's character has */
 static refill g_refills[2][PLAYER_FIELD_COUNT];
 static double g_previous[2][PLAYER_FIELD_COUNT];   /* the players' values on the previous frame */
-static int g_counter_hittable[2];   /* the player's pose on the previous frame had chOnHit */
-static int g_counter_hittable_now[2];
 static field_state g_weather_state;
 static seen_object g_objects[2][OBJECTS_MAX];
 static seen_object g_objects_now[OBJECTS_MAX];
+static int g_counter_hittable[2];   /* the player's pose on the previous frame had chOnHit */
+static int g_counter_hittable_now[2];
 static shown_object g_shown[2][OBJECTS_MAX];   /* the player's objects this frame, for the move */
 static int g_shown_count[2];
 static int g_object_count[2];
@@ -640,12 +640,13 @@ static void write_pose(unsigned frame, int side, const char *who, const GameObje
             "    attack: damage %d ratio %d chipdamage %d spiritdamage %d untech %d power %d limit %d, "
             "onHitPStun %d onHitEStun %d onBlockPStun %d onBlockEStun %d, onHitCardGain %d onBlockCardGain %d, "
             "onAirHitSet %d onGroundHitSet %d, onHitSpeed %g,%g, onHitSFX %d onHitFX %d, attackType %u "
-            "comboFlags %02X, %u attack boxes,",
+            "comboFlags %02X, extra %d,%d %d,%d %d,%d, unknownA0 %d A2 %d A4 %d, %u attack boxes,",
             data->damage, data->ratio, data->chipdamage, data->spiritdamage, data->untech, data->power, data->limit,
             data->onHitPStun, data->onHitEStun, data->onBlockPStun, data->onBlockEStun, data->onHitCardGain,
             data->onBlockCardGain, data->onAirHitSet, data->onGroundHitSet, data->onHitSpeed.x, data->onHitSpeed.y,
             data->onHitSFX, data->onHitFX, (unsigned)data->attackType, (unsigned)data->comboFlags,
-            (unsigned)data->attackBoxes.size());
+            data->extra1.x, data->extra1.y, data->extra2.x, data->extra2.y, data->extra3.x, data->extra3.y,
+            data->unknownA0, data->unknownA2, data->unknownA4, (unsigned)data->attackBoxes.size());
     write_flags("attackFlags", data->attackFlags.value, g_attack_flag_names);
     fputc('\n', g_file);
 }
@@ -678,6 +679,28 @@ static int can_hit(const GameObjectBase *base) {
 /* An object gone: how long it lasted and how it last met something. The meeting that erases it is
  * counted on the frame it goes, after the probe last saw it, so a bullet erased by a same-tier one or by
  * grazing gives its count plus that last one: its density number, or its graze resistance. */
+/* The kinds of object the other side had out (this frame or the last, by the order the sides are probed),
+ * one of which erased the bullet. */
+static void write_rivals(int other) {
+    int written = 0;
+
+    for (int wau = 0; wau < g_shown_count[other]; wau++) {
+        const shown_object *shown = &g_shown[other][wau];
+        int repeated = 0;
+
+        for (int j = 0; j < wau; j++)
+            if (g_shown[other][j].action == shown->action && g_shown[other][j].sequence == shown->sequence)
+                repeated = 1;
+        if (repeated)
+            continue;
+        if (!written++)
+            fprintf(g_file, "; P%d's objects out:", other + 1);
+        else
+            fputc(',', g_file);
+        fprintf(g_file, " %u seq %u", shown->action, shown->sequence);
+    }
+}
+
 static void write_gone(int side, unsigned frame, const seen_object *old) {
     int type = (int)object_value(old, "collisionType");
     int contacts = (int)object_value(old, "otherProjectileHit"), grazes = (int)object_value(old, "grazeCounter");
@@ -691,6 +714,9 @@ static void write_gone(int side, unsigned frame, const seen_object *old) {
         fprintf(g_file, "; grazed out: graze resistance %d frames", grazes + 1);
     else if (type == GameObjectBase::COLLISION_TYPE_BULLET_COLLIDE_HIGH_DENSITY)
         fprintf(g_file, "; erased by a higher-tier bullet");
+    if (type == GameObjectBase::COLLISION_TYPE_BULLET_COLLIDE_SAME_DENSITY
+        || type == GameObjectBase::COLLISION_TYPE_BULLET_COLLIDE_HIGH_DENSITY)
+        write_rivals(1 - side);
     fputc('\n', g_file);
 }
 
