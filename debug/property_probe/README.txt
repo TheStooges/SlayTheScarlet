@@ -23,7 +23,47 @@ Using the probe
      probe does nothing. A new properties.log is written at each launch: copy it first to keep it.
 
 What the log holds (one line each, starting with the frame and P1 or P2)
-  action      The player's action and sequence, when they change, with the character's name.
+  action      The player's action and sequence, when they change, with the character's name, the
+              player's position (x,y; the small position box drawn below the character) and which
+              way they face.
+  move        A move's frame data, written when it ends. A move is an action from 5A (300) on:
+              normals, bullets, skills and spells. Frame 1 is its first frame, the one where the
+              action starts.
+                startup     frames before its first active frame ("first active frame" gives the
+                            other common way of counting, startup + 1);
+                active      frames its own attack boxes (hitboxes) are out, all spans together;
+                            "active frames 7-9 12-13" lists them when there are gaps (multi-hits);
+                recovery    frames after its last active frame until another action takes over.
+                            Landing after an air move counts in its recovery.
+              Then its cancel options, which the character's code decides from these:
+                cancellable          the frames whose frame flags allow a cancel ("never" if none);
+                highJumpCancellable  the frames that allow a high jump cancel;
+                locks                each sequence it went through, with moveLock and actionLock,
+                                     SokuLib's names for the sequence's cancel levels (which moves
+                                     may cancel it is expected to follow from these: to be checked);
+                met                  the first frame it met something and how (HIT, BLOCKED, ...):
+                                     some cancels need the move to have hit or been blocked.
+              It ends "cancelled into action N" (a move from 5A on) or "then action N": back to
+              neutral, hit, or a jump or dash cancel (actions below 300; a cancel if it came before
+              the move's recovery ran out), after the frame given. To map a move's
+              cancels, try each one (normal, bullet, skill, spell, jump, dash) on whiff, on block and
+              on hit, and compare where each worked with the cancellable frames.
+              A move whose hitbox is a bullet gives the frame its first object could hit instead.
+              Frames where the player's animation stands still (hitstop, time stops) are not
+              counted; how many is written apart, so whiff a move for clean numbers.
+              The input itself is read a frame or more before the action starts; that delay is not
+              in these counts.
+  advantage   A move's advantage on hit or on block: how many frames sooner the attacker can act
+              again than the defender (negative when later), with the game frame each became free.
+              Free is standing, crouching, walking, jumping or falling (actions 0 to 9). Counting
+              starts when a hit or block lands (the defender goes into hitstun, 50 to 99, or
+              blockstun, 150 to 166, or their hitstop starts); a later hit of the same move carries
+              on, so a multi-hit is measured from its last hit. A bullet that lands after its move
+              ended counts for that move, or for the move running then if another has started.
+              It is "not measured" when the attacker goes into another move, a dash or a jump (a
+              cancel), when the defender is knocked down or techs, or after 600 frames. Practice's
+              dummy settings matter: let it stand and block (or not), with no reversal action, for
+              clean numbers.
   state       The player's values that changed this frame, as "name before>after", with the action they
               changed in. The first line of a battle lists them all. To keep the log readable:
                 - timers (spiritRegenDelay, invulnerability, untech, hitStop, ...) are written when
@@ -32,6 +72,17 @@ What the log holds (one line each, starting with the frame and P1 or P2)
                   refill, and as "stopped at" where the refill ends.
   pose        The first time a pose is shown in a battle, by the player or by one of its objects:
               its duration and frame flags (stand, guarding, graze, invincibility, armour, ...).
+              Then a "sprite:" line: the image it is drawn with, the rectangle cut from it, its
+              offset, render group and blend, and "own images" when an object draws from images
+              other than the character's. The image is the same number as in the effect probe's
+              effects.log, so debug/effect_probe/extract_images.py writes it out as a PNG.
+              Then a "boxes:" line, each box as left,top,right,bottom from the object's position:
+                collision   yellow: pushes characters out of each other so they do not overlap;
+                hurt        green, or cyan when the pose's frame flags hold chOnHit (counter-hit):
+                            an attack box touching one hits the character;
+                attack      red, the hitboxes: touching a hurt box hits with the "attack:" values;
+                extra       a count only, of boxes SokuLib has not named.
+              Boxes are probably given facing right and mirrored when facing left; confirm in game.
               A pose that can hit has an "attack:" line too: damage, ratio (proration), chipdamage,
               spiritdamage, untech, power, limit, hit and block stun, card gain on hit and on block,
               hit speed, attackType, comboFlags, attack box count and attack flags (grazable, grab,
