@@ -86,11 +86,17 @@ typedef struct {
     int excluded_count;
 } sts_offer_context;
 
+/* The fewest copies an offer of this card gives: copies_min, or with rarity on, for a rare skill or
+ * system card other than A Penny Saved, STS_RARE_COPIES_MIN (as far as copies_max allows, so one-card draft picks are
+ * unchanged). By decision (2026-12-21), so that those cards are worth taking over A Penny Saved. */
+#define STS_RARE_COPIES_MIN 2
+int sts_offer_copies_min(const sts_offer_settings *settings, const sts_card *card);
+
 /* Fills out with up to min(offer_count, max_out) offers for distinct cards. A card is
- * only eligible if at least copies_min of it fit; copies are then rolled between
- * copies_min and the most that fit, so a card close to a limit gets fewer copies. The
+ * only eligible if at least its fewest copies (sts_offer_copies_min) fit; copies are then rolled
+ * between those and the most that fit, so a card close to a limit gets fewer copies. The
  * copy odds weigh each number as they would over the whole range: with falling odds, a card
- * that can only take 1 or 2 copies gets them 4:3.
+ * that can only take 1 or 2 copies gets them 4:3, and one that needs 2 to 4 gets them 3:2:1.
  *
  * With rarity on, the tier is rolled from the weights. If it has no eligible card, or runs out
  * part way, the rest come from the nearest tier with a weight and a card left, the lower one
@@ -122,8 +128,9 @@ int sts_offer_generate_rolled(const sts_offer_context *context, uint32_t tier_ro
 int sts_offer_generate_instead(const sts_offer_context *context, const sts_offer *replaced, int count, sts_rng *rng,
                                sts_offer *out, int max_out);
 
-/* Lowers the offer's copies to the most that fit now, for one kept from an earlier reward. Returns 0,
- * changing nothing, if the card can no longer be offered at all. */
+/* Lowers the offer's copies to the most that fit now, for one kept from an earlier reward, or raises
+ * them to the card's fewest (one pinned before that rule). Returns 0, changing nothing, if the card
+ * can no longer be offered at all. */
 int sts_offer_fit(const sts_offer_context *context, sts_offer *offer);
 
 /* Returns 1 if the generator could have made this exact offer: used to check an offer made

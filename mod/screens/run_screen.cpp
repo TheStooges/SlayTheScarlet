@@ -1318,7 +1318,7 @@ static const char *slot_help(int action) {
     switch (action) {
     case STS_ACTION_SKIP:   return tr("Take none of these offers and keep your deck as it is.");
     case STS_ACTION_REROLL: return tr("Replace these offers with other cards of the same tier.");
-    case STS_ACTION_BAN:    return tr("Replace one offer with another card, and never see it again in this run.");
+    case STS_ACTION_BAN:    return tr("Take one offer away, and never see that card again in this run.");
     default:                return tr("Set one offer aside to take after a later match.");
     }
 }

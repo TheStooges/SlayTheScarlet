@@ -1,6 +1,6 @@
 # Slay the Scarlet: code map
 
-A map of the source as of 2026-12-20 (v0.9.3): what each file and each block
+A map of the source as of 2026-12-21 (v0.9.3 and the changes after it): what each file and each block
 of code is for, and how they call each other. Section 3 follows the code through what a player does;
 sections 4 and 5 go file by file. Function names are as in the source, so Ctrl+Shift+F finds them.
 
@@ -658,8 +658,8 @@ Portable C, no game or Windows headers, built as the `sts_core` library and test
 ### core/offer.c / offer.h: card offers
 | Block | Functions | Purpose |
 |---|---|---|
-| Making offers | `sts_offer_generate`, `sts_offer_generate_rolled`, `sts_offer_generate_instead` (internally `generate`, `collect_candidates`, `is_excluded`, `is_among`, `offer_tier`, `offers_total`, `roll_tier`, `fallback_tier`, `type_weight`, `roll_copies`, `shared_copies_total`) | Filters the pool first (type, copy limit, deck size, tier), then rolls. The rolled version takes the tier and total copies from the match's shared roll, and the instead version from the offers it replaces |
-| Checking | `sts_offer_is_valid`, `sts_offer_fit` | Could the generator have made this offer under the current rules (for saved offers); a pinned offer cut to the copies that fit |
+| Making offers | `sts_offer_generate`, `sts_offer_generate_rolled`, `sts_offer_generate_instead` (internally `generate`, `collect_candidates`, `is_excluded`, `is_among`, `offer_tier`, `offers_total`, `roll_tier`, `fallback_tier`, `type_weight`, `roll_copies`, `weight_of_copies`, `shared_copies_total`), `sts_offer_copies_min` | Filters the pool first (type, copy limit, deck size, tier, each card's fewest copies: 2 for a rare skill or system card other than A Penny Saved), then rolls. The rolled version takes the tier and total copies from the match's shared roll, and the instead version from the offers it replaces |
+| Checking | `sts_offer_is_valid`, `sts_offer_fit` | Could the generator have made this offer under the current rules (for saved offers); a pinned offer cut to the copies that fit, or raised to the card's fewest |
 | Applying | `sts_offer_apply_add`, `sts_offer_apply_remove`, `sts_offer_replace_chosen`, `sts_offer_replace_by_type`, `sts_offer_replace_random` | Work on a copy; change the deck only if the result is legal |
 | Replace helpers | `sts_replace_count_of_type`, `sts_replace_types_available` | Which types can give up cards, for the "by type" screen |
 
@@ -668,7 +668,7 @@ Portable C, no game or Windows headers, built as the `sts_core` library and test
 |---|---|---|
 | Draft | `sts_run_start` (with `random_seed_word`, `seed_from_word`), `sts_run_check_starters`, `sts_run_draft_pick` (internally `advance_draft`, `draft_offers`, `drafted_rares`) | The seed word (set or random) and the seed made from it; starter deck, then one card per pick until `size_min` |
 | After a match | `sts_run_begin_reward`, `sts_run_reward_pick`, `sts_run_random_offer`, `sts_run_reward_time_out` (internally `record_match`, `settle_reward`, `start_owed_rewards`, `keep_one_offer_at_random`, `random_type_of`, `removals_on_time_out`) | Records the match, rolls the reward or makes it automatically, queues owed rewards |
-| Skip, reroll, pin, ban | `sts_run_can_use_action`, `sts_run_use_action`, `sts_run_pinned_offer` (internally `replace_offers`, `set_offer_aside`, `cards_not_offered`, `exclude`, `roll_reward`, `add_pinned_offer`, `end_reward`) | Changes a reward's offers, or skips it, as often as the rules allow |
+| Skip, reroll, pin, ban | `sts_run_can_use_action`, `sts_run_use_action`, `sts_run_pinned_offer` (internally `replace_offers`, `remove_offer`, `cards_not_offered`, `exclude`, `roll_reward`, `add_pinned_offer`, `end_reward`) | Changes a reward's offers, or skips it, as often as the rules allow |
 | Tier roll | `sts_match_tier_roll` | A match's rarity roll from its shared seed |
 | Save format | `sts_run_serialize`, `sts_run_parse`, `sts_run_save`, `sts_run_load` (internally `checksum_matches`, `parse_run_cards`, `parse_run_details`, `read_seed_word`, `read_actions`, `rule_removed`, `read_offer`, `read_cards`, `read_int` and the like) | ASCII text with a checksum; atomic save through a `.tmp` file. Format 7 (`RUN_FORMAT_VERSION`); format 5 (`RUN_FORMAT_OLDEST`) loads without a seed word |
 | Checking and rules | `sts_run_validate` (with `offer_names_card`), `sts_run_adopt_rules`, `sts_run_rules_restorable` | Can a loaded run continue; move it onto new rules |

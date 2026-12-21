@@ -88,6 +88,7 @@ void test_offer_rarity(void);
 void test_offer_rare_deck(void);
 void test_offer_copy_odds(void);
 void test_offer_shared_copies(void);
+void test_offer_rare_copies(void);
 void test_offer_no_self_replace(void);
 void test_offer_runs(void);
 void test_offer_apply(void);

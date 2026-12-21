@@ -1059,3 +1059,78 @@ void test_offer_shared_copies(void) {
     int first_count = sts_offer_generate_rolled(&context, 99, &first_rng, first, 8);
     CHECK(first_count == 3 && copies_total(first, first_count) == 3);
 }
+
+/* With rarity on, rare skill and system cards other than A Penny Saved come with at least 2 copies, so they
+ * are worth taking over it; A Penny Saved, rare spells and the other tiers can still come alone. The
+ * draft, whose copies are always 1, is unchanged. */
+void test_offer_rare_copies(void) {
+    enum { ROLLS = 400 };
+    sts_settings settings;
+    int penny_alone = 0;
+    int raised_seen = 0;
+
+    sts_settings_defaults(&settings);
+    const sts_offer_settings *reward = &settings.reward;
+    uint32_t rare_roll = (uint32_t)(reward->rarity_weights[STS_RARITY_COMMON]
+                                    + reward->rarity_weights[STS_RARITY_UNCOMMON]);
+    uint32_t total = rare_roll + (uint32_t)reward->rarity_weights[STS_RARITY_RARE];
+    const sts_card *penny = sts_card_db_find(&g_db, 0, STS_CARD_A_PENNY_SAVED);
+
+    CHECK(penny != NULL && penny->type == STS_CARD_SYSTEM && sts_card_tier(penny) == STS_RARITY_RARE);
+    CHECK(sts_offer_copies_min(reward, penny) == 1);
+    CHECK(sts_offer_copies_min(&settings.draft, penny) == 1);
+    for (int character = 0; character < STS_NUM_CHARACTERS; character++) {
+        const sts_card_list *lists[2] = { &g_db.system, &g_db.characters[character] };
+        sts_offer_settings rarity_off = *reward;
+        sts_offer offer[8];
+        sts_deck deck;
+        sts_rng rng;
+
+        rarity_off.rarity = 0;
+        for (int list_index = 0; list_index < 2; list_index++)
+            for (int wau = 0; wau < lists[list_index]->count; wau++) {
+                const sts_card *card = &lists[list_index]->cards[wau];
+                int raised = sts_card_tier(card) == STS_RARITY_RARE && card->type != STS_CARD_SPELL && card != penny;
+                int expected = raised ? STS_RARE_COPIES_MIN : 1;
+
+                CHECK_EACH(sts_offer_copies_min(reward, card) == expected);
+                CHECK_EACH(sts_offer_copies_min(&settings.draft, card) == 1);
+                CHECK_EACH(sts_offer_copies_min(&rarity_off, card) == 1);
+            }
+
+        /* A starting deck of 20 cards that holds none of the rare ones. */
+        sts_deck_clear(&deck);
+        for (int wau = 0; wau < g_db.system.count && deck.count < settings.rules.deck_max; wau++)
+            if (sts_card_tier(&g_db.system.cards[wau]) != STS_RARITY_RARE)
+                add_copies(&deck, g_db.system.cards[wau].id, 2);
+        sts_offer_context context = { .db = &g_db, .character = character, .deck = &deck, .rules = &settings.rules,
+                                      .settings = reward };
+        sts_rng_seed(&rng, 53, (uint64_t)character);
+        for (uint32_t roll = 0; roll < ROLLS; roll++) {
+            int count = sts_offer_generate_rolled(&context, rare_roll + roll * total, &rng, offer, 8);
+
+            CHECK_EACH(count == 3);
+            for (int wau = 0; wau < count; wau++) {
+                const sts_card *card = sts_card_db_find(&g_db, character, offer[wau].id);
+                int fewest = sts_offer_copies_min(reward, card);
+
+                CHECK_EACH(offer[wau].copies >= fewest && sts_offer_is_valid(&context, &offer[wau]));
+                penny_alone += card == penny && offer[wau].copies == 1;
+                raised_seen += fewest == STS_RARE_COPIES_MIN;
+            }
+        }
+
+        /* An offer below the fewest is not one the generator makes; a pinned one is raised to it. */
+        for (int wau = 0; wau < g_db.characters[character].count; wau++) {
+            const sts_card *card = &g_db.characters[character].cards[wau];
+            sts_offer single = { card->id, card->type, 1 };
+
+            if (sts_offer_copies_min(reward, card) != STS_RARE_COPIES_MIN)
+                continue;
+            CHECK_EACH(!sts_offer_is_valid(&context, &single));
+            CHECK_EACH(sts_offer_fit(&context, &single) && single.copies == STS_RARE_COPIES_MIN);
+        }
+    }
+    CHECK_EACH_DONE();
+    CHECK(penny_alone > 0 && raised_seen > 0);
+}
