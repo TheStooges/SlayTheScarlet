@@ -23,6 +23,7 @@
  *     density number and graze resistance, which the character's code holds; see the README).
  * Nothing about the player or the machine is written. Release builds leave it out. */
 #include <math.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 #include "internal.h"
@@ -61,15 +62,20 @@ typedef struct {
     const char *name;
     int kind;
     double (*read)(const GameObjectBase *base);
+    int offset;   /* where it is in its object, to name raw words; -1 for none */
 } field;
 
-/* A field by its SokuLib name, read from what every object has, from a player, or from a bullet. */
+/* A field by its SokuLib name, read from what every object has, from a player, or from a bullet. A
+ * Player and a GameObject start with their GameObjectBase, so its offsets hold in both. */
 #define BASE_FIELD(kind, member) \
-    { #member, kind, [](const GameObjectBase *base) -> double { return (double)base->member; } }
+    { #member, kind, [](const GameObjectBase *base) -> double { return (double)base->member; }, \
+      (int)offsetof(GameObjectBase, member) }
 #define PLAYER_FIELD(kind, member) \
-    { #member, kind, [](const GameObjectBase *base) -> double { return (double)((const Player *)base)->member; } }
+    { #member, kind, [](const GameObjectBase *base) -> double { return (double)((const Player *)base)->member; }, \
+      (int)offsetof(Player, member) }
 #define OBJECT_FIELD(kind, member) \
-    { #member, kind, [](const GameObjectBase *base) -> double { return (double)((const GameObject *)base)->member; } }
+    { #member, kind, [](const GameObjectBase *base) -> double { return (double)((const GameObject *)base)->member; }, \
+      (int)offsetof(GameObject, member) }
 
 static const field g_player_fields[] = {
     BASE_FIELD(CHANGE_ANY, hp),
@@ -138,7 +144,7 @@ static const field g_object_fields[] = {
 
 /* The weather, which is the game's, not a player's (SokuLib's Weather.hpp names the numbers). */
 #define WEATHER_FIELD(kind, name) \
-    { #name, kind, [](const GameObjectBase *) -> double { return (double)SokuLib::name; } }
+    { #name, kind, [](const GameObjectBase *) -> double { return (double)SokuLib::name; }, -1 }
 
 static const field g_weather_fields[] = {
     WEATHER_FIELD(CHANGE_ANY, activeWeather),
@@ -225,6 +231,7 @@ typedef struct {
     int object_frame;         /* the first frame one of its own objects could hit, 0 for none */
     int collision_frame;      /* the first frame it met something (hit, blocked, ...), 0 for none */
     int collision_type;       /* what it met then, a SokuLib CollisionType */
+    int collision_before;     /* the player's collisionType when it started, kept from the move before */
     int card, card_cost;      /* the card it was played from, -1 for none */
     int skill_index;          /* the skill it is (SokuLib's skillIndex), -1 until seen */
     int skill_level;          /* effectiveSkillLevel of that skill then */
@@ -239,6 +246,7 @@ typedef struct {
     unsigned action;          /* the attacker's move */
     const char *landed;       /* how: "hit", "right block" or "wrong block" */
     unsigned since;           /* the game frame the opponent went into stun */
+    int late;                 /* frames after the move's first active frame it landed on, -1 unknown */
     unsigned attacker_free;   /* the game frames each could act again, 0 until then */
     unsigned defender_free;
     unsigned defender_action; /* the defender's action and hitstop on the previous frame, to see a new */
@@ -695,9 +703,10 @@ static void note_sequence(move_tracker *move, const Player *player) {
 
 static void raw_begin(int side, const Player *player) {
     raw_watch *raw = &g_raw[side];
+    const void *bytes = player;   /* its raw words, vtable pointer included: only compared, never used */
 
-    memcpy(raw->first, player, sizeof raw->first);
-    memcpy(raw->last, player, sizeof raw->last);
+    memcpy(raw->first, bytes, sizeof raw->first);
+    memcpy(raw->last, bytes, sizeof raw->last);
     memset(raw->changes, 0, sizeof raw->changes);
     memset(raw->first_change, 0, sizeof raw->first_change);
 }
@@ -717,9 +726,41 @@ static void raw_note(int side, const Player *player, int move_frame) {
     }
 }
 
-/* The Player's words that changed during the move, as offsets into it (Player.hpp gives the names it
- * knows by offset), each with its value at the start and the end, as hex and as two shorts. Words that
- * changed on most frames (positions, timers) are only counted. */
+/* 1 for the Player's words that only copy what is drawn: the sprite's vertices (before position) and the
+ * boxes placed in the world (boxData). They change with every pose and hide the values worth finding. */
+static int raw_skipped(size_t offset) {
+    size_t boxes = offsetof(Player, boxData);
+
+    return offset < offsetof(Player, position) || (offset >= boxes && offset < boxes + sizeof(((Player *)0)->boxData));
+}
+
+/* The SokuLib name of the player field that starts at this offset, NULL for none. */
+static const char *raw_name(size_t offset) {
+    for (int wau = 0; wau < PLAYER_FIELD_COUNT; wau++)
+        if (g_player_fields[wau].offset == (int)offset)
+            return g_player_fields[wau].name;
+    return NULL;
+}
+
+/* A word's value: hex, then as an int when it is a small one, else as a float when it reads as one,
+ * else as two shorts. */
+static void write_word(unsigned word) {
+    float as_float;
+
+    memcpy(&as_float, &word, sizeof as_float);
+    fprintf(g_file, "%08X", word);
+    if ((int)word > -1000000 && (int)word < 1000000)
+        fprintf(g_file, " (%d)", (int)word);
+    else if (fabsf(as_float) > 1e-4f && fabsf(as_float) < 1e7f)
+        fprintf(g_file, " (%g)", as_float);
+    else
+        fprintf(g_file, " (%d,%d)", (short)(word & 0xFFFF), (short)(word >> 16));
+}
+
+/* The Player's words that changed during the move, as offsets into it, with SokuLib's name where a
+ * logged field starts there (Player.hpp names more by offset), the value at the start and the end, how
+ * many frames it changed on and the first. Words that copy the drawing (raw_skipped), and words that
+ * changed on most frames (position, timers), are only counted. */
 static void write_raw(int side, int frames) {
     const raw_watch *raw = &g_raw[side];
     int busy = 0, written = 0;
@@ -727,19 +768,21 @@ static void write_raw(int side, int frames) {
     for (size_t wau = 0; wau < RAW_WORDS; wau++) {
         if (!raw->changes[wau])
             continue;
-        if (raw->changes[wau] > 4 && raw->changes[wau] * 2 > frames) {
+        if (raw_skipped(wau * 4) || (raw->changes[wau] > 4 && raw->changes[wau] * 2 > frames)) {
             busy++;
             continue;
         }
-        unsigned first = raw->first[wau], last = raw->last[wau];
-        fprintf(g_file, "%s +0x%03X %08X>%08X (%d,%d>%d,%d) %u times from frame %u", written ? "," : "    raw:",
-                (unsigned)(wau * 4), first, last, (short)(first & 0xFFFF), (short)(first >> 16),
-                (short)(last & 0xFFFF), (short)(last >> 16), (unsigned)raw->changes[wau],
-                (unsigned)raw->first_change[wau]);
+        const char *name = raw_name(wau * 4);
+        fprintf(g_file, "%s +0x%03X %s ", written ? "," : "    raw:", (unsigned)(wau * 4), name ? name : "unnamed");
+        write_word(raw->first[wau]);
+        fputc('>', g_file);
+        write_word(raw->last[wau]);
+        fprintf(g_file, " %u times from frame %u", (unsigned)raw->changes[wau], (unsigned)raw->first_change[wau]);
         written = 1;
     }
     if (written || busy)
-        fprintf(g_file, "%s%d words changed on most frames, left out\n", written ? "; " : "    raw: ", busy);
+        fprintf(g_file, "%s%d words of drawing or changed on most frames, left out\n", written ? "; " : "    raw: ",
+                busy);
 }
 
 /* Gives the move the card that left the hand as it started. A card that left after the start is only
@@ -782,6 +825,7 @@ static void track_move(int side, unsigned frame, const Player *player, long obje
         move->start = frame;
         move->card = -1;
         move->skill_index = -1;
+        move->collision_before = (int)player->collisionType;
         claim_card(side, frame, move, 1);
         raw_begin(side, player);
     } else if (animation == move->animation) {
@@ -805,13 +849,15 @@ static void track_move(int side, unsigned frame, const Player *player, long obje
     note_span(&move->grab_invincible, move->frames, data && data->frameFlags.grabInvincible);
     if (object_born >= (long)move->start && !move->object_frame)
         move->object_frame = move->frames;
-    if (player->collisionType != GameObjectBase::COLLISION_TYPE_NONE && !move->collision_frame) {
+    if (!move->collision_frame && player->collisionType != GameObjectBase::COLLISION_TYPE_NONE
+        && (int)player->collisionType != move->collision_before) {
         move->collision_frame = move->frames;
         move->collision_type = (int)player->collisionType;
     }
-    if (move->skill_index < 0 && player->skillIndex >= 0 && player->skillIndex < SKILLS_MAX) {
-        move->skill_index = player->skillIndex;
-        move->skill_level = player->effectiveSkillLevel[player->skillIndex];
+    int skill = player->skillIndex;
+    if (move->skill_index < 0 && skill >= 0 && skill < SKILLS_MAX) {
+        move->skill_index = skill;
+        move->skill_level = player->effectiveSkillLevel[skill];
     }
     claim_card(side, frame, move, 0);
     raw_note(side, player, move->frames);
@@ -923,13 +969,18 @@ static void write_advantage(int side, unsigned frame, advantage_tracker *advanta
                             unsigned other_action) {
     fprintf(g_file, "%u P%d advantage of action %u on %s: ", frame, side + 1, advantage->action,
             advantage->landed);
-    if (not_measured)
-        fprintf(g_file, "not measured, %s action %u\n", not_measured, other_action);
-    else
-        fprintf(g_file, "%+d (P%d free on frame %u, P%d on frame %u)\n",
-                (int)advantage->defender_free - (int)advantage->attacker_free, side + 1, advantage->attacker_free,
-                2 - side, advantage->defender_free);
     advantage->armed = 0;
+    if (not_measured) {
+        fprintf(g_file, "not measured, %s action %u\n", not_measured, other_action);
+        return;
+    }
+    int measured = (int)advantage->defender_free - (int)advantage->attacker_free;
+    fprintf(g_file, "%+d (P%d free on frame %u, P%d on frame %u)", measured, side + 1, advantage->attacker_free,
+            2 - side, advantage->defender_free);
+    if (advantage->late >= 0)
+        fprintf(g_file, "; landed %d frames after its first active frame, so %+d on that frame", advantage->late,
+                measured - advantage->late);
+    fputc('\n', g_file);
 }
 
 /* 1 on the frame a hit or block lands on the defender: they go into stun, or their hitstop starts. */
@@ -974,6 +1025,16 @@ static void write_hit(int side, unsigned frame, const Player *player, const Play
     fputc('\n', g_file);
 }
 
+/* How many frames after its first active frame (its own hitbox's, else its object's) the running move
+ * is, -1 when it has ended or has no hitbox yet. */
+static int landed_late(const move_tracker *move) {
+    int first = move->active.count ? move->active.start[0] : move->object_frame;
+
+    if (!move->running || !first)
+        return -1;
+    return move->frames - first;
+}
+
 /* Follows each hit or block that lands, for the move running then (or the last one, for a bullet that
  * lands after it), and writes its advantage once both players are free (the attacker by any free
  * action but a jump, which straight out of the move is a jump cancel). A later hit of the same move
@@ -996,6 +1057,7 @@ static void track_advantage(int side, unsigned frame, const Player *player) {
         advantage->action = move->action;
         advantage->landed = landing_kind(defender);
         advantage->since = frame;
+        advantage->late = landed_late(move);
         advantage->attacker_free = 0;
         advantage->defender_free = 0;
     }
