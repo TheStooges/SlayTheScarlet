@@ -249,8 +249,20 @@ community wiki (see `debug/property_probe/README.txt` for the log). Names are So
 - **Landing lag:** Komachi's j6A lands for 7 frames either way, with the same images, but on a whiff in
   its own sequence 1 (`stand cancellable`, no `guardAvailable`, so she cannot block) and on a hit in the
   normal landing, action 10 (`guardAvailable`). The lag is the loss of blocking, not extra frames.
-  `counterHitDmgMultiplier` is not the counter hit itself: it changes only with Dust Storm and Meiling's
-  charge-up cards (to check).
+- **Counter hits** set the attacker's `comboModifiers.counter` (bit 0x20) on the hit, and deal about 4/3
+  of the pose's damage (Remilia 800 to 1066, Udonge 850 to 1133; one Suwako hit, 200 to 320, is
+  unexplained). Whether the defender's `chOnHit` frame flag, read on the frame before, also marks them is
+  not tested yet. `counterHitDmgMultiplier` changes only with Dust Storm and Meiling's charge-up cards,
+  by the user's account (to check).
+- **Boxes in play** (`boxData` on the object, the probe's "boxes then" line) are the pose's boxes placed
+  on the stage and mirrored for a character facing left: Tenshi's 5A box 24..118 became -118..-24 from
+  her position. The pose data itself is written facing right.
+- **`gpShort` and `gpFloat`** on the player are scratch values each character's code uses as a move needs
+  (several change in flight, action 214, and in bullet moves), not lasting state. Read them while
+  studying one move.
+- **Density tier** is not `attackType`, `power` or the attack flags: over 17 kinds of clashing bullet
+  (Komachi, Reimu, Sakuya, Suwako) none of these orders the winners above the losers. Next to check: the
+  pose values SokuLib has not named (`extra1-3`, `unknownA0/A2/A4`), now on the probe's attack line.
 - **Spell cards:** the superflash sets the caster's `timeStop` to 40. On block, as the probe measures
   them on the first active frame: Komachi's 2A -4, 5AAA -24, spell 201 (action 601) -39.
 - **Skill cards:** a skill's index (`skillIndex`, `effectiveSkillLevel[]`) is its card id minus 100.

@@ -124,8 +124,9 @@ What the log holds (one line each, starting with the frame and P1 or P2)
                   it ticks every few frames; frames it was stopped (hitstop) are in F.
               Besides SokuLib's named values, comboModifiers is written bit by bit (liftAttack,
               smashAttack, borderResist, chainArt, chainSpell, counter, 0 or 1), and gpShort[0-5]
-              and gpFloat[0-5] are each character's own counters (stances, charges and the like),
-              named only by place: find what one means by when it changes.
+              and gpFloat[0-5] are general-purpose values each character's code uses as a move
+              needs (flight, a bullet's charge, ...), named only by place: read them while studying
+              a move, by when they change.
   <character> The fields only that character has, which SokuLib names in its class for it
               (lib/SokuLib/src/Player.hpp), on their own line as they change, like the state line:
               mostly the timers of a spell card's lasting effect (Reimu's fantasyHeavenTimer and
@@ -142,11 +143,11 @@ What the log holds (one line each, starting with the frame and P1 or P2)
               dealt, limit added, rate after, meter gained and spirit lost on block, for checking a
               changed move. If a value moves a frame after the hit, it is on the next state line
               instead. Two ways of telling a counter hit are logged until one is shown to match the
-              game: "(counter hit)" from chOnHit, and comboModifiers.counter.
+              game: "(counter hit)" from chOnHit, and the attacker's comboModifiers.counter (0>1).
               Under it, "boxes then": the attacker's attack and hurt boxes and the defender's hurt
-              boxes as the game keeps them that frame (boxData), with both positions. Unlike the
-              pose's boxes, these look placed on the stage and turned to the facing; compare a hit
-              facing left with one facing right to check.
+              boxes as the game keeps them that frame (boxData), with both positions: placed on the
+              stage and mirrored for a character facing left (pose box 24..118 is -118..-24 from
+              the position).
   weather     activeWeather, displayedWeather and displayedWeatherOrb as they change (numbers as in
               lib/SokuLib/src/Weather.hpp: 3 is Blue Sky, 4 Hail, ...). Not weatherCounter:
               Practice holds it at its top, so a crystal landing takes 5 off it (0.5 on screen) and
@@ -165,7 +166,8 @@ What the log holds (one line each, starting with the frame and P1 or P2)
               Boxes are probably given facing right and mirrored when facing left; confirm in game.
               A pose that can hit has an "attack:" line too: damage, ratio (proration), chipdamage,
               spiritdamage, untech, power, limit, hit and block stun, card gain on hit and on block,
-              hit speed, attackType, comboFlags, attack box count and attack flags (grazable, grab,
+              hit speed, attackType, comboFlags, the pose values SokuLib has not named (extra1-3,
+              unknownA0/A2/A4), attack box count and attack flags (grazable, grab,
               unblockable, guardCrush, ...). These come from the character's pattern data, so each
               is a value of one pose, which a later change could set.
   object      Each object (bullet, effect, summon) of the player: "new" with its starting values when
@@ -175,6 +177,8 @@ What the log holds (one line each, starting with the frame and P1 or P2)
               it, the line ends with its density number or graze resistance: the last contact or
               graze frame is counted as it goes, after the probe's last look, so those are the
               counts plus one (5C: "density number 1", "graze resistance 10 frames", as the wiki).
+              When another bullet erased it, the line also lists the kinds of object the other
+              player had out, one of which did it.
               #N tells objects apart within a battle.
 
 Reading it
@@ -196,9 +200,10 @@ Reading it
     limit. So both numbers are likely constants in each character's code rather than pattern data,
     and the "gone" line is where to read them: it gives the density number or graze resistance when
     a same-tier bullet or grazing erased the bullet (checked against 5C). Where the tier is kept is
-    not known (not attackType, which is the strength): look for a pose value that matches known
-    tiers in the "attack:" lines, or a raw word. Some bullets never meet others at all (Yuyuko's C
-    bullets): their collisionType stays clear of the bullet types.
+    not known: not attackType (the strength), power, or the attack flags, compared over 17 kinds
+    of clashing bullet. Look next at the extra and unknown values in the "attack:" lines. Some
+    bullets never meet others at all (Yuyuko's C bullets): their collisionType stays clear of the
+    bullet types.
   - A value that the log shows changing on the player but that no pose holds (a spell's
     spiritRegenDelay, for example) is set by the character's code, not its pattern data: changing it
     later needs a hook on that code, not a data edit. The action it changed in says where to look.
