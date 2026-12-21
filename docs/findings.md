@@ -200,9 +200,12 @@ community wiki (see `debug/property_probe/README.txt` for the log). Names are So
   frame with an attack box, and its total is the frames until the action ends: 4A and 5A 9 / 3 / 26,
   DB 13 / 22 / 54, talisman 12 / 2 / 58, 5C's bullet from frame 25 of 65, all as the wiki says.
 - **Frame flags:** the wiki's "motion cancel" is `highJumpCancellable` (5C from frame 33, as listed);
-  `cancellable` runs from the first active frame on (4A and 5A 9-26). The talisman's invincibility,
-  1-13, is `meleeInvincible`, `projectileInvincible` and `grabInvincible` together. DB's `graze`
-  flag runs 4-34, where the wiki says 3-34: unexplained.
+  `cancellable` runs from the first active frame on (4A and 5A 9-26). The talisman's invincibility, 1-13,
+  is `meleeInvincible`, `projectileInvincible` and `grabInvincible` together. DB's `graze` flag runs 4-34
+  on every DB logged (14 in one battle alone, facing both ways), where the wiki says 3-34: most likely
+  the wiki is a frame off. Boxes come from the pose's pattern data, one set whatever the facing, so the
+  probe's boxes read as facing right (the game must mirror them for a character facing left; not
+  checked).
 - **Advantage** matches the wiki once taken on the first active frame (5A -2, DB -20 on right block
   and -14 on wrong block, 5C -19), so the wiki's numbers assume the hit lands on its first active
   frame; a later one gains the frames in between.
@@ -223,11 +226,17 @@ community wiki (see `debug/property_probe/README.txt` for the log). Names are So
   count is back to 0 once the player is free.
 - **Guard crush** puts the defender in action 143 (`ACTION_GROUND_CRUSHED`, 145 in the air), not a
   blockstun action, for about 60 frames (sequences 0 to 2), with hitstop 9 and `untech` 16384. Each of
-  five crushes by the charged 6[A] and 3[A] took one orb: `currentSpirit` and `maxSpirit` both fell by
-  200, though 6[A]'s `spiritdamage` is 400. The broken orb mends when `timeWithBrokenOrb`, climbing 18 a
-  frame, ends (4790 here, about 266 frames): it goes back to 0 and `maxSpirit` gains 200. Blocked the
-  right way with one orb left, 6[A] and 3[A] took no spirit and did not crush (as 5AAAA, right-blocked,
-  took none).
+  five crushes by the charged 6[A] and 3[A] took one orb (`maxSpirit` 200 less, though 6[A]'s
+  `spiritdamage` is 400) and so did two by Komachi's 5AAAA; a crush also fills the orbs left, as
+  `currentSpirit` becomes the new `maxSpirit` (600 to 800 when a 5AAAA took `maxSpirit` from 1000 to
+  800). Advantage on crush, on the first active frame: 5AAAA +25, Suika's 3[A] +14. A broken orb mends
+  when `timeWithBrokenOrb` passes about 4790 (mended at 4790 to 4795): it goes back to 0, `maxSpirit`
+  gains 200, and it climbs again while orbs are still broken. It climbs faster the more orbs are broken:
+  5 a frame with one (about 960 frames to mend), 7 with two, 18 with four; it pauses in hitstop. Blocked
+  the right way with one orb left, 6[A] and 3[A] took no spirit and did not crush (as 5AAAA,
+  right-blocked, took none).
+- **Spell cards:** the superflash sets the caster's `timeStop` to 40. On block, as the probe measures
+  them on the first active frame: Komachi's 2A -4, 5AAA -24, spell 201 (action 601) -39.
 - **Skill cards:** a skill's index (`skillIndex`, `effectiveSkillLevel[]`) is its card id minus 100.
   Playing card 104 (the other version of Komachi's first skill) set `[4]` to level 1 (`skilledSkillLevel`
   1) and `skilledSkillLevel[0]` to -1, and the skill's moves then ran with `skillIndex` 4.

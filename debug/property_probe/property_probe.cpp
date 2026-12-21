@@ -85,7 +85,7 @@ static const field g_player_fields[] = {
     PLAYER_FIELD(CHANGE_GAUGE, currentSpirit),
     PLAYER_FIELD(CHANGE_ANY, maxSpirit),
     PLAYER_FIELD(CHANGE_TIMER, spiritRegenDelay),
-    PLAYER_FIELD(CHANGE_GAUGE, timeWithBrokenOrb),   /* climbs 18 a frame until the orb mends */
+    PLAYER_FIELD(CHANGE_GAUGE, timeWithBrokenOrb),   /* climbs to about 4790, then an orb mends */
     PLAYER_FIELD(CHANGE_ANY, handInfo.cardGauge),
     PLAYER_FIELD(CHANGE_ANY, handInfo.cardCount),
     PLAYER_FIELD(CHANGE_ANY, comboCount),
@@ -226,6 +226,7 @@ typedef struct {
 typedef struct {
     unsigned action, sequence;
     unsigned born, origin;
+    int can_hit;
 } shown_object;
 
 /* One use of a move (an action from 5A, 300, on), counted while it runs, to write its frame data when
@@ -592,9 +593,8 @@ static unsigned origin_of(int side, int now_count, const GameObject *object, uns
     return frame;
 }
 
-static long probe_objects(int side, unsigned frame, Player *player) {
+static void probe_objects(int side, unsigned frame, Player *player) {
     int now_count = 0;
-    long newest_hitting = -1;
 
     for (auto object : player->objectList->getList()) {
         const seen_object *before = NULL;
@@ -627,9 +627,8 @@ static long probe_objects(int side, unsigned frame, Player *player) {
         shown->sequence = object->frameState.sequenceId;
         shown->born = now->born;
         shown->origin = now->origin;
+        shown->can_hit = can_hit(object);
         write_pose(frame, side, "object", object);
-        if (can_hit(object) && (long)now->born > newest_hitting)
-            newest_hitting = (long)now->born;
     }
     for (int wau = 0; wau < g_object_count[side]; wau++) {
         const seen_object *old = &g_objects[side][wau];
@@ -643,7 +642,6 @@ static long probe_objects(int side, unsigned frame, Player *player) {
     }
     memcpy(g_objects[side], g_objects_now, sizeof(seen_object) * (size_t)now_count);
     g_object_count[side] = now_count;
-    return newest_hitting;
 }
 
 static unsigned animation_of(const Player *player) {
@@ -862,14 +860,18 @@ static void claim_card(int side, unsigned frame, move_tracker *move, int at_star
 /* Lists the kinds of object the move's own objects show this frame, counting the ones that start in
  * each. Its own are those made since it began, with their children; when it cancelled another move,
  * those made on its first frame are the other move's (a bullet move becomes cancellable as it fires,
- * so a bullet made on the frame of a cancel is the cancelled move's). */
-static void note_objects(int side, unsigned frame, move_tracker *move) {
+ * so a bullet made on the frame of a cancel is the cancelled move's). Returns 1 when one of them can
+ * hit. */
+static int note_objects(int side, unsigned frame, move_tracker *move) {
+    int hitting = 0;
+
     for (int wau = 0; wau < g_shown_count[side]; wau++) {
         const shown_object *shown = &g_shown[side][wau];
         move_object *kind = NULL;
 
         if (shown->origin < move->start || (move->cancelled_into && shown->origin == move->start))
             continue;
+        hitting |= shown->can_hit;
         for (int j = 0; j < move->object_count && !kind; j++)
             if (move->objects[j].action == shown->action && move->objects[j].sequence == shown->sequence)
                 kind = &move->objects[j];
@@ -884,6 +886,7 @@ static void note_objects(int side, unsigned frame, move_tracker *move) {
         if (shown->born == frame)
             kind->started++;
     }
+    return hitting;
 }
 
 /* 1 when the running move's action starts over without changing (a 2A pressed again): its animation
@@ -897,7 +900,7 @@ static int restarts(const move_tracker *move, const Player *player, unsigned ani
 /* Follows the player's move: starts it with an action from 5A on, counts its frames, hitboxes and
  * cancel flags, and writes its frame data when another action takes over (landing after it is still
  * part of it). */
-static void track_move(int side, unsigned frame, const Player *player, long object_born) {
+static void track_move(int side, unsigned frame, const Player *player) {
     move_tracker *move = &g_moves[side];
     unsigned action = player->frameState.actionId;
     unsigned animation = animation_of(player);
@@ -928,7 +931,7 @@ static void track_move(int side, unsigned frame, const Player *player, long obje
         claim_card(side, frame, move, 1);
         raw_begin(side, player);
     }
-    note_objects(side, frame, move);
+    int objects_hit = note_objects(side, frame, move);
     if (move->frames && animation == move->animation) {
         move->frozen++;
         return;
@@ -948,7 +951,7 @@ static void track_move(int side, unsigned frame, const Player *player, long obje
     note_span(&move->melee_invincible, move->frames, data && data->frameFlags.meleeInvincible);
     note_span(&move->projectile_invincible, move->frames, data && data->frameFlags.projectileInvincible);
     note_span(&move->grab_invincible, move->frames, data && data->frameFlags.grabInvincible);
-    if (object_born >= (long)move->start && !move->object_frame)
+    if (objects_hit && !move->object_frame)
         move->object_frame = move->frames;
     if (!move->collision_frame && player->collisionType != GameObjectBase::COLLISION_TYPE_NONE
         && (int)player->collisionType != move->collision_before) {
@@ -1214,7 +1217,9 @@ static void probe_side(int side, unsigned frame) {
     track_hand(side, frame, player);
     track_skill_levels(side, frame, player);
     g_shown_count[side] = 0;
-    track_move(side, frame, player, player->objectList ? probe_objects(side, frame, player) : -1);
+    if (player->objectList)
+        probe_objects(side, frame, player);
+    track_move(side, frame, player);
     track_advantage(side, frame, player);
 }
 
