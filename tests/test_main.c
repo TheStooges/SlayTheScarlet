@@ -27,6 +27,7 @@ int main(void) {
     test_offer_rare_deck();
     test_offer_copy_odds();
     test_offer_shared_copies();
+    test_offer_rare_copies();
     test_offer_no_self_replace();
     test_offer_runs();
     test_offer_apply();

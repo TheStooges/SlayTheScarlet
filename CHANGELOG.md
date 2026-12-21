@@ -18,6 +18,9 @@ What changed in each release of Slay the Scarlet. Releases are on the
   spell no longer turns up in most of their Rare rewards. Komachi: Poor Fate "Short Life Expectancy"
   is Rare, Malice Sign "Irresolute Bound Spirit" Uncommon, and Death Song "Ferriage in the Deep Fog"
   Common. Sanae: Sea Opening "The Day the Sea Split" is Rare.
+- **Ban takes the offer away**, as Pin does, instead of putting another card in its place.
+- **Rare skill cards, Sword of Scarlet Perception and Illness Recovery Charm come with at least 2
+  copies** in rewards, so they are worth taking over A Penny Saved, which can still come alone.
 
 ### Upgrading
 

@@ -3,6 +3,7 @@
 
 typedef struct {
     const sts_card *card;
+    int min_copies;
     int max_copies;
 } candidate;
 
@@ -19,6 +20,10 @@ typedef struct {
 
 static int min_int(int first, int second) {
     return first < second ? first : second;
+}
+
+static int max_int(int first, int second) {
+    return first > second ? first : second;
 }
 
 static int distance(int first, int second) {
@@ -55,7 +60,16 @@ static int replace_capacity(const sts_offer_context *context, const sts_card *ca
     return best;
 }
 
-/* The most copies of this card that the mode allows, ignoring copies_min. */
+int sts_offer_copies_min(const sts_offer_settings *settings, const sts_card *card) {
+    int raised = settings->rarity && sts_card_tier(card) == STS_RARITY_RARE && card->type != STS_CARD_SPELL
+                 && !(card->type == STS_CARD_SYSTEM && card->id == STS_CARD_A_PENNY_SAVED);
+
+    if (!raised)
+        return settings->copies_min;
+    return max_int(settings->copies_min, min_int(STS_RARE_COPIES_MIN, settings->copies_max));
+}
+
+/* The most copies of this card that the mode allows, ignoring the fewest. */
 static int max_copies_for(const sts_offer_context *context, const sts_card *card) {
     const sts_deck *deck = context->deck;
     const sts_rules *rules = context->rules;
@@ -118,10 +132,12 @@ static void collect_candidates(const sts_offer_context *context, const sts_card_
             continue;
         if (offer_settings->rarity && offer_settings->rarity_weights[tier] <= 0)
             continue;
+        int min_copies = sts_offer_copies_min(offer_settings, card);
         int max_copies = max_copies_for(context, card);
-        if (max_copies < offer_settings->copies_min)
+        if (max_copies < min_copies)
             continue;
         out->items[out->count].card = card;
+        out->items[out->count].min_copies = min_copies;
         out->items[out->count].max_copies = max_copies;
         out->count++;
     }
@@ -217,24 +233,28 @@ static int copies_weight(const sts_offer_settings *offer_settings, int extra) {
     return 1;
 }
 
-/* How many copies an offer gives, from copies_min up to max_copies. Each number weighs what it
- * would over the whole range, so the numbers that fit keep their proportions. */
-static int roll_copies(const sts_offer_settings *offer_settings, int max_copies, sts_rng *rng) {
-    int available = max_copies - offer_settings->copies_min + 1;
-    int total = 0;
-    int extra;
+/* The weight of an offer of this many copies. */
+static int weight_of_copies(const sts_offer_settings *offer_settings, int copies) {
+    return copies_weight(offer_settings, copies - offer_settings->copies_min);
+}
 
-    for (extra = 0; extra < available; extra++)
-        total += copies_weight(offer_settings, extra);
+/* How many copies an offer gives, from min_copies up to max_copies. Each number weighs what it
+ * would over the whole range, so the numbers that fit keep their proportions. */
+static int roll_copies(const sts_offer_settings *offer_settings, int min_copies, int max_copies, sts_rng *rng) {
+    int total = 0;
+    int copies;
+
+    for (copies = min_copies; copies <= max_copies; copies++)
+        total += weight_of_copies(offer_settings, copies);
     int roll = (int)sts_rng_below(rng, (uint32_t)total);
-    for (extra = 0; extra < available - 1; extra++) {
-        int weight = copies_weight(offer_settings, extra);
+    for (copies = min_copies; copies < max_copies; copies++) {
+        int weight = weight_of_copies(offer_settings, copies);
 
         if (roll < weight)
             break;
         roll -= weight;
     }
-    return offer_settings->copies_min + extra;
+    return copies;
 }
 
 /* ---------- the same total of copies for both players of a match ---------- */
@@ -253,7 +273,7 @@ static int shared_copies_total(const sts_offer_settings *offer_settings, uint32_
     /* Its own stream, so the total says nothing about the tier the roll's remainder picked. */
     sts_rng_seed(&rng, match_roll, 0x636F70696573uLL);
     for (int wau = 0; wau < offer_settings->offer_count && wau < STS_OFFER_MAX; wau++)
-        total += roll_copies(offer_settings, offer_settings->copies_max, &rng);
+        total += roll_copies(offer_settings, offer_settings->copies_min, offer_settings->copies_max, &rng);
     return total;
 }
 
@@ -261,8 +281,8 @@ static int shared_copies_total(const sts_offer_settings *offer_settings, uint32_
  * lower one if two are as near). Each way to spread it is as likely as rolling it offer by offer
  * with the copy odds would make it. ways[offer][total] is the weight of all the ways the offers from
  * that one on can give that total. */
-static void spread_copies(const sts_offer_settings *offer_settings, int target, const int *max_copies, int count,
-                          sts_rng *rng, sts_offer *out) {
+static void spread_copies(const sts_offer_settings *offer_settings, int target, const int *min_copies,
+                          const int *max_copies, int count, sts_rng *rng, sts_offer *out) {
     static uint64_t ways[STS_OFFER_MAX + 1][SPREAD_TOTAL_MAX + 1];
     int highest[STS_OFFER_MAX];
     int best = -1;
@@ -272,9 +292,8 @@ static void spread_copies(const sts_offer_settings *offer_settings, int target, 
     for (int wau = count - 1; wau >= 0; wau--) {
         highest[wau] = min_int(max_copies[wau], SPREAD_OFFER_MAX);
         for (int total = 0; total <= SPREAD_TOTAL_MAX; total++)
-            for (int copies = offer_settings->copies_min; copies <= highest[wau] && copies <= total; copies++)
-                ways[wau][total] += (uint64_t)copies_weight(offer_settings, copies - offer_settings->copies_min)
-                                    * ways[wau + 1][total - copies];
+            for (int copies = min_copies[wau]; copies <= highest[wau] && copies <= total; copies++)
+                ways[wau][total] += (uint64_t)weight_of_copies(offer_settings, copies) * ways[wau + 1][total - copies];
     }
     for (int total = 0; total <= SPREAD_TOTAL_MAX; total++)
         if (ways[0][total] > 0 && (best < 0 || distance(total, target) < distance(best, target)))
@@ -285,10 +304,9 @@ static void spread_copies(const sts_offer_settings *offer_settings, int target, 
         uint64_t roll = sts_rng_below64(rng, ways[wau][best]);
         int copies;
 
-        for (copies = offer_settings->copies_min; copies < highest[wau]; copies++) {
+        for (copies = min_copies[wau]; copies < highest[wau]; copies++) {
             uint64_t weight = copies > best ? 0
-                : (uint64_t)copies_weight(offer_settings, copies - offer_settings->copies_min)
-                  * ways[wau + 1][best - copies];
+                : (uint64_t)weight_of_copies(offer_settings, copies) * ways[wau + 1][best - copies];
 
             if (roll < weight)
                 break;
@@ -321,6 +339,7 @@ static int generate(const sts_offer_context *context, const uint32_t *tier_roll,
     const sts_offer_settings *settings = context->settings;
     tier_candidates tiers[STS_TIER_COUNT];
     tier_candidates reserve[STS_TIER_COUNT];
+    int min_copies[STS_OFFER_MAX];
     int max_copies[STS_OFFER_MAX];
     int wau;
     int tier;
@@ -362,15 +381,17 @@ static int generate(const sts_offer_context *context, const uint32_t *tier_roll,
 
         out[wau].id = picked.card->id;
         out[wau].type = picked.card->type;
-        out[wau].copies = roll_copies(settings, picked.max_copies, rng);
-        if (wau < STS_OFFER_MAX)
+        out[wau].copies = roll_copies(settings, picked.min_copies, picked.max_copies, rng);
+        if (wau < STS_OFFER_MAX) {
+            min_copies[wau] = picked.min_copies;
             max_copies[wau] = picked.max_copies;
+        }
     }
     if ((tier_roll || replaced) && wau > 0 && wau <= STS_OFFER_MAX) {
         int total = replaced ? offers_total(replaced->offers, replaced->count)
                              : shared_copies_total(settings, *tier_roll);
 
-        spread_copies(settings, total, max_copies, wau, rng, out);
+        spread_copies(settings, total, min_copies, max_copies, wau, rng, out);
     }
     return wau;
 }
@@ -399,7 +420,8 @@ int sts_offer_fit(const sts_offer_context *context, sts_offer *offer) {
 
     if (!card)
         return 0;
-    fitted.copies = min_int(offer->copies, max_copies_for(context, card));
+    fitted.copies = max_int(min_int(offer->copies, max_copies_for(context, card)),
+                            sts_offer_copies_min(context->settings, card));
     if (!sts_offer_is_valid(context, &fitted))
         return 0;
     *offer = fitted;
@@ -414,7 +436,7 @@ int sts_offer_is_valid(const sts_offer_context *context, const sts_offer *offer)
         return 0;
     if (settings->rarity && settings->rarity_weights[sts_card_tier(card)] <= 0)
         return 0;
-    return offer->copies >= settings->copies_min
+    return offer->copies >= sts_offer_copies_min(settings, card)
         && offer->copies <= max_copies_for(context, card);
 }
 

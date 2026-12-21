@@ -92,6 +92,13 @@ developer's choice for the default since 2026-12-03, in place of 8:4:2:1), over 
 card that can only take part of the range (near the copy limit, or by_type's largest type) keeps the
 proportions of the numbers that fit: tapering gives 1 or 2 copies 2:1, falling 4:3. The draft has none, its copies being always 1.
 
+Rare skill and system cards other than A Penny Saved come with at least 2 copies (`STS_RARE_COPIES_MIN`,
+`sts_offer_copies_min`; by decision 2026-12-21, after playtesting), so they are worth taking over A Penny
+Saved, the rare tier's usual pick. Not a setting: the new behaviour, the same for everyone. Such a card
+is only offered when 2 copies fit, and its copies keep the proportions of 2 to 4 (tapering 3:2:1). The
+draft, whose copies are always 1, is unchanged. A card pinned before the rule with 1 copy comes back
+with 2.
+
 Rule interpretations in `core/` that may need revisiting with the community:
 
 - `who_picks`, by decision (v0.3), says when this player gets an offer, from their own result alone:
@@ -192,16 +199,17 @@ it is taken.
 - Reroll: every offer is replaced by other cards of the same tier with the same total of copies, or the
   nearest they can take, so what the match gave both players (its tier and total) stays shared. The
   cards replaced come back only if their tier has no others left.
-- Ban: the offer is replaced at once, by a card of the same tier and copies, and is not offered again in
-  the run. It cannot be undone or moved to another card. Copies already in the deck stay. System cards
-  are banned for that run only.
+- Ban: the offer leaves the screen, as with a pin, and its card is not offered again in the run.
+  Until 2026-12-21 a card of the same tier and copies took its place; by decision after playtesting,
+  nothing does now. The only offer cannot be banned. It cannot be undone or moved to another card.
+  Copies already in the deck stay. System cards are banned for that run only.
 - Pin: the offer leaves the screen and one of the others is taken as usual. From the next reward on it
   is an extra offer, the last one, until taken, which uses up that reward. It keeps its copy count; a
   reward where fewer fit shows that many, and one where none fit leaves it out. It can be of another
   tier than the rest, so the two players' rewards can then differ. The only offer cannot be pinned.
 
-Neither the time limit nor the pinned offer is touched by a reroll or a ban. The new offers come from the
-run's saved random state and are saved before they show, so a restart gives nothing back.
+Neither the time limit nor the pinned offer is touched by a reroll or a ban. A reroll's new offers come
+from the run's saved random state and are saved before they show, so a restart gives nothing back.
 
 On screen they are slots in three columns under the offers, at the lower right (skip with reroll below
 it, pin, ban), which the cursor must move to: as keys of their own, tried first, they were too easy to
