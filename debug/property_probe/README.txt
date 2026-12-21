@@ -135,15 +135,19 @@ What the log holds (one line each, starting with the frame and P1 or P2)
               Udonge's fields and elixirUsed, Suwako's curse and punish types and timers. Marisa,
               Patchouli, Yuyuko, Suika and Sanae have some too; the other eight characters none.
   hit         One line for each hit, block or crush that lands (the defender goes into stun or a
-              crush, or their hitstop starts), "hit (counter hit)" when the defender's pose on the
-              frame before had chOnHit, with the attacker's action and the move it belongs to, then
-              each of both players' values that changed on that frame: hp, redHP, currentSpirit,
+              crush, or their hitstop starts), with the attacker's action and the move it belongs
+              to, then each of both players' values that changed on that frame: hp, redHP,
+              currentSpirit,
               maxSpirit, handInfo.cardGauge, comboCount, comboDamage, comboLimit, realLimit,
               comboRate, untech, hitStop, comboModifiers.counter, forcedCounterHits. So the damage
               dealt, limit added, rate after, meter gained and spirit lost on block, for checking a
               changed move. If a value moves a frame after the hit, it is on the next state line
-              instead. Two ways of telling a counter hit are logged until one is shown to match the
-              game: "(counter hit)" from chOnHit, and the attacker's comboModifiers.counter (0>1).
+              instead. Two ways of telling a counter hit are marked until one is shown to match the
+              game: "(counter hit: comboModifiers)" when a combo starts (comboCount 1) with the
+              attacker's comboModifiers.counter set, which stays set for the whole combo and until a
+              combo starts without one; and "(counter hit: chOnHit)" when the defender's pose on
+              the frame before had chOnHit. Meiling's skill 530 sets forcedCounterHits to 1, and
+              her next hit uses it up as a counter hit.
               Under it, "boxes then": the attacker's attack and hurt boxes and the defender's hurt
               boxes as the game keeps them that frame (boxData), with both positions: placed on the
               stage and mirrored for a character facing left (pose box 24..118 is -118..-24 from
@@ -172,6 +176,10 @@ What the log holds (one line each, starting with the frame and P1 or P2)
               is a value of one pose, which a later change could set.
   object      Each object (bullet, effect, summon) of the player: "new" with its starting values when
               it appears, its changes (hp, collisionLimit, collisionType, grazeCounter, ...) after,
+              and what SokuLib has not named on it, to find where a bullet's density tier is kept
+              (unknown360, unknown362, gpShort[0-5], gpFloat[0-2], unknown384 as four words, and
+              customData[0-3], the floats the character's code made it with; the last ones may read
+              past what it was given),
               and "gone" with how many frames it lasted, how it last met something, and its
               otherProjectileHit and grazeCounter then. When a same-tier bullet or grazing erased
               it, the line ends with its density number or graze resistance: the last contact or
