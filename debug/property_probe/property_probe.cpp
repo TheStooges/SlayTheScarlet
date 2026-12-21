@@ -14,6 +14,7 @@
  *     SokuLib's names, with the action it changed in. Values that move every frame are written only
  *     when something happens: a timer when it is set, jumps, or runs out, and a gauge (spirit, red HP)
  *     when it falls, starts to refill, and stops, with how fast it refilled;
+ *   - the fields only the player's character has (SokuLib's class for it), as they change;
  *   - the properties of each pose the first time it is shown (by the player or one of its objects):
  *     its frame flags, the image it is drawn with (the rest of its sprite is in the effect probe's
  *     effects.log), its boxes (collision, hurt, attack) and, when it can hit, damage, proration,
@@ -74,6 +75,10 @@ typedef struct {
 #define PLAYER_FIELD(kind, member) \
     { #member, kind, [](const GameObjectBase *base) -> double { return (double)((const Player *)base)->member; }, \
       (int)offsetof(Player, member) }
+/* One bit of a player's comboModifiers, by SokuLib's name for it (bits have no offset). */
+#define COMBO_BIT(name, mask) \
+    { "comboModifiers." name, CHANGE_ANY, [](const GameObjectBase *base) -> double { \
+          return (double)((((const Player *)base)->comboModifiers.value & (mask)) != 0); }, -1 }
 #define OBJECT_FIELD(kind, member) \
     { #member, kind, [](const GameObjectBase *base) -> double { return (double)((const GameObject *)base)->member; }, \
       (int)offsetof(GameObject, member) }
@@ -93,7 +98,20 @@ static const field g_player_fields[] = {
     PLAYER_FIELD(CHANGE_ANY, comboLimit),
     PLAYER_FIELD(CHANGE_ANY, realLimit),
     PLAYER_FIELD(CHANGE_ANY, comboRate),
-    PLAYER_FIELD(CHANGE_ANY, comboModifiers.value),
+    COMBO_BIT("liftAttack", 0x01),
+    COMBO_BIT("smashAttack", 0x02),
+    COMBO_BIT("borderResist", 0x04),
+    COMBO_BIT("chainArt", 0x08),
+    COMBO_BIT("chainSpell", 0x10),
+    COMBO_BIT("counter", 0x20),
+    BASE_FIELD(CHANGE_ANY, forcedCounterHits),
+    PLAYER_FIELD(CHANGE_ANY, damageLimited),
+    PLAYER_FIELD(CHANGE_ANY, chargedAttack),
+    PLAYER_FIELD(CHANGE_ANY, skillCancelsUsed[0]),
+    PLAYER_FIELD(CHANGE_ANY, skillCancelsUsed[1]),
+    PLAYER_FIELD(CHANGE_ANY, skillCancelsUsed[2]),
+    PLAYER_FIELD(CHANGE_ANY, skillCancelsUsed[3]),
+    PLAYER_FIELD(CHANGE_ANY, skillCancelsUsed[4]),
     PLAYER_FIELD(CHANGE_TIMER, untech),
     BASE_FIELD(CHANGE_TIMER, hitStop),
     BASE_FIELD(CHANGE_ANY, collisionType),
@@ -114,6 +132,32 @@ static const field g_player_fields[] = {
     PLAYER_FIELD(CHANGE_TIMER, SORDebuffTimer),
     PLAYER_FIELD(CHANGE_TIMER, healCharmTimer),
     PLAYER_FIELD(CHANGE_TIMER, riverMistCounter),
+    PLAYER_FIELD(CHANGE_TIMER, riverMistTimer),
+    PLAYER_FIELD(CHANGE_TIMER, magicPotionTimeLeft),
+    PLAYER_FIELD(CHANGE_TIMER, stopwatchTimeLeft),
+    PLAYER_FIELD(CHANGE_TIMER, dragonStarTimeLeft),
+    PLAYER_FIELD(CHANGE_ANY, sacrificialDolls),
+    PLAYER_FIELD(CHANGE_ANY, controlRod),
+    PLAYER_FIELD(CHANGE_ANY, tenguFans),
+    PLAYER_FIELD(CHANGE_ANY, drops),
+    PLAYER_FIELD(CHANGE_TIMER, dropInvulTimeLeft),
+    PLAYER_FIELD(CHANGE_ANY, spotlightStrength),
+    PLAYER_FIELD(CHANGE_ANY, isBELocked),
+    PLAYER_FIELD(CHANGE_TIMER, spellBgTimer),
+    /* Each character's own counters (stances, charges, ...), named only by place. Written as timers,
+     * so one that counts a frame at a time does not fill the log. */
+    PLAYER_FIELD(CHANGE_TIMER, gpShort[0]),
+    PLAYER_FIELD(CHANGE_TIMER, gpShort[1]),
+    PLAYER_FIELD(CHANGE_TIMER, gpShort[2]),
+    PLAYER_FIELD(CHANGE_TIMER, gpShort[3]),
+    PLAYER_FIELD(CHANGE_TIMER, gpShort[4]),
+    PLAYER_FIELD(CHANGE_TIMER, gpShort[5]),
+    PLAYER_FIELD(CHANGE_TIMER, gpFloat[0]),
+    PLAYER_FIELD(CHANGE_TIMER, gpFloat[1]),
+    PLAYER_FIELD(CHANGE_TIMER, gpFloat[2]),
+    PLAYER_FIELD(CHANGE_TIMER, gpFloat[3]),
+    PLAYER_FIELD(CHANGE_TIMER, gpFloat[4]),
+    PLAYER_FIELD(CHANGE_TIMER, gpFloat[5]),
     PLAYER_FIELD(CHANGE_ANY, weatherId),
     PLAYER_FIELD(CHANGE_ANY, attackPower),
     PLAYER_FIELD(CHANGE_ANY, defensePower),
@@ -156,11 +200,77 @@ static const field g_weather_fields[] = {
 };
 #define WEATHER_FIELD_COUNT ((int)(sizeof g_weather_fields / sizeof g_weather_fields[0]))
 
+/* Fields only one character has, in SokuLib's class for it (lib/SokuLib/src/Player.hpp). Most are the
+ * timers of a spell card's lasting effect. */
+#define CHARACTER_FIELD(type, kind, member) \
+    { #member, kind, [](const GameObjectBase *base) -> double { \
+          return (double)((const SokuLib::v2::type *)base)->member; }, (int)offsetof(SokuLib::v2::type, member) }
+
+static const field g_reimu_fields[] = {
+    CHARACTER_FIELD(PlayerReimu, CHANGE_TIMER, fantasyHeavenTimer),
+    CHARACTER_FIELD(PlayerReimu, CHANGE_ANY, fantasyHeavenStacks),
+};
+static const field g_marisa_fields[] = { CHARACTER_FIELD(PlayerMarisa, CHANGE_TIMER, orreriesTimer) };
+static const field g_sakuya_fields[] = {
+    CHARACTER_FIELD(PlayerSakuya, CHANGE_TIMER, worldTimer),
+    CHARACTER_FIELD(PlayerSakuya, CHANGE_TIMER, psTimer),
+};
+static const field g_alice_fields[] = { CHARACTER_FIELD(PlayerAlice, CHANGE_ANY, dollCount) };
+static const field g_patchouli_fields[] = {
+    CHARACTER_FIELD(PlayerPatchouli, CHANGE_TIMER, philStoneTimer),
+    CHARACTER_FIELD(PlayerPatchouli, CHANGE_TIMER, dHardnessTimer),
+};
+static const field g_youmu_fields[] = { CHARACTER_FIELD(PlayerYoumu, CHANGE_TIMER, youmuCloneTimeLeft) };
+static const field g_remilia_fields[] = { CHARACTER_FIELD(PlayerRemilia, CHANGE_TIMER, millVampireTimer) };
+static const field g_yuyuko_fields[] = { CHARACTER_FIELD(PlayerYuyuko, CHANGE_ANY, resButterfliesUsed) };
+static const field g_suika_fields[] = { CHARACTER_FIELD(PlayerSuika, CHANGE_TIMER, mppTimer) };
+static const field g_udonge_fields[] = {
+    CHARACTER_FIELD(PlayerUdonge, CHANGE_ANY, urFieldActive),
+    CHARACTER_FIELD(PlayerUdonge, CHANGE_ANY, uvFieldActive),
+    CHARACTER_FIELD(PlayerUdonge, CHANGE_ANY, elixirUsed),
+    CHARACTER_FIELD(PlayerUdonge, CHANGE_TIMER, infraredMoonTimeLeft),
+};
+static const field g_tenshi_fields[] = {
+    CHARACTER_FIELD(PlayerTenshi, CHANGE_TIMER, stateOfEnlightenmentTimeLeft),
+};
+static const field g_sanae_fields[] = {
+    CHARACTER_FIELD(PlayerSanae, CHANGE_TIMER, kanakoTimer),
+    CHARACTER_FIELD(PlayerSanae, CHANGE_TIMER, suwakoTimeLeft),
+};
+static const field g_suwako_fields[] = {
+    CHARACTER_FIELD(PlayerSuwako, CHANGE_ANY, curseType),
+    CHARACTER_FIELD(PlayerSuwako, CHANGE_ANY, punishType),
+    CHARACTER_FIELD(PlayerSuwako, CHANGE_ANY, orbsSpawned),
+    CHARACTER_FIELD(PlayerSuwako, CHANGE_TIMER, curseTimer),
+    CHARACTER_FIELD(PlayerSuwako, CHANGE_TIMER, punishTimer),
+};
+
+#define FIELDS_OF(list) list, (int)(sizeof list / sizeof list[0])
+static const struct {
+    SokuLib::Character character;
+    const field *fields;
+    int count;
+} g_character_fields[] = {
+    { SokuLib::CHARACTER_REIMU, FIELDS_OF(g_reimu_fields) },
+    { SokuLib::CHARACTER_MARISA, FIELDS_OF(g_marisa_fields) },
+    { SokuLib::CHARACTER_SAKUYA, FIELDS_OF(g_sakuya_fields) },
+    { SokuLib::CHARACTER_ALICE, FIELDS_OF(g_alice_fields) },
+    { SokuLib::CHARACTER_PATCHOULI, FIELDS_OF(g_patchouli_fields) },
+    { SokuLib::CHARACTER_YOUMU, FIELDS_OF(g_youmu_fields) },
+    { SokuLib::CHARACTER_REMILIA, FIELDS_OF(g_remilia_fields) },
+    { SokuLib::CHARACTER_YUYUKO, FIELDS_OF(g_yuyuko_fields) },
+    { SokuLib::CHARACTER_SUIKA, FIELDS_OF(g_suika_fields) },
+    { SokuLib::CHARACTER_REISEN, FIELDS_OF(g_udonge_fields) },
+    { SokuLib::CHARACTER_TENSHI, FIELDS_OF(g_tenshi_fields) },
+    { SokuLib::CHARACTER_SANAE, FIELDS_OF(g_sanae_fields) },
+    { SokuLib::CHARACTER_SUWAKO, FIELDS_OF(g_suwako_fields) },
+};
+
 /* The players' values a hit or block line gives, for both players, when they changed. */
 static const char *const g_hit_fields[] = {
     "hp", "redHP", "currentSpirit", "maxSpirit", "handInfo.cardGauge",
     "comboCount", "comboDamage", "comboLimit", "realLimit",
-    "comboRate", "untech", "hitStop"
+    "comboRate", "untech", "hitStop", "comboModifiers.counter", "forcedCounterHits"
 };
 
 /* The values last written for one player or object. */
@@ -241,6 +351,8 @@ typedef struct {
     int frames;               /* frames counted so far, the one shown included */
     int frozen;               /* frames the animation stood still */
     int landing;              /* frames spent landing after it, counted in its recovery */
+    int airborne;             /* 1 once the player was off the ground in it */
+    int touched_down;         /* the frame it came back to the ground, 0 for not */
     span_list active;         /* its own attack boxes are out */
     span_list cancellable;    /* the frame flag cancellable is set */
     span_list high_jump;      /* the frame flag highJumpCancellable is set */
@@ -282,8 +394,11 @@ static int g_full_noted = 0;
 static unsigned g_last_frame_count = 0;
 static unsigned g_player_action[2];
 static field_state g_player_state[2];
+static field_state g_character_state[2];   /* of the fields only the player's character has */
 static refill g_refills[2][PLAYER_FIELD_COUNT];
 static double g_previous[2][PLAYER_FIELD_COUNT];   /* the players' values on the previous frame */
+static int g_counter_hittable[2];   /* the player's pose on the previous frame had chOnHit */
+static int g_counter_hittable_now[2];
 static field_state g_weather_state;
 static seen_object g_objects[2][OBJECTS_MAX];
 static seen_object g_objects_now[OBJECTS_MAX];
@@ -347,6 +462,7 @@ static void reset(void) {
     g_full_noted = 0;
     memset(g_player_action, 0xFF, sizeof g_player_action);
     memset(g_player_state, 0, sizeof g_player_state);
+    memset(g_character_state, 0, sizeof g_character_state);
     memset(g_refills, 0, sizeof g_refills);
     memset(&g_weather_state, 0, sizeof g_weather_state);
     memset(g_object_count, 0, sizeof g_object_count);
@@ -354,6 +470,8 @@ static void reset(void) {
     memset(g_moves, 0, sizeof g_moves);
     memset(g_last_action, 0xFF, sizeof g_last_action);
     memset(g_move_uses, 0, sizeof g_move_uses);
+    memset(g_counter_hittable, 0, sizeof g_counter_hittable);
+    memset(g_counter_hittable_now, 0, sizeof g_counter_hittable_now);
     memset(g_advantages, 0, sizeof g_advantages);
     memset(g_hands, 0, sizeof g_hands);
     for (int wau = 0; wau < 2; wau++) {
@@ -703,6 +821,8 @@ static void write_move(int side, unsigned frame, const move_tracker *move, unsig
     fprintf(g_file, "; %d frames in all", move->frames);
     if (move->landing)
         fprintf(g_file, ", %d of them landing", move->landing);
+    if (move->touched_down)
+        fprintf(g_file, ", on the ground from frame %d", move->touched_down);
     if (move->frozen)
         fprintf(g_file, ", and %d frozen frames not counted", move->frozen);
     if (active->count > 1)
@@ -938,6 +1058,10 @@ static void track_move(int side, unsigned frame, const Player *player) {
     }
     move->animation = animation;
     move->frames++;
+    if (player->position.y > 0)
+        move->airborne = 1;
+    else if (move->airborne && !move->touched_down)
+        move->touched_down = move->frames;
     if (is_landing(action))
         move->landing++;
     else
@@ -1116,9 +1240,24 @@ static int player_field_index(const char *name) {
 /* One line for a hit or block that lands: the attacker's action and move, and what it changed of both
  * players' values (damage as hp, red HP, limit, rate, card gauge gained, spirit lost on block, ...),
  * against the previous frame. */
+static const char *facing_name(const GameObjectBase *base) {
+    return base->direction < 0 ? "left" : "right";
+}
+
+/* The boxes the game keeps for that frame (boxData), which look placed and turned to the facing. */
+static void write_world_boxes(const char *label, const SokuLib::Box *boxes, int count) {
+    if (count <= 0)
+        return;
+    fprintf(g_file, " %s", label);
+    for (int wau = 0; wau < count && wau < 5; wau++)
+        fprintf(g_file, " %d,%d,%d,%d", boxes[wau].left, boxes[wau].top, boxes[wau].right, boxes[wau].bottom);
+}
+
 static void write_hit(int side, unsigned frame, const Player *player, const Player *opponent, const char *landed) {
-    fprintf(g_file, "%u P%d %s by action %u seq %u pose %u (move action %u):", frame, side + 1,
-            landed, player->frameState.actionId, player->frameState.sequenceId,
+    int counter = !strcmp(landed, "hit") && g_counter_hittable[1 - side];
+
+    fprintf(g_file, "%u P%d %s%s by action %u seq %u pose %u (move action %u):", frame, side + 1,
+            landed, counter ? " (counter hit)" : "", player->frameState.actionId, player->frameState.sequenceId,
             player->frameState.poseId, g_moves[side].action);
     for (int who = 0; who < 2; who++) {
         int player_side = who ? 1 - side : side;
@@ -1133,6 +1272,12 @@ static void write_hit(int side, unsigned frame, const Player *player, const Play
                 fprintf(g_file, " P%d %s %g>%g", player_side + 1, g_hit_fields[wau], before, now);
         }
     }
+    fprintf(g_file, "\n    boxes then (stage, facing applied): P%d at %g,%g facing %s", side + 1, player->position.x,
+            player->position.y, facing_name(player));
+    write_world_boxes("attack", player->boxData.hitBoxes, player->boxData.hitBoxCount);
+    write_world_boxes("hurt", player->boxData.hurtBoxes, player->boxData.hurtBoxCount);
+    fprintf(g_file, "; P%d at %g,%g", 2 - side, opponent->position.x, opponent->position.y);
+    write_world_boxes("hurt", opponent->boxData.hurtBoxes, opponent->boxData.hurtBoxCount);
     fputc('\n', g_file);
 }
 
@@ -1197,6 +1342,19 @@ static void track_advantage(int side, unsigned frame, const Player *player) {
         write_advantage(side, frame, advantage, "too long; the defender was in", defender);
 }
 
+/* The fields only the player's character has, on their own line, as the state line writes its own. */
+static void write_character_changes(int side, unsigned frame, const Player *player) {
+    for (size_t wau = 0; wau < sizeof g_character_fields / sizeof g_character_fields[0]; wau++) {
+        if (g_character_fields[wau].character != player->characterIndex)
+            continue;
+        char start[96];
+        format_text(start, "%u P%d %s in action %u:", frame, side + 1, SokuLib::getCharName(player->characterIndex),
+                    player->frameState.actionId);
+        write_changes(start, g_character_fields[wau].fields, g_character_fields[wau].count, player,
+                      &g_character_state[side], NULL);
+    }
+}
+
 static void probe_side(int side, unsigned frame) {
     SokuLib::BattleManager &manager = SokuLib::getBattleMgr();
     Player *player = (Player *)(side ? &manager.rightCharacterManager : &manager.leftCharacterManager);
@@ -1207,12 +1365,13 @@ static void probe_side(int side, unsigned frame) {
         fprintf(g_file, "%u P%d %s action %u seq %u, at %g,%g facing %s\n", frame, side + 1,
                 SokuLib::getCharName(player->characterIndex), player->frameState.actionId,
                 player->frameState.sequenceId, player->position.x, player->position.y,
-                player->direction < 0 ? "left" : "right");
+                facing_name(player));
         g_player_action[side] = action;
     }
     format_text(start, "%u P%d state in action %u seq %u pose %u:", frame, side + 1, player->frameState.actionId,
                 player->frameState.sequenceId, player->frameState.poseId);
     write_changes(start, g_player_fields, PLAYER_FIELD_COUNT, player, &g_player_state[side], g_refills[side]);
+    write_character_changes(side, frame, player);
     write_pose(frame, side, "player", player);
     track_hand(side, frame, player);
     track_skill_levels(side, frame, player);
@@ -1221,6 +1380,8 @@ static void probe_side(int side, unsigned frame) {
         probe_objects(side, frame, player);
     track_move(side, frame, player);
     track_advantage(side, frame, player);
+    const CharacterFrameData *data = player->gameData.frameData;
+    g_counter_hittable_now[side] = data && data->frameFlags.chOnHit;
 }
 
 static int probe_frame(void) {
@@ -1233,8 +1394,10 @@ static int probe_frame(void) {
     if (frame == g_last_frame_count && frame != 0)
         return 1;   /* paused, or called twice */
     g_last_frame_count = frame;
-    for (int wau = 0; wau < 2; wau++)
+    for (int wau = 0; wau < 2; wau++) {
         memcpy(g_previous[wau], g_player_state[wau].value, sizeof g_previous[wau]);
+        g_counter_hittable[wau] = g_counter_hittable_now[wau];
+    }
     char start[64];
     format_text(start, "%u weather:", frame);
     write_changes(start, g_weather_fields, WEATHER_FIELD_COUNT, NULL, &g_weather_state, NULL);
