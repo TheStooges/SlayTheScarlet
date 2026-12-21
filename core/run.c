@@ -434,7 +434,7 @@ int sts_run_can_use_action(const sts_run *run, const sts_settings *settings, sts
         return run->offer_count > (pinned >= 0);
     if (index < 0 || index >= run->offer_count || index == pinned)
         return 0;
-    return action == STS_ACTION_BAN || run->offer_count > 1;
+    return run->offer_count > 1;
 }
 
 /* Rolls new offers in place of `count` from `first` on. The offers beside them are not offered twice. If
@@ -462,8 +462,7 @@ static int replace_offers(sts_run *run, const sts_card_db *db, const sts_setting
 }
 
 /* Takes an offer off the screen without it changing the deck. */
-static void set_offer_aside(sts_run *run, int index) {
-    run->pinned = run->offers[index];
+static void remove_offer(sts_run *run, int index) {
     run->offer_count--;
     memmove(&run->offers[index], &run->offers[index + 1], (size_t)(run->offer_count - index) * sizeof run->offers[0]);
 }
@@ -485,10 +484,11 @@ sts_run_status sts_run_use_action(sts_run *run, const sts_card_db *db, const sts
         break;
     case STS_ACTION_BAN:
         updated.banned_id = run->offers[index].id;
-        done = replace_offers(&updated, db, settings, index, 1);
+        remove_offer(&updated, index);
         break;
     case STS_ACTION_PIN:
-        set_offer_aside(&updated, index);
+        updated.pinned = run->offers[index];
+        remove_offer(&updated, index);
         break;
     case STS_ACTION_SKIP:
         end_reward(&updated, db, settings, &run->deck);
