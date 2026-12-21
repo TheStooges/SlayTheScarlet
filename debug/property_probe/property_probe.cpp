@@ -329,6 +329,7 @@ typedef struct {
     void *object;
     unsigned action;
     unsigned sequence;   /* its sequence when last seen */
+    int spent;           /* 1 once another bullet or grazing used it up (its collisionLimit reached 0) */
     int id;          /* counted from 1 in each battle, to tell objects apart in the log */
     unsigned born;
     unsigned origin; /* when the first of its parents was born, to know which move made it */
@@ -735,23 +736,53 @@ static void write_rivals(int other) {
     }
 }
 
+/* How another bullet or grazing used an object up, from its collisionType then: a same-tier bullet after
+ * as many contacts as its density number, grazing after as many frames as its graze resistance, or a
+ * higher-tier bullet at once. Writes nothing for any other way. */
+static void write_used_up(int side, int type, int density_number, int graze_resistance) {
+    if (type == GameObjectBase::COLLISION_TYPE_BULLET_COLLIDE_SAME_DENSITY)
+        fprintf(g_file, "; erased by a same-tier bullet: density number %d", density_number);
+    else if (type == GameObjectBase::COLLISION_TYPE_GRAZED)
+        fprintf(g_file, "; grazed out: graze resistance %d frames", graze_resistance);
+    else if (type == GameObjectBase::COLLISION_TYPE_BULLET_COLLIDE_HIGH_DENSITY)
+        fprintf(g_file, "; erased by a higher-tier bullet");
+    else
+        return;
+    if (type != GameObjectBase::COLLISION_TYPE_GRAZED)
+        write_rivals(1 - side);
+}
+
+/* An object whose collisionLimit just reached 0 by a bullet or grazing is used up, though it may stay on
+ * screen a while (Reimu's Cautionary Border): the counts are read now, as grazing goes on counting. The
+ * contact that used it up is counted a frame later, the graze the same frame. */
+static void check_used_up(int side, unsigned frame, seen_object *now, double limit_before) {
+    if (now->spent || limit_before <= 0 || object_value(now, "collisionLimit") != 0)
+        return;
+    int type = (int)object_value(now, "collisionType");
+    if (type != GameObjectBase::COLLISION_TYPE_BULLET_COLLIDE_SAME_DENSITY
+        && type != GameObjectBase::COLLISION_TYPE_BULLET_COLLIDE_HIGH_DENSITY
+        && type != GameObjectBase::COLLISION_TYPE_GRAZED)
+        return;   /* spent on a hit, or by its own code */
+    fprintf(g_file, "%u P%d object #%d action %u seq %u used up after %u frames", frame, side + 1, now->id,
+            now->action, now->sequence, frame - now->born);
+    write_used_up(side, type, (int)object_value(now, "otherProjectileHit") + 1,
+                  (int)object_value(now, "grazeCounter"));
+    fputc('\n', g_file);
+    now->spent = 1;
+}
+
 static void write_gone(int side, unsigned frame, const seen_object *old) {
     int type = (int)object_value(old, "collisionType");
     int contacts = (int)object_value(old, "otherProjectileHit"), grazes = (int)object_value(old, "grazeCounter");
 
     fprintf(g_file, "%u P%d object #%d action %u seq %u gone after %u frames: last collisionType %s, "
                     "otherProjectileHit %d, grazeCounter %d", frame, side + 1, old->id, old->action, old->sequence,
-            frame - old->born,
-            collision_name(type), contacts, grazes);
-    if (type == GameObjectBase::COLLISION_TYPE_BULLET_COLLIDE_SAME_DENSITY)
-        fprintf(g_file, "; erased by a same-tier bullet: density number %d", contacts + 1);
-    else if (type == GameObjectBase::COLLISION_TYPE_GRAZED)
-        fprintf(g_file, "; grazed out: graze resistance %d frames", grazes + 1);
-    else if (type == GameObjectBase::COLLISION_TYPE_BULLET_COLLIDE_HIGH_DENSITY)
-        fprintf(g_file, "; erased by a higher-tier bullet");
-    if (type == GameObjectBase::COLLISION_TYPE_BULLET_COLLIDE_SAME_DENSITY
-        || type == GameObjectBase::COLLISION_TYPE_BULLET_COLLIDE_HIGH_DENSITY)
-        write_rivals(1 - side);
+            frame - old->born, collision_name(type), contacts, grazes);
+    /* Gone before the probe saw it used up: its last contact or graze frame is counted as it goes. */
+    if (old->spent)
+        fprintf(g_file, "; used up earlier");
+    else
+        write_used_up(side, type, contacts + 1, grazes + 1);
     fputc('\n', g_file);
 }
 
@@ -801,7 +832,9 @@ static void probe_objects(int side, unsigned frame, Player *player) {
         format_text(start, "%u P%d object #%d%s action %u seq %u pose %u:", frame, side + 1, now->id,
                     before ? "" : " new", object->frameState.actionId, object->frameState.sequenceId,
                     object->frameState.poseId);
+        double limit_before = before ? object_value(now, "collisionLimit") : 0;
         write_changes(start, g_object_fields, OBJECT_FIELD_COUNT, object, &now->state, NULL);
+        check_used_up(side, frame, now, limit_before);
         shown_object *shown = &g_shown[side][g_shown_count[side]++];
         shown->action = object->frameState.actionId;
         shown->sequence = object->frameState.sequenceId;
