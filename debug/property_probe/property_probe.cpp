@@ -220,6 +220,8 @@ typedef struct {
     span_list active;         /* its own attack boxes are out */
     span_list cancellable;    /* the frame flag cancellable is set */
     span_list high_jump;      /* the frame flag highJumpCancellable is set */
+    span_list graze;          /* the frame flag graze is set */
+    span_list melee_invincible, projectile_invincible, grab_invincible;   /* those frame flags are set */
     int object_frame;         /* the first frame one of its own objects could hit, 0 for none */
     int collision_frame;      /* the first frame it met something (hit, blocked, ...), 0 for none */
     int collision_type;       /* what it met then, a SokuLib CollisionType */
@@ -235,7 +237,7 @@ typedef struct {
 typedef struct {
     int armed;
     unsigned action;          /* the attacker's move */
-    int blocked;
+    const char *landed;       /* how: "hit", "right block" or "wrong block" */
     unsigned since;           /* the game frame the opponent went into stun */
     unsigned attacker_free;   /* the game frames each could act again, 0 until then */
     unsigned defender_free;
@@ -655,6 +657,10 @@ static void write_move(int side, unsigned frame, const move_tracker *move, unsig
         fprintf(g_file, "; an object's hitbox from frame %d", move->object_frame);
     write_spans("cancellable", &move->cancellable);
     write_spans("highJumpCancellable", &move->high_jump);
+    write_spans("graze", &move->graze);
+    write_spans("meleeInvincible", &move->melee_invincible);
+    write_spans("projectileInvincible", &move->projectile_invincible);
+    write_spans("grabInvincible", &move->grab_invincible);
     for (int wau = 0; wau < move->sequence_count; wau++)
         fprintf(g_file, "%s seq %u moveLock %d actionLock %d", wau ? "," : "; locks:", move->sequences[wau].sequence,
                 move->sequences[wau].move_lock, move->sequences[wau].action_lock);
@@ -793,6 +799,10 @@ static void track_move(int side, unsigned frame, const Player *player, long obje
     note_span(&move->active, move->frames, can_hit(player));
     note_span(&move->cancellable, move->frames, data && data->frameFlags.cancellable);
     note_span(&move->high_jump, move->frames, data && data->frameFlags.highJumpCancellable);
+    note_span(&move->graze, move->frames, data && data->frameFlags.graze);
+    note_span(&move->melee_invincible, move->frames, data && data->frameFlags.meleeInvincible);
+    note_span(&move->projectile_invincible, move->frames, data && data->frameFlags.projectileInvincible);
+    note_span(&move->grab_invincible, move->frames, data && data->frameFlags.grabInvincible);
     if (object_born >= (long)move->start && !move->object_frame)
         move->object_frame = move->frames;
     if (player->collisionType != GameObjectBase::COLLISION_TYPE_NONE && !move->collision_frame) {
@@ -890,6 +900,14 @@ static int is_blockstun(unsigned action) {
         && action <= SokuLib::ACTION_WRONGBLOCK_LOW_HUGE_BLOCKSTUN;
 }
 
+/* How a hit landed, by the defender's action: a right block is the way the attack wanted (high or low),
+ * a wrong block the other way. */
+static const char *landing_kind(unsigned action) {
+    if (!is_blockstun(action))
+        return "hit";
+    return action <= SokuLib::ACTION_AIR_GUARD ? "right block" : "wrong block";
+}
+
 static int is_hitstun(unsigned action) {
     return action >= SokuLib::ACTION_STAND_GROUND_HIT_SMALL_HITSTUN && action < SokuLib::ACTION_GRABBED;
 }
@@ -904,7 +922,7 @@ static int is_down(unsigned action) {
 static void write_advantage(int side, unsigned frame, advantage_tracker *advantage, const char *not_measured,
                             unsigned other_action) {
     fprintf(g_file, "%u P%d advantage of action %u on %s: ", frame, side + 1, advantage->action,
-            advantage->blocked ? "block" : "hit");
+            advantage->landed);
     if (not_measured)
         fprintf(g_file, "not measured, %s action %u\n", not_measured, other_action);
     else
@@ -936,9 +954,9 @@ static int player_field_index(const char *name) {
 /* One line for a hit or block that lands: the attacker's action and move, and what it changed of both
  * players' values (damage as hp, red HP, limit, rate, card gauge gained, spirit lost on block, ...),
  * against the previous frame. */
-static void write_hit(int side, unsigned frame, const Player *player, const Player *opponent, int blocked) {
+static void write_hit(int side, unsigned frame, const Player *player, const Player *opponent, const char *landed) {
     fprintf(g_file, "%u P%d %s by action %u seq %u pose %u (move action %u):", frame, side + 1,
-            blocked ? "block" : "hit", player->frameState.actionId, player->frameState.sequenceId,
+            landed, player->frameState.actionId, player->frameState.sequenceId,
             player->frameState.poseId, g_moves[side].action);
     for (int who = 0; who < 2; who++) {
         int player_side = who ? 1 - side : side;
@@ -972,11 +990,11 @@ static void track_advantage(int side, unsigned frame, const Player *player) {
     const move_tracker *move = &g_moves[side];
     int landed = lands(advantage, opponent);
     if (landed)
-        write_hit(side, frame, player, opponent, is_blockstun(defender));
+        write_hit(side, frame, player, opponent, landing_kind(defender));
     if (landed && move->action && (!advantage->armed || advantage->action != move->action)) {
         advantage->armed = 1;
         advantage->action = move->action;
-        advantage->blocked = is_blockstun(defender);
+        advantage->landed = landing_kind(defender);
         advantage->since = frame;
         advantage->attacker_free = 0;
         advantage->defender_free = 0;
