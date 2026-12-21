@@ -48,7 +48,7 @@ uint32_t sts_match_tier_roll(uint32_t match_seed);
 typedef enum {
     STS_ACTION_REROLL,  /* other offers come in place of these */
     STS_ACTION_PIN,     /* an offer is set aside, and comes back beside later rewards' until taken */
-    STS_ACTION_BAN,     /* a card is never offered again in this run; another takes its place */
+    STS_ACTION_BAN,     /* an offer is taken away, and its card is never offered again in this run */
     STS_ACTION_SKIP,    /* the reward ends with nothing taken and the deck as it was */
     STS_ACTION_COUNT
 } sts_reward_action;
@@ -165,15 +165,15 @@ sts_run_status sts_run_begin_reward(sts_run *run, const sts_card_db *db, const s
 
 /* 1 if the action can be used now, on offer `index` (REROLL and SKIP are about them all and ignore it):
  * offers wait after a match for the player to choose from (not offer_pick random), the rules allow it
- * (action_use), and it was not used in this run. The pinned offer cannot be banned, and the only offer
- * cannot be pinned, as one must be left to take. */
+ * (action_use), and it was not used in this run. The pinned offer cannot be pinned or banned, and the only
+ * offer can be neither, as one must be left to take. */
 int sts_run_can_use_action(const sts_run *run, const sts_settings *settings, sts_reward_action action, int index);
 
-/* Uses it. New offers keep the tier and the total of copies of the ones they replace, so what the
- * match gave its two players stays the same, and come from the run's random state. A reroll leaves
- * the pinned offer alone. SKIP ends the reward as sts_run_reward_pick does, so the run may be READY, or in
- * REWARD with an owed reward's offers; a pinned card stays pinned. On an error nothing
- * changes. */
+/* Uses it. A reroll's new offers keep the tier and the total of copies of the ones they replace, so
+ * what the match gave its two players stays the same, and come from the run's random state; it leaves
+ * the pinned offer alone. A ban, like a pin, takes its offer off the screen with nothing in its place.
+ * SKIP ends the reward as sts_run_reward_pick does, so the run may be READY, or in REWARD with an owed
+ * reward's offers; a pinned card stays pinned. On an error nothing changes. */
 sts_run_status sts_run_use_action(sts_run *run, const sts_card_db *db, const sts_settings *settings,
                                   sts_reward_action action, int index);
 

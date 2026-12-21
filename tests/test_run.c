@@ -1519,6 +1519,15 @@ static int copies_offered(const sts_run *run) {
     return total;
 }
 
+/* The fewest copies the offers on screen can give together (sts_offer_copies_min). */
+static int fewest_offered(const sts_run *run, const sts_settings *settings) {
+    int total = 0;
+
+    for (int wau = 0; wau < run->offer_count; wau++)
+        total += sts_offer_copies_min(&settings->reward, sts_card_db_find(&g_db, run->character, run->offers[wau].id));
+    return total;
+}
+
 /* 1 if the deck cannot hold any more copies of the card than this offer gives. */
 static int gives_all_that_fit(const sts_run *run, int index, const sts_settings *settings) {
     return sts_deck_count_of(&run->deck, run->offers[index].id) + run->offers[index].copies
@@ -1666,8 +1675,8 @@ static void test_action_use_setting(void) {
     CHECK(run.pinned.copies == 0);
 }
 
-/* All but the skip on one reward, in every order: the banned card and the one set aside stay off it, and the
- * pinned one comes back with the next. */
+/* All but the skip on one reward, in every order: the banned card and the one set aside leave it, each
+ * taking an offer with it, and the pinned one comes back with the next. */
 static void test_actions_together(void) {
     static const sts_reward_action orders[6][3] = {
         { STS_ACTION_REROLL, STS_ACTION_BAN, STS_ACTION_PIN }, { STS_ACTION_REROLL, STS_ACTION_PIN, STS_ACTION_BAN },
@@ -1683,11 +1692,16 @@ static void test_actions_together(void) {
     for (int seed = 0; seed < 120; seed++) {
         run_with_offers(&run, &settings, seed % STS_NUM_CHARACTERS, (uint64_t)seed);
         int tier = tier_of_offer(&run, 0);
+        int removed = 0;
 
         for (int step = 0; step < 3; step++) {
-            CHECK_EACH(sts_run_use_action(&run, &g_db, &settings, orders[seed % 6][step], 1) == STS_RUN_OK);
+            sts_reward_action action = orders[seed % 6][step];
+            int index = action == STS_ACTION_REROLL ? -1 : run.offer_count - 1;
+
+            CHECK_EACH(sts_run_use_action(&run, &g_db, &settings, action, index) == STS_RUN_OK);
             CHECK_EACH(sts_run_validate(&run, &g_db, &settings) == STS_RUN_OK);
-            CHECK_EACH(run.offer_count == (run.pinned.copies > 0 ? 2 : 3));
+            removed += action != STS_ACTION_REROLL;
+            CHECK_EACH(run.offer_count == 3 - removed);
             for (int wau = 0; wau < run.offer_count; wau++) {
                 CHECK_EACH(tier_of_offer(&run, wau) == tier);
                 CHECK_EACH(run.pinned.copies == 0 || run.offers[wau].id != run.pinned.id);
@@ -1723,11 +1737,12 @@ static void test_reroll(void) {
         CHECK_EACH(sts_run_use_action(&run, &g_db, &settings, STS_ACTION_REROLL, -1) == STS_RUN_OK);
         CHECK_EACH(run.offer_count == before.offer_count && run.offer_frames == 600);
         CHECK_EACH(decks_equal(&run.deck, &before.deck) && run.phase == STS_PHASE_REWARD);
-        /* The same total, or less only when no offer can give more. */
+        /* The same total; less only when no offer can give more, and more only when the new cards' fewest
+         * copies (2 for some rare cards) add up to more. */
         int fewer = copies_offered(&before) - copies_offered(&run);
-        CHECK_EACH(fewer >= 0);
+        CHECK_EACH(fewer >= 0 || copies_offered(&run) == fewest_offered(&run, &settings));
         for (int wau = 0; wau < run.offer_count; wau++) {
-            CHECK_EACH(fewer == 0 || gives_all_that_fit(&run, wau, &settings));
+            CHECK_EACH(fewer <= 0 || gives_all_that_fit(&run, wau, &settings));
             CHECK_EACH(!offered(&before, run.offers[wau].id));
             CHECK_EACH(tier_of_offer(&run, wau) == tier_of_offer(&before, 0));
         }
@@ -1748,9 +1763,10 @@ static void test_reroll(void) {
     CHECK_EACH_DONE();
 }
 
-/* A ban puts another card of the same tier and copies in the card's place, and it never comes back. */
+/* A ban takes the offer off the screen, with nothing in its place, and its card never comes back. */
 static void test_ban(void) {
     static sts_run run;
+    static sts_run loaded;
     static sts_run before;
     sts_settings settings;
     int line = 0;
@@ -1762,17 +1778,16 @@ static void test_ban(void) {
         run_with_offers(&run, &settings, seed % STS_NUM_CHARACTERS, (uint64_t)seed);
         before = run;
         CHECK_EACH(sts_run_use_action(&run, &g_db, &settings, STS_ACTION_BAN, index) == STS_RUN_OK);
-        CHECK_EACH(run.banned_id == before.offers[index].id && run.offer_count == before.offer_count);
-        CHECK_EACH(decks_equal(&run.deck, &before.deck));
-        for (int wau = 0; wau < run.offer_count; wau++)
-            if (wau != index)
-                CHECK_EACH(run.offers[wau].id == before.offers[wau].id
-                           && run.offers[wau].copies == before.offers[wau].copies);
-        CHECK_EACH(!offered(&before, run.offers[index].id));
-        CHECK_EACH(tier_of_offer(&run, index) == tier_of_offer(&before, index));
-        CHECK_EACH(run.offers[index].copies == before.offers[index].copies
-                   || (run.offers[index].copies < before.offers[index].copies
-                       && gives_all_that_fit(&run, index, &settings)));
+        CHECK_EACH(run.banned_id == before.offers[index].id && run.offer_count == before.offer_count - 1);
+        CHECK_EACH(decks_equal(&run.deck, &before.deck) && run.pinned.copies == 0);
+        CHECK_EACH(!offered(&run, run.banned_id) && sts_run_validate(&run, &g_db, &settings) == STS_RUN_OK);
+        /* The others stay as they were, in their order. */
+        for (int wau = 0; wau < run.offer_count; wau++) {
+            int was = wau < index ? wau : wau + 1;
+            CHECK_EACH(run.offers[wau].id == before.offers[was].id
+                       && run.offers[wau].copies == before.offers[was].copies);
+        }
+        CHECK_EACH(save_and_load(&run, &loaded) && runs_equal(&run, &loaded));
         for (int match = 0; match < 40; match++) {
             CHECK_EACH(!offered(&run, run.banned_id));
             CHECK_EACH(sts_run_reward_pick(&run, &g_db, &settings, match % run.offer_count, NULL) == STS_RUN_OK);
@@ -1817,16 +1832,17 @@ static void test_pin(void) {
         }
         CHECK_EACH(shown == 10);
 
-        /* A reroll or a ban leaves it there. */
+        /* A reroll or a ban leaves it there, last. */
         before = run;
         sts_reward_action other = seed % 2 ? STS_ACTION_REROLL : STS_ACTION_BAN;
+        int last = other == STS_ACTION_BAN ? 2 : 3;
         CHECK_EACH(sts_run_use_action(&run, &g_db, &settings, other, 0) == STS_RUN_OK);
-        CHECK_EACH(run.offer_count == 4 && sts_run_pinned_offer(&run) == 3);
+        CHECK_EACH(run.offer_count == last + 1 && sts_run_pinned_offer(&run) == last);
         CHECK_EACH(run.offers[0].id != before.offers[0].id);
 
         /* Taking it uses up the reward and the pin. */
         int had = sts_deck_count_of(&run.deck, pinned.id);
-        CHECK_EACH(sts_run_reward_pick(&run, &g_db, &settings, 3, NULL) == STS_RUN_OK);
+        CHECK_EACH(sts_run_reward_pick(&run, &g_db, &settings, last, NULL) == STS_RUN_OK);
         CHECK_EACH(sts_deck_count_of(&run.deck, pinned.id) == had + pinned.copies);
         CHECK_EACH(run.pinned.copies == 0 && run.phase == STS_PHASE_READY);
         next_reward(&run, &settings);
@@ -1850,11 +1866,11 @@ static void test_pin(void) {
         CHECK(sts_run_reward_pick(&run, &g_db, &settings, 0, NULL) == STS_RUN_OK);
     }
 
-    /* The only offer cannot be pinned, as one must be left to take. */
+    /* The only offer cannot be pinned or banned, as one must be left to take. */
     settings.reward.offer_count = 1;
     run_with_offers(&run, &settings, 2, 9);
     CHECK(run.offer_count == 1 && !sts_run_can_use_action(&run, &settings, STS_ACTION_PIN, 0));
-    CHECK(sts_run_can_use_action(&run, &settings, STS_ACTION_BAN, 0));
+    CHECK(!sts_run_can_use_action(&run, &settings, STS_ACTION_BAN, 0));
 }
 
 void test_run_actions(void) {
