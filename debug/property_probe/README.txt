@@ -43,7 +43,9 @@ What the log holds (one line each, starting with the frame and P1 or P2)
                 locks                each sequence it went through, with moveLock and actionLock,
                                      SokuLib's names for the sequence's cancel levels (which moves
                                      may cancel it is expected to follow from these: to be checked);
-                met                  the first frame it met something and how (HIT, BLOCKED, ...):
+                met                  the first frame its own collisionType changed to something it
+                                     met, and how (HIT, BLOCKED, ...; a bullet's meeting is on
+                                     the object's lines, not here):
                                      some cancels need the move to have hit or been blocked.
               Then the card it was played from with the card's cost ("card N (cost C)", ids as in
               data/cards.csv: a card that left the hand up to 2 frames before the move started, or
@@ -60,20 +62,27 @@ What the log holds (one line each, starting with the frame and P1 or P2)
               The input itself is read a frame or more before the action starts; that delay is not
               in these counts.
   raw         Under a move line: each 4-byte word of the Player that changed during the move, as
-              its offset into the Player (Player.hpp names the fields it knows by offset), its value at
-              the start and at the end in hex and as two shorts, how many frames it changed on, and
-              the first. Named and unnamed words alike: this is how to find a value SokuLib has not
-              named (a spell's buff, a stance's timer). Words that changed on most of the move's
-              frames (position, speed, animation) are only counted. A value that changes and comes
-              back shows the same start and end, with how often it changed.
+              its offset into the Player, the name of the logged field that starts there or
+              "unnamed" (Player.hpp names more by offset), its value at the start and at the end (hex,
+              then as an int when small, else a float when it reads as one, else two shorts), how
+              many frames it changed on, and the first. This is how to find a value SokuLib has not
+              named (a spell's buff, a stance's timer). Left out, and only counted: the words that
+              copy the drawing (the sprite's vertices and the boxes placed in the world) and words
+              that changed on most of the move's frames (position, speed). A value that changes and
+              comes back shows the same start and end, with how often it changed.
   card        "card N drawn", and "card N (cost C) left the hand in action A": the card used, or
-              lost. N is the card's id, as in data/cards.csv.
+              lost. N is the card's id, as in data/cards.csv. Turn off Practice's setting that keeps
+              cards from being used up, or no card ever leaves the hand.
   skill levels  effectiveSkillLevel/skilledSkillLevel by skill index, all of them once a battle and
               then as they change ("[2] 0/-1>1/0").
   advantage   A move's advantage on hit, on right block or on wrong block (blocked the way the
               attack wanted, high or low, or the other way; air blocks count as right): how many
               frames sooner the attacker can act again than the defender (negative when later), with
-              the game frame each became free.
+              the game frame each became free. Advantage depends on which active frame lands: a
+              hit on a later active frame leaves less recovery. So when it landed after the first
+              active frame (its own hitbox's, or its bullet's), the line also gives what it would
+              be on that first frame, which is what frame data lists (DB blocked on frame 27, 14
+              after its first: -6 measured, -20 on the first active frame).
               Free is standing, crouching, walking, jumping or falling (actions 0 to 9). Counting
               starts when a hit or block lands (the defender goes into hitstun, 50 to 99, or
               blockstun, 150 to 166, or their hitstop starts); a later hit of the same move carries
@@ -128,10 +137,10 @@ What the log holds (one line each, starting with the frame and P1 or P2)
 
 Reading it
   - Flags SokuLib has no name for show as bitN.
-  - The meaning of some values is not yet confirmed in game; note what each turns out to be in
-    docs/findings.md once checked against a move whose numbers are known. Expected, to be checked:
-    ratio is the proration (per cent kept), limit is the limit the hit adds, and attackType is the
-    strength of a melee hit (light, medium, heavy, superheavy).
+  - What the values mean, as checked in game against the wiki's frame data, is in docs/findings.md
+    ("Findings from the property probe"): ratio is proration times 10, limit is per cent,
+    spiritdamage is 200 to an orb, and so on. Add to it as more are confirmed. Still to check:
+    whether attackType is the strength of a melee hit (light, medium, heavy, superheavy).
   - Bullets: density and graze resistance are two separate properties.
       Density is a tier (C, B, A, S) and a number, for bullet against bullet only. A higher tier
       erases a lower one on contact and loses nothing; the number is how many contacts with bullets

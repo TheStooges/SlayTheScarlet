@@ -179,6 +179,36 @@ recorded here, and online logging now lives in `mod/net/netlog.cpp`.
   manager +0x88 == 6) it runs the battle manager's step (vtable +0x0C) and returns 8, character select,
   when that returns 1 (Esc), through 0x428394, where Giuroll sends its 0x6E.
 
+### Findings from the property probe (Practice, v1.10a, checked against the wiki's frame data)
+
+Checked with Komachi's 4A, 5A, DB (dash B), 5C and the Spiritual Strike Talisman against the
+community wiki (see `debug/property_probe/README.txt` for the log). Names are SokuLib's.
+
+- **Pose attack data** (`v2::CharacterFrameData`) holds what the wiki lists: `damage` as is (350, 800,
+  700, 0); `ratio` is proration times 10 (940 is 94%); `limit` is the limit in per cent (0, 40, 10,
+  60); `spiritdamage` is in spirit points, 200 to an orb (5C's 100 is the wiki's 0.5, and a blocked 5C
+  took 100 off `currentSpirit`). `comboFlags` 01 is the wiki's "Rift" modifier (DB, 5C), 00 none.
+  Guard: `midHit` and `lowHit` both set is "HL" (blockable either way), `lowHit` alone is "L" (DB).
+  A bullet's attack data is on its object's pose (5C's object action 801), not the player's.
+- **Frame counts:** counting the action's first frame as frame 1, the wiki's startup is the first
+  frame with an attack box, and its total is the frames until the action ends: 4A and 5A 9 / 3 / 26,
+  DB 13 / 22 / 54, talisman 12 / 2 / 58, 5C's bullet from frame 25 of 65, all as the wiki says.
+- **Frame flags:** the wiki's "motion cancel" is `highJumpCancellable` (5C from frame 33, as listed);
+  `cancellable` runs from the first active frame on (4A and 5A 9-26). The talisman's invincibility,
+  1-13, is `meleeInvincible`, `projectileInvincible` and `grabInvincible` together. DB's `graze`
+  flag runs 4-34, where the wiki says 3-34: unexplained.
+- **Advantage** matches the wiki once taken on the first active frame (5A -2, DB -20 on right block,
+  5C -19), so the wiki's numbers assume the hit lands on its first active frame; a later one gains
+  the frames in between.
+- **Cancels are not all in the data:** 4A and 5A have the same `cancellable` frames and the same
+  sequence locks (`moveLock` 10, `actionLock` 20), yet only 5A cancels into a dash: that is decided in
+  the character's code. Locks seen: normals 10/20 or 20/30, bullets 40/50, DB 50/100, the talisman
+  10/150.
+- **The player's `collisionType`** is left over from the previous move and reset as an action starts
+  (bullet moves start at HIT), so it only shows the move meeting something when it changes during it.
+- **Practice can keep cards from being used up**, a setting: with it on the hand stays full, so a card
+  leaving the hand is never seen. Turn it off to log cards. The talisman's move is action 695.
+
 ### Findings from netplay (loopback, modded against an install without the mod, Giuroll on both)
 
 - **A deck written to memory reaches the opponent.** With the run deck written to `profile1`, as host
