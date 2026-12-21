@@ -43,6 +43,10 @@ What the log holds (one line each, starting with the frame and P1 or P2)
                                      may cancel it is expected to follow from these: to be checked);
                 met                  the first frame it met something and how (HIT, BLOCKED, ...):
                                      some cancels need the move to have hit or been blocked.
+              Then the card it was played from with the card's cost ("card N (cost C)", ids as in
+              data/cards.csv: a card that left the hand up to 2 frames before the move started, or
+              during it if no other move took it), and the skill it is with its level when it is one
+              ("skillIndex N at effectiveSkillLevel L"; which skill each index is, to be checked).
               It ends "cancelled into action N" (a move from 5A on) or "then action N": back to
               neutral, hit, or a jump or dash cancel (actions below 300; a cancel if it came before
               the move's recovery ran out), after the frame given. To map a move's
@@ -53,6 +57,17 @@ What the log holds (one line each, starting with the frame and P1 or P2)
               counted; how many is written apart, so whiff a move for clean numbers.
               The input itself is read a frame or more before the action starts; that delay is not
               in these counts.
+  raw         Under a move line: each 4-byte word of the Player that changed during the move, as
+              its offset into the Player (Player.hpp names the fields it knows by offset), its value at
+              the start and at the end in hex and as two shorts, how many frames it changed on, and
+              the first. Named and unnamed words alike: this is how to find a value SokuLib has not
+              named (a spell's buff, a stance's timer). Words that changed on most of the move's
+              frames (position, speed, animation) are only counted. A value that changes and comes
+              back shows the same start and end, with how often it changed.
+  card        "card N drawn", and "card N (cost C) left the hand in action A": the card used, or
+              lost. N is the card's id, as in data/cards.csv.
+  skill levels  effectiveSkillLevel/skilledSkillLevel by skill index, all of them once a battle and
+              then as they change ("[2] 0/-1>1/0").
   advantage   A move's advantage on hit or on block: how many frames sooner the attacker can act
               again than the defender (negative when later), with the game frame each became free.
               Free is standing, crouching, walking, jumping or falling (actions 0 to 9). Counting
@@ -69,7 +84,21 @@ What the log holds (one line each, starting with the frame and P1 or P2)
                 - timers (spiritRegenDelay, invulnerability, untech, hitStop, ...) are written when
                   they are set or jump, and when they run out, not as they count down each frame;
                 - gauges (currentSpirit, redHP) are written when they fall, when they start to
-                  refill, and as "stopped at" where the refill ends.
+                  refill, and when the refill ends (it falls, or stays still for 10 frames), with
+                  "(refilled +N to X in F frames, rising on R, Y a frame)". That is the regeneration
+                  rate: steady outside Hail, Magic Potion and Patchouli's Photosynthesis, so measure
+                  it once plainly and once with each, with the orb whole and broken. R below F means
+                  it ticks every few frames; frames it was stopped (hitstop) are in F.
+  hit         One line for each hit or block that lands (the defender goes into stun or their
+              hitstop starts), with the attacker's action and the move it belongs to, then each of
+              both players' values that changed on that frame: hp, redHP, currentSpirit,
+              handInfo.cardGauge, comboCount, comboDamage, comboLimit, realLimit, comboRate, untech,
+              hitStop. So the damage dealt, limit added, rate after, meter gained and spirit lost on
+              block, for checking a changed move. If a value moves a frame after the hit, it is on the
+              next state line instead.
+  weather     activeWeather, displayedWeather and displayedWeatherOrb as they change (numbers as in
+              lib/SokuLib/src/Weather.hpp: 3 is Blue Sky, 4 Hail, ...), and weatherCounter when it
+              is set, jumps or runs out.
   pose        The first time a pose is shown in a battle, by the player or by one of its objects:
               its duration and frame flags (stand, guarding, graze, invincibility, armour, ...).
               Then a "sprite:" line: the image it is drawn with, the rectangle cut from it, its

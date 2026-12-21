@@ -3,12 +3,17 @@
  *
  * In Practice mode it writes properties.log, beside the mod:
  *   - each player's action as it changes, with where the player is and which way they face;
- *   - each move's frame data when it ends: startup, active and recovery frames, and its cancel options,
- *     counted in game; and its advantage on hit or block, once both players can act again;
+ *   - each move's frame data when it ends: startup, active and recovery frames, its cancel options, the
+ *     card and skill level it was played at, and each word of the Player it changed (named or not, to
+ *     find what SokuLib has not named), counted in game; and its advantage on hit or block, once both
+ *     players can act again;
+ *   - each card drawn and each card that left the hand, and the skill levels as they change;
+ *   - each hit or block that lands, with what it changed of both players (damage, limit, meter, ...);
+ *   - the weather as it changes;
  *   - each player's state (HP, spirit, card gauge, combo, timers, multipliers) as it changes, in
  *     SokuLib's names, with the action it changed in. Values that move every frame are written only
  *     when something happens: a timer when it is set, jumps, or runs out, and a gauge (spirit, red HP)
- *     when it falls, starts to refill, and stops;
+ *     when it falls, starts to refill, and stops, with how fast it refilled;
  *   - the properties of each pose the first time it is shown (by the player or one of its objects):
  *     its frame flags, the sprite it is drawn with (image, rectangle, offset, blend), its boxes
  *     (collision, hurt, attack) and, when it can hit, damage, proration, limit, stun, card gain,
@@ -39,12 +44,17 @@ using SokuLib::v2::Player;
 #define OBJECTS_MAX 512
 #define SPANS_MAX 16
 #define ADVANTAGE_FRAMES_MAX 600   /* frames to wait for both players to be free before giving up */
+#define HAND_MAX 16
+#define SKILLS_MAX 32
+#define CARD_WINDOW 2      /* frames between a card leaving the hand and its move starting, either way */
+#define RAW_WORDS (sizeof(Player) / 4)
+#define GAUGE_IDLE 10      /* frames a gauge must stay still for its refill to count as over */
 
 /* How a value's changes are written, so that values that move every frame do not fill the log. */
 enum change_kind {
     CHANGE_ANY,     /* every change */
     CHANGE_TIMER,   /* when it leaves 0, reaches 0, or jumps by more than 1 (it was set) */
-    CHANGE_GAUGE    /* every fall, the first rise after one (it refills), and where the rise stops */
+    CHANGE_GAUGE    /* every fall, the start of a refill, and its end with how fast it went (players only) */
 };
 
 typedef struct {
@@ -126,12 +136,41 @@ static const field g_object_fields[] = {
 };
 #define OBJECT_FIELD_COUNT ((int)(sizeof g_object_fields / sizeof g_object_fields[0]))
 
+/* The weather, which is the game's, not a player's (SokuLib's Weather.hpp names the numbers). */
+#define WEATHER_FIELD(kind, name) \
+    { #name, kind, [](const GameObjectBase *) -> double { return (double)SokuLib::name; } }
+
+static const field g_weather_fields[] = {
+    WEATHER_FIELD(CHANGE_ANY, activeWeather),
+    WEATHER_FIELD(CHANGE_ANY, displayedWeather),
+    WEATHER_FIELD(CHANGE_ANY, displayedWeatherOrb),
+    WEATHER_FIELD(CHANGE_TIMER, weatherCounter),
+};
+#define WEATHER_FIELD_COUNT ((int)(sizeof g_weather_fields / sizeof g_weather_fields[0]))
+
+/* The players' values a hit or block line gives, for both players, when they changed. */
+static const char *const g_hit_fields[] = {
+    "hp", "redHP", "currentSpirit", "handInfo.cardGauge", "comboCount", "comboDamage", "comboLimit", "realLimit",
+    "comboRate", "untech", "hitStop"
+};
+
 /* The values last written for one player or object. */
 typedef struct {
     int known;   /* 0 until the first line, which writes every field */
     double value[PLAYER_FIELD_COUNT];
-    char rising[PLAYER_FIELD_COUNT];
 } field_state;
+
+/* A gauge's refill (spirit, red HP), followed to write how fast it went. */
+typedef struct {
+    int rising;
+    double from;     /* the value it rose from */
+    int frames;      /* frames since it started rising */
+    int last_rise;   /* the frame (counted from the start) it last rose on */
+    int rises;       /* how many frames it rose on */
+} refill;
+
+/* What a gauge's change is, to write it. */
+enum gauge_change { GAUGE_QUIET, GAUGE_FALL, GAUGE_RISE_START, GAUGE_RISE_END };
 
 /* The objects seen on the previous frame. */
 typedef struct {
@@ -184,6 +223,9 @@ typedef struct {
     int object_frame;         /* the first frame one of its own objects could hit, 0 for none */
     int collision_frame;      /* the first frame it met something (hit, blocked, ...), 0 for none */
     int collision_type;       /* what it met then, a SokuLib CollisionType */
+    int card, card_cost;      /* the card it was played from, -1 for none */
+    int skill_index;          /* the skill it is (SokuLib's skillIndex), -1 until seen */
+    int skill_level;          /* effectiveSkillLevel of that skill then */
     sequence_locks sequences[SPANS_MAX];
     int sequence_count;
 } move_tracker;
@@ -208,11 +250,40 @@ static int g_full_noted = 0;
 static unsigned g_last_frame_count = 0;
 static unsigned g_player_action[2];
 static field_state g_player_state[2];
+static refill g_refills[2][PLAYER_FIELD_COUNT];
+static double g_previous[2][PLAYER_FIELD_COUNT];   /* the players' values on the previous frame */
+static field_state g_weather_state;
 static seen_object g_objects[2][OBJECTS_MAX];
 static seen_object g_objects_now[OBJECTS_MAX];
 static int g_object_count[2];
 static int g_next_object_id = 1;
 static move_tracker g_moves[2];
+
+/* A card that left the hand, until a move claims it. */
+typedef struct {
+    int id, cost;   /* id -1 for none */
+    unsigned frame;
+} pending_card;
+
+/* The hand and skill levels last seen, to write their changes. */
+typedef struct {
+    int known;
+    int count;
+    unsigned short ids[HAND_MAX], costs[HAND_MAX];
+    int levels_known;
+    char effective[SKILLS_MAX], skilled[SKILLS_MAX];
+} hand_state;
+
+/* Each 4-byte word of the Player during a move: its value at the start and last seen, how many
+ * counted frames it changed on, and the first. Finds the values SokuLib has not named. */
+typedef struct {
+    unsigned first[RAW_WORDS], last[RAW_WORDS];
+    unsigned short changes[RAW_WORDS], first_change[RAW_WORDS];
+} raw_watch;
+
+static pending_card g_pending_cards[2];
+static hand_state g_hands[2];
+static raw_watch g_raw[2];
 static unsigned g_last_action[2];      /* the player's action on the previous frame, for moves */
 static advantage_tracker g_advantages[2];
 
@@ -241,13 +312,18 @@ static void reset(void) {
     g_full_noted = 0;
     memset(g_player_action, 0xFF, sizeof g_player_action);
     memset(g_player_state, 0, sizeof g_player_state);
+    memset(g_refills, 0, sizeof g_refills);
+    memset(&g_weather_state, 0, sizeof g_weather_state);
     memset(g_object_count, 0, sizeof g_object_count);
     g_next_object_id = 1;
     memset(g_moves, 0, sizeof g_moves);
     memset(g_last_action, 0xFF, sizeof g_last_action);
     memset(g_advantages, 0, sizeof g_advantages);
-    for (int wau = 0; wau < 2; wau++)
+    memset(g_hands, 0, sizeof g_hands);
+    for (int wau = 0; wau < 2; wau++) {
         g_advantages[wau].defender_action = 0xFFFF;
+        g_pending_cards[wau].id = -1;
+    }
 }
 
 static int open_file(void) {
@@ -264,43 +340,71 @@ static int open_file(void) {
     return 1;
 }
 
-/* Whether a field's change is written, by its kind; a gauge also notes whether it is rising. */
-static int worth_writing(int kind, double before, double now, char *rising) {
-    switch (kind) {
-    case CHANGE_TIMER:
-        return now != before && (before == 0 || now == 0 || fabs(now - before) > 1);
-    case CHANGE_GAUGE:
-        if (now < before) {
-            *rising = 0;
-            return 1;
-        }
-        if (now > before) {
-            int started = !*rising;
+/* Follows a gauge: a fall, the start of a refill, and its end, once it has fallen or stayed still
+ * for GAUGE_IDLE frames. Frames it stays still on within a refill are counted in it, so the rate is
+ * the amount over the frames, and how many of them it rose on says how often it ticks. */
+static int follow_gauge(double before, double now, refill *gauge) {
+    if (now < before) {
+        int ended = gauge->rising;
 
-            *rising = 1;
-            return started;
-        }
-        if (*rising) {
-            *rising = 0;
-            return 1;
-        }
-        return 0;
-    default:
-        return now != before;
+        gauge->rising = 0;
+        return ended ? GAUGE_RISE_END : GAUGE_FALL;
     }
+    if (now > before) {
+        if (!gauge->rising) {
+            gauge->rising = 1;
+            gauge->from = before;
+            gauge->frames = gauge->last_rise = gauge->rises = 1;
+            return GAUGE_RISE_START;
+        }
+        gauge->frames++;
+        gauge->last_rise = gauge->frames;
+        gauge->rises++;
+        return GAUGE_QUIET;
+    }
+    if (!gauge->rising)
+        return GAUGE_QUIET;
+    gauge->frames++;
+    if (gauge->frames - gauge->last_rise < GAUGE_IDLE)
+        return GAUGE_QUIET;
+    gauge->rising = 0;
+    return GAUGE_RISE_END;
+}
+
+/* Writes a refill that has ended: how much, over how many frames, and how many it rose on. */
+static void write_refill(const refill *gauge, double top) {
+    fprintf(g_file, " (refilled %+g to %g in %d frames, rising on %d", top - gauge->from, top, gauge->last_rise,
+            gauge->rises);
+    if (gauge->last_rise > 0)
+        fprintf(g_file, ", %.2f a frame", (top - gauge->from) / gauge->last_rise);
+    fputc(')', g_file);
+}
+
+/* Whether a change of a field that is not a gauge is written, by its kind. */
+static int worth_writing(int kind, double before, double now) {
+    if (kind == CHANGE_TIMER)
+        return now != before && (before == 0 || now == 0 || fabs(now - before) > 1);
+    return now != before;
 }
 
 /* Writes the fields of base that changed since state, each by its kind, on one line after start, and
- * keeps the new values in state. A state not yet known has every field written. */
+ * keeps the new values in state. A state not yet known has every field written. Gauges need refills,
+ * one for each field; without (NULL) a gauge is written as any value. */
 static void write_changes(const char *start, const field *fields, int count, const GameObjectBase *base,
-                          field_state *state) {
+                          field_state *state, refill *refills) {
     int written = 0;
 
     for (int wau = 0; wau < count; wau++) {
         double now = fields[wau].read(base);
         double before = state->value[wau];
-        int show = !state->known || worth_writing(fields[wau].kind, before, now, &state->rising[wau]);
+        int gauge = GAUGE_QUIET, show;
 
+        if (!state->known)
+            show = 1;
+        else if (fields[wau].kind == CHANGE_GAUGE && refills)
+            show = (gauge = follow_gauge(before, now, &refills[wau])) != GAUGE_QUIET;
+        else
+            show = worth_writing(fields[wau].kind, before, now);
         state->value[wau] = now;
         if (!show)
             continue;
@@ -311,6 +415,8 @@ static void write_changes(const char *start, const field *fields, int count, con
             fprintf(g_file, "%s stopped at %g", fields[wau].name, now);
         else
             fprintf(g_file, "%s %g>%g", fields[wau].name, before, now);
+        if (gauge == GAUGE_RISE_END)
+            write_refill(&refills[wau], now < before ? before : now);
         written = 1;
     }
     if (written)
@@ -458,7 +564,7 @@ static long probe_objects(int side, unsigned frame, Player *player) {
         format_text(start, "%u P%d object #%d%s action %u seq %u pose %u:", frame, side + 1, now->id,
                     before ? "" : " new", object->frameState.actionId, object->frameState.sequenceId,
                     object->frameState.poseId);
-        write_changes(start, g_object_fields, OBJECT_FIELD_COUNT, object, &now->state);
+        write_changes(start, g_object_fields, OBJECT_FIELD_COUNT, object, &now->state, NULL);
         write_pose(frame, side, "object", object, player);
         if (can_hit(object) && (long)now->born > newest_hitting)
             newest_hitting = (long)now->born;
@@ -552,6 +658,10 @@ static void write_move(int side, unsigned frame, const move_tracker *move, unsig
     for (int wau = 0; wau < move->sequence_count; wau++)
         fprintf(g_file, "%s seq %u moveLock %d actionLock %d", wau ? "," : "; locks:", move->sequences[wau].sequence,
                 move->sequences[wau].move_lock, move->sequences[wau].action_lock);
+    if (move->card >= 0)
+        fprintf(g_file, "; card %d (cost %d)", move->card, move->card_cost);
+    if (move->skill_index >= 0)
+        fprintf(g_file, "; skillIndex %d at effectiveSkillLevel %d", move->skill_index, move->skill_level);
     if (move->collision_frame)
         fprintf(g_file, "; first met something on frame %d (%s)", move->collision_frame,
                 collision_name(move->collision_type));
@@ -577,6 +687,71 @@ static void note_sequence(move_tracker *move, const Player *player) {
     move->sequence_count++;
 }
 
+static void raw_begin(int side, const Player *player) {
+    raw_watch *raw = &g_raw[side];
+
+    memcpy(raw->first, player, sizeof raw->first);
+    memcpy(raw->last, player, sizeof raw->last);
+    memset(raw->changes, 0, sizeof raw->changes);
+    memset(raw->first_change, 0, sizeof raw->first_change);
+}
+
+static void raw_note(int side, const Player *player, int move_frame) {
+    raw_watch *raw = &g_raw[side];
+    const unsigned *words = (const unsigned *)player;
+
+    for (size_t wau = 0; wau < RAW_WORDS; wau++) {
+        if (words[wau] == raw->last[wau])
+            continue;
+        if (!raw->changes[wau])
+            raw->first_change[wau] = (unsigned short)move_frame;
+        if (raw->changes[wau] < 0xFFFF)
+            raw->changes[wau]++;
+        raw->last[wau] = words[wau];
+    }
+}
+
+/* The Player's words that changed during the move, as offsets into it (Player.hpp gives the names it
+ * knows by offset), each with its value at the start and the end, as hex and as two shorts. Words that
+ * changed on most frames (positions, timers) are only counted. */
+static void write_raw(int side, int frames) {
+    const raw_watch *raw = &g_raw[side];
+    int busy = 0, written = 0;
+
+    for (size_t wau = 0; wau < RAW_WORDS; wau++) {
+        if (!raw->changes[wau])
+            continue;
+        if (raw->changes[wau] > 4 && raw->changes[wau] * 2 > frames) {
+            busy++;
+            continue;
+        }
+        unsigned first = raw->first[wau], last = raw->last[wau];
+        fprintf(g_file, "%s +0x%03X %08X>%08X (%d,%d>%d,%d) %u times from frame %u", written ? "," : "    raw:",
+                (unsigned)(wau * 4), first, last, (short)(first & 0xFFFF), (short)(first >> 16),
+                (short)(last & 0xFFFF), (short)(last >> 16), (unsigned)raw->changes[wau],
+                (unsigned)raw->first_change[wau]);
+        written = 1;
+    }
+    if (written || busy)
+        fprintf(g_file, "%s%d words changed on most frames, left out\n", written ? "; " : "    raw: ", busy);
+}
+
+/* Gives the move the card that left the hand as it started. A card that left after the start is only
+ * claimed once CARD_WINDOW frames have passed, so that when the move is cancelled into the card's own
+ * move, that move takes it first. */
+static void claim_card(int side, unsigned frame, move_tracker *move, int at_start) {
+    pending_card *pending = &g_pending_cards[side];
+
+    if (pending->id < 0 || move->card >= 0)
+        return;
+    if (at_start ? pending->frame + CARD_WINDOW < move->start
+                 : (pending->frame < move->start || frame < pending->frame + CARD_WINDOW))
+        return;
+    move->card = pending->id;
+    move->card_cost = pending->cost;
+    pending->id = -1;
+}
+
 /* Follows the player's move: starts it with an action from 5A on, counts its frames, hitboxes and
  * cancel flags, and writes its frame data when another action takes over (landing after it is still
  * part of it). */
@@ -589,6 +764,7 @@ static void track_move(int side, unsigned frame, const Player *player, long obje
     g_last_action[side] = action;
     if (move->running && action != move->action && !is_landing(action)) {
         write_move(side, frame, move, action);
+        write_raw(side, move->frames);
         move->running = 0;
     }
     if (!move->running) {
@@ -598,6 +774,10 @@ static void track_move(int side, unsigned frame, const Player *player, long obje
         move->running = 1;
         move->action = action;
         move->start = frame;
+        move->card = -1;
+        move->skill_index = -1;
+        claim_card(side, frame, move, 1);
+        raw_begin(side, player);
     } else if (animation == move->animation) {
         move->frozen++;
         return;
@@ -619,6 +799,81 @@ static void track_move(int side, unsigned frame, const Player *player, long obje
         move->collision_frame = move->frames;
         move->collision_type = (int)player->collisionType;
     }
+    if (move->skill_index < 0 && player->skillIndex >= 0 && player->skillIndex < SKILLS_MAX) {
+        move->skill_index = player->skillIndex;
+        move->skill_level = player->effectiveSkillLevel[player->skillIndex];
+    }
+    claim_card(side, frame, move, 0);
+    raw_note(side, player, move->frames);
+}
+
+/* Writes the cards drawn and the cards that left the hand (with the action then), and keeps the one
+ * that left for the move it starts. Hands are matched card by card, so a reordered hand writes nothing. */
+static void track_hand(int side, unsigned frame, const Player *player) {
+    hand_state *hand = &g_hands[side];
+    const SokuLib::Deque<SokuLib::Card> &cards = player->handInfo.hand;
+    unsigned short ids[HAND_MAX] = {0}, costs[HAND_MAX] = {0};
+    int count = cards.size() < HAND_MAX ? (int)cards.size() : HAND_MAX;
+    int gone[HAND_MAX];
+
+    for (int wau = 0; wau < count; wau++) {
+        ids[wau] = cards[wau].id;
+        costs[wau] = cards[wau].cost;
+    }
+    if (hand->known && (count != hand->count || memcmp(ids, hand->ids, sizeof ids))) {
+        for (int wau = 0; wau < hand->count; wau++)
+            gone[wau] = 1;
+        for (int j = 0; j < count; j++) {
+            int found = 0;
+
+            for (int wau = 0; wau < hand->count && !found; wau++)
+                if (gone[wau] && hand->ids[wau] == ids[j]) {
+                    gone[wau] = 0;
+                    found = 1;
+                }
+            if (!found)
+                fprintf(g_file, "%u P%d card %u drawn\n", frame, side + 1, ids[j]);
+        }
+        for (int wau = 0; wau < hand->count; wau++) {
+            if (!gone[wau])
+                continue;
+            fprintf(g_file, "%u P%d card %u (cost %u) left the hand in action %u\n", frame, side + 1, hand->ids[wau],
+                    hand->costs[wau], player->frameState.actionId);
+            g_pending_cards[side].id = hand->ids[wau];
+            g_pending_cards[side].cost = hand->costs[wau];
+            g_pending_cards[side].frame = frame;
+        }
+    }
+    hand->known = 1;
+    hand->count = count;
+    memcpy(hand->ids, ids, sizeof ids);
+    memcpy(hand->costs, costs, sizeof costs);
+}
+
+/* Writes the skill levels that changed, by skill (all of them, the first time in a battle). */
+static void track_skill_levels(int side, unsigned frame, const Player *player) {
+    hand_state *hand = &g_hands[side];
+    int written = 0;
+
+    for (int wau = 0; wau < SKILLS_MAX; wau++) {
+        char effective = player->effectiveSkillLevel[wau], skilled = player->skilledSkillLevel[wau];
+
+        if (hand->levels_known && effective == hand->effective[wau] && skilled == hand->skilled[wau])
+            continue;
+        if (!written)
+            fprintf(g_file, "%u P%d skill levels, effectiveSkillLevel/skilledSkillLevel by skill:", frame, side + 1);
+        if (hand->levels_known)
+            fprintf(g_file, "%s [%d] %d/%d>%d/%d", written ? "," : "", wau, hand->effective[wau],
+                    hand->skilled[wau], effective, skilled);
+        else
+            fprintf(g_file, "%s [%d] %d/%d", written ? "," : "", wau, effective, skilled);
+        hand->effective[wau] = effective;
+        hand->skilled[wau] = skilled;
+        written = 1;
+    }
+    if (written)
+        fputc('\n', g_file);
+    hand->levels_known = 1;
 }
 
 /* Free: standing, crouching, walking, jumping or falling (actions 0 to 9), so able to act. */
@@ -671,6 +926,36 @@ static int lands(advantage_tracker *advantage, const Player *opponent) {
     return landed;
 }
 
+static int player_field_index(const char *name) {
+    for (int wau = 0; wau < PLAYER_FIELD_COUNT; wau++)
+        if (!strcmp(g_player_fields[wau].name, name))
+            return wau;
+    return -1;
+}
+
+/* One line for a hit or block that lands: the attacker's action and move, and what it changed of both
+ * players' values (damage as hp, red HP, limit, rate, card gauge gained, spirit lost on block, ...),
+ * against the previous frame. */
+static void write_hit(int side, unsigned frame, const Player *player, const Player *opponent, int blocked) {
+    fprintf(g_file, "%u P%d %s by action %u seq %u pose %u (move action %u):", frame, side + 1,
+            blocked ? "block" : "hit", player->frameState.actionId, player->frameState.sequenceId,
+            player->frameState.poseId, g_moves[side].action);
+    for (int who = 0; who < 2; who++) {
+        int player_side = who ? 1 - side : side;
+        const Player *someone = who ? opponent : player;
+
+        for (size_t wau = 0; wau < sizeof g_hit_fields / sizeof g_hit_fields[0]; wau++) {
+            int index = player_field_index(g_hit_fields[wau]);
+            if (index < 0)
+                continue;
+            double before = g_previous[player_side][index], now = g_player_fields[index].read(someone);
+            if (now != before)
+                fprintf(g_file, " P%d %s %g>%g", player_side + 1, g_hit_fields[wau], before, now);
+        }
+    }
+    fputc('\n', g_file);
+}
+
 /* Follows each hit or block that lands, for the move running then (or the last one, for a bullet that
  * lands after it), and writes its advantage once both players are free (the attacker by any free
  * action but a jump, which straight out of the move is a jump cancel). A later hit of the same move
@@ -685,7 +970,10 @@ static void track_advantage(int side, unsigned frame, const Player *player) {
         return;
     unsigned attacker = player->frameState.actionId, defender = opponent->frameState.actionId;
     const move_tracker *move = &g_moves[side];
-    if (lands(advantage, opponent) && move->action && (!advantage->armed || advantage->action != move->action)) {
+    int landed = lands(advantage, opponent);
+    if (landed)
+        write_hit(side, frame, player, opponent, is_blockstun(defender));
+    if (landed && move->action && (!advantage->armed || advantage->action != move->action)) {
         advantage->armed = 1;
         advantage->action = move->action;
         advantage->blocked = is_blockstun(defender);
@@ -732,8 +1020,10 @@ static void probe_side(int side, unsigned frame) {
     }
     format_text(start, "%u P%d state in action %u seq %u pose %u:", frame, side + 1, player->frameState.actionId,
                 player->frameState.sequenceId, player->frameState.poseId);
-    write_changes(start, g_player_fields, PLAYER_FIELD_COUNT, player, &g_player_state[side]);
+    write_changes(start, g_player_fields, PLAYER_FIELD_COUNT, player, &g_player_state[side], g_refills[side]);
     write_pose(frame, side, "player", player, player);
+    track_hand(side, frame, player);
+    track_skill_levels(side, frame, player);
     track_move(side, frame, player, player->objectList ? probe_objects(side, frame, player) : -1);
     track_advantage(side, frame, player);
 }
@@ -748,6 +1038,11 @@ static int probe_frame(void) {
     if (frame == g_last_frame_count && frame != 0)
         return 1;   /* paused, or called twice */
     g_last_frame_count = frame;
+    for (int wau = 0; wau < 2; wau++)
+        memcpy(g_previous[wau], g_player_state[wau].value, sizeof g_previous[wau]);
+    char start[64];
+    format_text(start, "%u weather:", frame);
+    write_changes(start, g_weather_fields, WEATHER_FIELD_COUNT, NULL, &g_weather_state, NULL);
     probe_side(0, frame);
     probe_side(1, frame);
     fflush(g_file);
