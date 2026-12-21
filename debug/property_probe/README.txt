@@ -47,10 +47,19 @@ What the log holds (one line each, starting with the frame and P1 or P2)
                                      met, and how (HIT, BLOCKED, ...; a bullet's meeting is on
                                      the object's lines, not here):
                                      some cancels need the move to have hit or been blocked.
+              Then "objects 801 seq 0 x1, 801 seq 1 x8": each kind of object (action and sequence)
+              the move's own objects showed while it ran, with how many started in it (no count:
+              reached later). Search the log for "object pose action 801 seq 1" for its data: a
+              pose is written only the first time a battle shows it, perhaps under another move
+              that uses the same object (6C's bullet is j6C's).
               Then the card it was played from with the card's cost ("card N (cost C)", ids as in
               data/cards.csv: a card that left the hand up to 2 frames before the move started, or
               during it if no other move took it), and the skill it is with its level when it is one
               ("skillIndex N at effectiveSkillLevel L"; which skill each index is, to be checked).
+              A move that starts over in the same action (2A pressed again) is ended there, as
+              "cancelled into" its own action, and the next use is a move of its own: the probe
+              sees the animation go back to sequence 0, pose 0, frame 0. (A move whose first pose
+              loops would be cut at each loop; none is known.)
               It ends "cancelled into action N" (a move from 5A on) or "then action N": back to
               neutral, hit, or a jump or dash cancel (actions below 300; a cancel if it came before
               the move's recovery ran out), after the frame given. To map a move's
@@ -67,9 +76,11 @@ What the log holds (one line each, starting with the frame and P1 or P2)
               then as an int when small, else a float when it reads as one, else two shorts), how
               many frames it changed on, and the first. This is how to find a value SokuLib has not
               named (a spell's buff, a stance's timer). Left out, and only counted: the words that
-              copy the drawing (the sprite's vertices and the boxes placed in the world) and words
-              that changed on most of the move's frames (position, speed). A value that changes and
-              comes back shows the same start and end, with how often it changed.
+              follow the drawing and the animation (everything before hp: sprite, position, speed,
+              animation state; and the boxes placed in the world) and words that changed on most of
+              the move's frames. Floats are shown from 0.01 up; smaller ones read as two shorts. A
+              value that changes and comes back shows the same start and end, with how often it
+              changed.
   card        "card N drawn", and "card N (cost C) left the hand in action A": the card used, or
               lost. N is the card's id, as in data/cards.csv. Turn off Practice's setting that keeps
               cards from being used up, or no card ever leaves the hand.
@@ -113,11 +124,10 @@ What the log holds (one line each, starting with the frame and P1 or P2)
               lib/SokuLib/src/Weather.hpp: 3 is Blue Sky, 4 Hail, ...), and weatherCounter when it
               is set, jumps or runs out.
   pose        The first time a pose is shown in a battle, by the player or by one of its objects:
-              its duration and frame flags (stand, guarding, graze, invincibility, armour, ...).
-              Then a "sprite:" line: the image it is drawn with, the rectangle cut from it, its
-              offset, render group and blend, and "own images" when an object draws from images
-              other than the character's. The image is the same number as in the effect probe's
-              effects.log, so debug/effect_probe/extract_images.py writes it out as a PNG.
+              its duration, the image it is drawn with, and its frame flags (stand, guarding, graze,
+              invincibility, armour, ...). The rest of its sprite (rectangle, offset, blend) is in
+              the effect probe's effects.log, written at the same time, which logs everything
+              drawn; debug/effect_probe/extract_images.py writes the image out as a PNG.
               Then a "boxes:" line, each box as left,top,right,bottom from the object's position:
                 collision   yellow: pushes characters out of each other so they do not overlap;
                 hurt        green, or cyan when the pose's frame flags hold chOnHit (counter-hit):
@@ -133,14 +143,18 @@ What the log holds (one line each, starting with the frame and P1 or P2)
   object      Each object (bullet, effect, summon) of the player: "new" with its starting values when
               it appears, its changes (hp, collisionLimit, collisionType, grazeCounter, ...) after,
               and "gone" with how many frames it lasted, how it last met something, and its
-              otherProjectileHit and grazeCounter then. #N tells objects apart within a battle.
+              otherProjectileHit and grazeCounter then. When a same-tier bullet or grazing erased
+              it, the line ends with its density number or graze resistance: the last contact or
+              graze frame is counted as it goes, after the probe's last look, so those are the
+              counts plus one (5C: "density number 1", "graze resistance 10 frames", as the wiki).
+              #N tells objects apart within a battle.
 
 Reading it
   - Flags SokuLib has no name for show as bitN.
   - What the values mean, as checked in game against the wiki's frame data, is in docs/findings.md
     ("Findings from the property probe"): ratio is proration times 10, limit is per cent,
-    spiritdamage is 200 to an orb, and so on. Add to it as more are confirmed. Still to check:
-    whether attackType is the strength of a melee hit (light, medium, heavy, superheavy).
+    spiritdamage is 200 to an orb, attackType is the strength (0 light, 1 medium, 2 heavy), and so
+    on. Add to it as more are confirmed.
   - Bullets: density and graze resistance are two separate properties.
       Density is a tier (C, B, A, S) and a number, for bullet against bullet only. A higher tier
       erases a lower one on contact and loses nothing; the number is how many contacts with bullets
@@ -152,12 +166,11 @@ Reading it
     SokuLib's reimplementations of the checks (GameObject::checkProjectileHit and checkGrazed, in
     lib/SokuLib/src/GameObject.cpp) take the number from the character's code, 0 or less for no
     limit. So both numbers are likely constants in each character's code rather than pattern data,
-    and the "gone" line is where to read them: otherProjectileHit and grazeCounter when it was
-    erased. Check one against a known bullet first: the contact that erases it may come too late to
-    be counted, so the count could be one short. Where the tier is kept is not known: look for a
-    pose value that matches known tiers (attackType, power) in the "attack:" lines. Some bullets
-    never meet others at all (Yuyuko's C bullets): their collisionType stays clear of the bullet
-    types.
+    and the "gone" line is where to read them: it gives the density number or graze resistance when
+    a same-tier bullet or grazing erased the bullet (checked against 5C). Where the tier is kept is
+    not known (not attackType, which is the strength): look for a pose value that matches known
+    tiers in the "attack:" lines, or a raw word. Some bullets never meet others at all (Yuyuko's C
+    bullets): their collisionType stays clear of the bullet types.
   - A value that the log shows changing on the player but that no pose holds (a spell's
     spiritRegenDelay, for example) is set by the character's code, not its pattern data: changing it
     later needs a hook on that code, not a data edit. The action it changed in says where to look.

@@ -4,9 +4,9 @@
  * In Practice mode it writes properties.log, beside the mod:
  *   - each player's action as it changes, with where the player is and which way they face;
  *   - each move's frame data when it ends: startup, active and recovery frames, its cancel options, the
- *     card and skill level it was played at, and each word of the Player it changed (named or not, to
- *     find what SokuLib has not named), counted in game; and its advantage on hit or block, once both
- *     players can act again;
+ *     card and skill level it was played at, the kinds of object it made, and each word of the Player
+ *     it changed (named or not, to find what SokuLib has not named), counted in game; and its advantage
+ *     on hit or block, once both players can act again;
  *   - each card drawn and each card that left the hand, and the skill levels as they change;
  *   - each hit or block that lands, with what it changed of both players (damage, limit, meter, ...);
  *   - the weather as it changes;
@@ -15,9 +15,9 @@
  *     when something happens: a timer when it is set, jumps, or runs out, and a gauge (spirit, red HP)
  *     when it falls, starts to refill, and stops, with how fast it refilled;
  *   - the properties of each pose the first time it is shown (by the player or one of its objects):
- *     its frame flags, the sprite it is drawn with (image, rectangle, offset, blend), its boxes
- *     (collision, hurt, attack) and, when it can hit, damage, proration, limit, stun, card gain,
- *     attack level and attack flags, read from the character's pattern data;
+ *     its frame flags, the image it is drawn with (the rest of its sprite is in the effect probe's
+ *     effects.log), its boxes (collision, hurt, attack) and, when it can hit, damage, proration,
+ *     limit, stun, card gain, attack level and attack flags, read from the character's pattern data;
  *   - each object (bullet, effect) as it appears, its HP, hit count and graze counter as they change,
  *     and when it goes, with its counts of same-tier bullet contacts and graze frames then (a bullet's
  *     density number and graze resistance, which the character's code holds; see the README).
@@ -44,6 +44,7 @@ using SokuLib::v2::Player;
 #define SEEN_MAX 16384
 #define OBJECTS_MAX 512
 #define SPANS_MAX 16
+#define MOVE_OBJECTS_MAX 16   /* kinds of object (action and sequence) a move line lists */
 #define ADVANTAGE_FRAMES_MAX 600   /* frames to wait for both players to be free before giving up */
 #define HAND_MAX 16
 #define SKILLS_MAX 32
@@ -212,6 +213,18 @@ typedef struct {
     int move_lock, action_lock;
 } sequence_locks;
 
+/* A kind of object a move showed, by action and sequence, to find its pose lines. */
+typedef struct {
+    unsigned action, sequence;
+    int started;   /* how many of the move's objects started in it (0: reached later) */
+} move_object;
+
+/* An object the player showed this frame, for the move to list. */
+typedef struct {
+    unsigned action, sequence;
+    unsigned born;
+} shown_object;
+
 /* One use of a move (an action from 5A, 300, on), counted while it runs, to write its frame data when
  * it ends. Frames are counted only while the player's animation moves on, so hitstop and time stops
  * are left out (and counted apart, as frozen). Frame 1 is the move's first frame. */
@@ -219,6 +232,7 @@ typedef struct {
     int running;
     unsigned action;
     unsigned start;           /* the game frame it started, to tell its objects from older ones */
+    unsigned use;             /* counts the moves started, to tell one use of an action from the next */
     unsigned animation;       /* sequence, pose and frame in the pose, to see the animation move on */
     int frames;               /* frames counted so far, the one shown included */
     int frozen;               /* frames the animation stood still */
@@ -237,6 +251,8 @@ typedef struct {
     int skill_level;          /* effectiveSkillLevel of that skill then */
     sequence_locks sequences[SPANS_MAX];
     int sequence_count;
+    move_object objects[MOVE_OBJECTS_MAX];
+    int object_count;
 } move_tracker;
 
 /* A move that put the opponent in hitstun or blockstun, followed until both players can act again, to
@@ -244,6 +260,7 @@ typedef struct {
 typedef struct {
     int armed;
     unsigned action;          /* the attacker's move */
+    unsigned use;             /* which use of it (move_tracker.use) */
     const char *landed;       /* how: "hit", "right block" or "wrong block" */
     unsigned since;           /* the game frame the opponent went into stun */
     int late;                 /* frames after the move's first active frame it landed on, -1 unknown */
@@ -265,6 +282,8 @@ static double g_previous[2][PLAYER_FIELD_COUNT];   /* the players' values on the
 static field_state g_weather_state;
 static seen_object g_objects[2][OBJECTS_MAX];
 static seen_object g_objects_now[OBJECTS_MAX];
+static shown_object g_shown[2][OBJECTS_MAX];   /* the player's objects this frame, for the move */
+static int g_shown_count[2];
 static int g_object_count[2];
 static int g_next_object_id = 1;
 static move_tracker g_moves[2];
@@ -295,6 +314,7 @@ static pending_card g_pending_cards[2];
 static hand_state g_hands[2];
 static raw_watch g_raw[2];
 static unsigned g_last_action[2];      /* the player's action on the previous frame, for moves */
+static unsigned g_move_uses[2];        /* moves started in this battle, for move_tracker.use */
 static advantage_tracker g_advantages[2];
 
 /* 1 the first time this pose's frame data comes up. */
@@ -328,6 +348,7 @@ static void reset(void) {
     g_next_object_id = 1;
     memset(g_moves, 0, sizeof g_moves);
     memset(g_last_action, 0xFF, sizeof g_last_action);
+    memset(g_move_uses, 0, sizeof g_move_uses);
     memset(g_advantages, 0, sizeof g_advantages);
     memset(g_hands, 0, sizeof g_hands);
     for (int wau = 0; wau < 2; wau++) {
@@ -450,20 +471,6 @@ static void write_flags(const char *label, unsigned value, const char *const nam
     }
 }
 
-/* The sprite a pose is drawn with: the image (its index in the character's pattern file, as the effect
- * probe's tools take it), the rectangle cut from it, where it sits, and its blend. */
-static void write_sprite(const CharacterFrameData *data, const GameObjectBase *base, const Player *player) {
-    const SokuLib::v2::BlendOptions *blend = data->blendOptionsPtr;
-
-    fprintf(g_file, "    sprite: image %d rect %d,%d %dx%d offset %d,%d, group %d", data->texIndex,
-            data->texOffset.x, data->texOffset.y, data->texSize.x, data->texSize.y, data->offset.x, data->offset.y,
-            (int)data->renderGroup);
-    if (blend)
-        fprintf(g_file, ", blend %u color %08X scale %g,%g rotate %g,%g,%g", (unsigned)blend->mode, blend->color,
-                blend->scale.x, blend->scale.y, blend->rotateX, blend->rotateY, blend->rotateZ);
-    fprintf(g_file, "%s\n", base->textures == player->textures ? "" : ", own images");
-}
-
 static void write_box_list(const char *label, const SokuLib::Vector<SokuLib::Box> &boxes) {
     if (!boxes.size())
         return;
@@ -492,18 +499,17 @@ static void write_boxes(const CharacterFrameData *data) {
 }
 
 /* The properties of the pose base shows, the first time it is shown in this battle: its timing and
- * flags, its sprite, its boxes and, when it can hit, its attack. */
-static void write_pose(unsigned frame, int side, const char *who, const GameObjectBase *base,
-                       const Player *player) {
+ * flags, its image, its boxes and, when it can hit, its attack. */
+static void write_pose(unsigned frame, int side, const char *who, const GameObjectBase *base) {
     CharacterFrameData *data = base->gameData.frameData;
 
     if (!data || !first_time(data))
         return;
-    fprintf(g_file, "%u P%d %s pose action %u seq %u pose %u: duration %d,", frame, side + 1, who,
-            base->frameState.actionId, base->frameState.sequenceId, base->frameState.poseId, data->duration);
+    fprintf(g_file, "%u P%d %s pose action %u seq %u pose %u: duration %d, image %d,", frame, side + 1, who,
+            base->frameState.actionId, base->frameState.sequenceId, base->frameState.poseId, data->duration,
+            data->texIndex);
     write_flags("frameFlags", data->frameFlags.value, g_frame_flag_names);
     fputc('\n', g_file);
-    write_sprite(data, base, player);
     write_boxes(data);
     if (!data->damage && !data->spiritdamage && !data->attackFlags.value && !data->attackBoxes.size())
         return;
@@ -546,6 +552,25 @@ static int can_hit(const GameObjectBase *base) {
 
 /* Writes the player's objects' changes; returns the frame the newest of them with a hitbox out
  * appeared, -1 for none. */
+/* An object gone: how long it lasted and how it last met something. The meeting that erases it is
+ * counted on the frame it goes, after the probe last saw it, so a bullet erased by a same-tier one or by
+ * grazing gives its count plus that last one: its density number, or its graze resistance. */
+static void write_gone(int side, unsigned frame, const seen_object *old) {
+    int type = (int)object_value(old, "collisionType");
+    int contacts = (int)object_value(old, "otherProjectileHit"), grazes = (int)object_value(old, "grazeCounter");
+
+    fprintf(g_file, "%u P%d object #%d action %u gone after %u frames: last collisionType %s, otherProjectileHit "
+                    "%d, grazeCounter %d", frame, side + 1, old->id, old->action, frame - old->born,
+            collision_name(type), contacts, grazes);
+    if (type == GameObjectBase::COLLISION_TYPE_BULLET_COLLIDE_SAME_DENSITY)
+        fprintf(g_file, "; erased by a same-tier bullet: density number %d", contacts + 1);
+    else if (type == GameObjectBase::COLLISION_TYPE_GRAZED)
+        fprintf(g_file, "; grazed out: graze resistance %d frames", grazes + 1);
+    else if (type == GameObjectBase::COLLISION_TYPE_BULLET_COLLIDE_HIGH_DENSITY)
+        fprintf(g_file, "; erased by a higher-tier bullet");
+    fputc('\n', g_file);
+}
+
 static long probe_objects(int side, unsigned frame, Player *player) {
     int now_count = 0;
     long newest_hitting = -1;
@@ -575,7 +600,11 @@ static long probe_objects(int side, unsigned frame, Player *player) {
                     before ? "" : " new", object->frameState.actionId, object->frameState.sequenceId,
                     object->frameState.poseId);
         write_changes(start, g_object_fields, OBJECT_FIELD_COUNT, object, &now->state, NULL);
-        write_pose(frame, side, "object", object, player);
+        shown_object *shown = &g_shown[side][g_shown_count[side]++];
+        shown->action = object->frameState.actionId;
+        shown->sequence = object->frameState.sequenceId;
+        shown->born = now->born;
+        write_pose(frame, side, "object", object);
         if (can_hit(object) && (long)now->born > newest_hitting)
             newest_hitting = (long)now->born;
     }
@@ -587,11 +616,7 @@ static long probe_objects(int side, unsigned frame, Player *player) {
             if (g_objects_now[j].object == old->object && g_objects_now[j].action == old->action)
                 still = 1;
         if (!still)
-            fprintf(g_file, "%u P%d object #%d action %u gone after %u frames: last collisionType %s, "
-                            "otherProjectileHit %g, grazeCounter %g\n",
-                    frame, side + 1, old->id, old->action, frame - old->born,
-                    collision_name((int)object_value(old, "collisionType")), object_value(old, "otherProjectileHit"),
-                    object_value(old, "grazeCounter"));
+            write_gone(side, frame, old);
     }
     memcpy(g_objects[side], g_objects_now, sizeof(seen_object) * (size_t)now_count);
     g_object_count[side] = now_count;
@@ -672,6 +697,13 @@ static void write_move(int side, unsigned frame, const move_tracker *move, unsig
     for (int wau = 0; wau < move->sequence_count; wau++)
         fprintf(g_file, "%s seq %u moveLock %d actionLock %d", wau ? "," : "; locks:", move->sequences[wau].sequence,
                 move->sequences[wau].move_lock, move->sequences[wau].action_lock);
+    for (int wau = 0; wau < move->object_count; wau++) {
+        const move_object *kind = &move->objects[wau];
+
+        fprintf(g_file, "%s %u seq %u", wau ? "," : "; objects", kind->action, kind->sequence);
+        if (kind->started)
+            fprintf(g_file, " x%d", kind->started);
+    }
     if (move->card >= 0)
         fprintf(g_file, "; card %d (cost %d)", move->card, move->card_cost);
     if (move->skill_index >= 0)
@@ -726,12 +758,14 @@ static void raw_note(int side, const Player *player, int move_frame) {
     }
 }
 
-/* 1 for the Player's words that only copy what is drawn: the sprite's vertices (before position) and the
- * boxes placed in the world (boxData). They change with every pose and hide the values worth finding. */
+/* 1 for the Player's words that only follow the drawing and the animation: everything before hp (the
+ * sprite's vertices, position and speed, the animation state, pointers to the pose data, all named in
+ * SokuLib) and the boxes placed in the world (boxData). They change with every pose and hide the
+ * values worth finding. */
 static int raw_skipped(size_t offset) {
     size_t boxes = offsetof(Player, boxData);
 
-    return offset < offsetof(Player, position) || (offset >= boxes && offset < boxes + sizeof(((Player *)0)->boxData));
+    return offset < offsetof(Player, hp) || (offset >= boxes && offset < boxes + sizeof(((Player *)0)->boxData));
 }
 
 /* The SokuLib name of the player field that starts at this offset, NULL for none. */
@@ -751,7 +785,7 @@ static void write_word(unsigned word) {
     fprintf(g_file, "%08X", word);
     if ((int)word > -1000000 && (int)word < 1000000)
         fprintf(g_file, " (%d)", (int)word);
-    else if (fabsf(as_float) > 1e-4f && fabsf(as_float) < 1e7f)
+    else if (fabsf(as_float) >= 0.01f && fabsf(as_float) < 1e7f)
         fprintf(g_file, " (%g)", as_float);
     else
         fprintf(g_file, " (%d,%d)", (short)(word & 0xFFFF), (short)(word >> 16));
@@ -777,12 +811,13 @@ static void write_raw(int side, int frames) {
         write_word(raw->first[wau]);
         fputc('>', g_file);
         write_word(raw->last[wau]);
-        fprintf(g_file, " %u times from frame %u", (unsigned)raw->changes[wau], (unsigned)raw->first_change[wau]);
+        fprintf(g_file, " %u time%s from frame %u", (unsigned)raw->changes[wau], raw->changes[wau] == 1 ? "" : "s",
+                (unsigned)raw->first_change[wau]);
         written = 1;
     }
     if (written || busy)
-        fprintf(g_file, "%s%d words of drawing or changed on most frames, left out\n", written ? "; " : "    raw: ",
-                busy);
+        fprintf(g_file, "%s%d words of drawing and animation or changed on most frames, left out\n",
+                written ? "; " : "    raw: ", busy);
 }
 
 /* Gives the move the card that left the hand as it started. A card that left after the start is only
@@ -801,6 +836,39 @@ static void claim_card(int side, unsigned frame, move_tracker *move, int at_star
     pending->id = -1;
 }
 
+/* Lists the kinds of object the move's own objects (those started since it began) show this frame,
+ * counting the ones that start in each. */
+static void note_objects(int side, unsigned frame, move_tracker *move) {
+    for (int wau = 0; wau < g_shown_count[side]; wau++) {
+        const shown_object *shown = &g_shown[side][wau];
+        move_object *kind = NULL;
+
+        if (shown->born < move->start)
+            continue;
+        for (int j = 0; j < move->object_count && !kind; j++)
+            if (move->objects[j].action == shown->action && move->objects[j].sequence == shown->sequence)
+                kind = &move->objects[j];
+        if (!kind) {
+            if (move->object_count >= MOVE_OBJECTS_MAX)
+                continue;
+            kind = &move->objects[move->object_count++];
+            kind->action = shown->action;
+            kind->sequence = shown->sequence;
+            kind->started = 0;
+        }
+        if (shown->born == frame)
+            kind->started++;
+    }
+}
+
+/* 1 when the running move's action starts over without changing (a 2A pressed again): its animation
+ * is back at its very start, sequence 0, pose 0, its first frame, having been elsewhere. */
+static int restarts(const move_tracker *move, const Player *player, unsigned animation) {
+    return move->running && player->frameState.actionId == move->action && move->frames > 1
+        && animation != move->animation && player->frameState.sequenceId == 0 && player->frameState.poseId == 0
+        && player->frameState.poseFrame == 0;
+}
+
 /* Follows the player's move: starts it with an action from 5A on, counts its frames, hitboxes and
  * cancel flags, and writes its frame data when another action takes over (landing after it is still
  * part of it). */
@@ -808,10 +876,11 @@ static void track_move(int side, unsigned frame, const Player *player, long obje
     move_tracker *move = &g_moves[side];
     unsigned action = player->frameState.actionId;
     unsigned animation = animation_of(player);
-    int started = action != g_last_action[side];
+    int restarted = restarts(move, player, animation);
+    int started = action != g_last_action[side] || restarted;
 
     g_last_action[side] = action;
-    if (move->running && action != move->action && !is_landing(action)) {
+    if (move->running && ((action != move->action && !is_landing(action)) || restarted)) {
         write_move(side, frame, move, action);
         write_raw(side, move->frames);
         move->running = 0;
@@ -823,12 +892,15 @@ static void track_move(int side, unsigned frame, const Player *player, long obje
         move->running = 1;
         move->action = action;
         move->start = frame;
+        move->use = ++g_move_uses[side];
         move->card = -1;
         move->skill_index = -1;
         move->collision_before = (int)player->collisionType;
         claim_card(side, frame, move, 1);
         raw_begin(side, player);
-    } else if (animation == move->animation) {
+    }
+    note_objects(side, frame, move);
+    if (move->frames && animation == move->animation) {
         move->frozen++;
         return;
     }
@@ -978,8 +1050,8 @@ static void write_advantage(int side, unsigned frame, advantage_tracker *advanta
     fprintf(g_file, "%+d (P%d free on frame %u, P%d on frame %u)", measured, side + 1, advantage->attacker_free,
             2 - side, advantage->defender_free);
     if (advantage->late >= 0)
-        fprintf(g_file, "; landed %d frames after its first active frame, so %+d on that frame", advantage->late,
-                measured - advantage->late);
+        fprintf(g_file, "; landed %d frame%s after its first active frame, so %+d on that frame", advantage->late,
+                advantage->late == 1 ? "" : "s", measured - advantage->late);
     fputc('\n', g_file);
 }
 
@@ -1052,9 +1124,10 @@ static void track_advantage(int side, unsigned frame, const Player *player) {
     int landed = lands(advantage, opponent);
     if (landed)
         write_hit(side, frame, player, opponent, landing_kind(defender));
-    if (landed && move->action && (!advantage->armed || advantage->action != move->action)) {
+    if (landed && move->action && (!advantage->armed || advantage->use != move->use)) {
         advantage->armed = 1;
         advantage->action = move->action;
+        advantage->use = move->use;
         advantage->landed = landing_kind(defender);
         advantage->since = frame;
         advantage->late = landed_late(move);
@@ -1066,7 +1139,7 @@ static void track_advantage(int side, unsigned frame, const Player *player) {
     if (!advantage->attacker_free) {
         if (is_free(attacker) && !is_jump(attacker)) {
             advantage->attacker_free = frame;
-        } else if (attacker != advantage->action && !is_landing(attacker)) {
+        } else if ((attacker != advantage->action && !is_landing(attacker)) || move->use != advantage->use) {
             write_advantage(side, frame, advantage, "the attacker went into", attacker);
             return;
         }
@@ -1101,9 +1174,10 @@ static void probe_side(int side, unsigned frame) {
     format_text(start, "%u P%d state in action %u seq %u pose %u:", frame, side + 1, player->frameState.actionId,
                 player->frameState.sequenceId, player->frameState.poseId);
     write_changes(start, g_player_fields, PLAYER_FIELD_COUNT, player, &g_player_state[side], g_refills[side]);
-    write_pose(frame, side, "player", player, player);
+    write_pose(frame, side, "player", player);
     track_hand(side, frame, player);
     track_skill_levels(side, frame, player);
+    g_shown_count[side] = 0;
     track_move(side, frame, player, player->objectList ? probe_objects(side, frame, player) : -1);
     track_advantage(side, frame, player);
 }
