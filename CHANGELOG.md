@@ -7,10 +7,33 @@ What changed in each release of Slay the Scarlet. Releases are on the
 
 ### Changed
 
+- **Ban takes the offer away**, as Pin does, instead of putting another card in its place.
+- **Rare skill cards, Sword of Scarlet Perception and Illness Recovery Charm come with at least 2
+  copies** in rewards, so they are worth taking over A Penny Saved, which can still come alone.
+
+## 0.9.3 - 2026-12-20
+
+### Added
+
+- **Skip, Reroll, Pin and Ban** on rewards: four buttons under the offers, each usable once per run.
+  Move the cursor onto one and press Melee, then Melee again to confirm, since none can be undone.
+  - **Skip** ends the reward and leaves your deck as it is.
+  - **Reroll** swaps every offer for other cards of the same rarity and copy count.
+  - **Pin** sets an offer aside. You then take one of the others as usual. From the next reward on,
+    the pinned card is an extra offer until you take it, which uses up that reward.
+  - **Ban** replaces an offer straight away, and that card is not offered again in the run. Copies
+    already in your deck stay.
+
+  Several can be used on one reward. They are only on rewards (not the draft), and not there when the
+  offered card is picked at random. The banned and pinned cards show in their slots. The score screen
+  shows which buttons were used. The new **Deck manipulation** setting (`[reward] deck_manipulation`
+  in `settings.ini`) turns them off: `once_per_run` (the default) or `never`.
+
+### Changed
+
 - **Runs no longer end on their own: the "Run ends" setting is gone.** End a run yourself instead.
   End run (the F7 menu's Strong Shot twice, which used to delete the run) now shows the run's results
   first, then deletes it. Start over on the deck screen shows the results too, then the new draft.
-
 - **Spiritual Strike Talisman and Divine Raiment of the Dragon Fish count as Uncommon** in offers, in
   place of Rare. Sword of Scarlet Perception and Illness Recovery Charm are Rare instead, so a Rare
   offer's system card is now A Penny Saved, Sword of Scarlet Perception or Illness Recovery Charm.
@@ -18,14 +41,18 @@ What changed in each release of Slay the Scarlet. Releases are on the
   spell no longer turns up in most of their Rare rewards. Komachi: Poor Fate "Short Life Expectancy"
   is Rare, Malice Sign "Irresolute Bound Spirit" Uncommon, and Death Song "Ferriage in the Deep Fog"
   Common. Sanae: Sea Opening "The Day the Sea Split" is Rare.
-- **Ban takes the offer away**, as Pin does, instead of putting another card in its place.
-- **Rare skill cards, Sword of Scarlet Perception and Illness Recovery Charm come with at least 2
-  copies** in rewards, so they are worth taking over A Penny Saved, which can still come alone.
+
+### Fixed
+
+- **The mod's text no longer falls back to Courier New** on Windows that is not set to Japanese or
+  lacks MS Gothic. The mod now uses the first font it finds of MS Gothic, Yu Gothic or Lucida Console,
+  and the log names the one it chose.
+- **One of Aya's skill cards plays all three of its sounds**, not just the first.
 
 ### Upgrading
 
-- Runs from 0.9.2 carry on: the reward odds are unchanged. Both players should update, so that they
-  are offered from the same rarities.
+- Runs from 0.9.2 carry on, with all four of Skip, Reroll, Pin and Ban unused, and the reward odds
+  are unchanged. Both players should update, so that they are offered from the same rarities.
 - Use the new `settings.ini`: one with `ends` or `ends_after` under `[run]` is refused. A run from 0.9.2
   that used Run ends shows "Rules changed".
 - Runs that finished under Run ends can still be viewed, and started over.
