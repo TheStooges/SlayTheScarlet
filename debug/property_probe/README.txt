@@ -149,7 +149,8 @@ What the log holds (one line each, starting with the frame and P1 or P2)
               crashHit); in Dust Storm every attack with it does, and Meiling's forced counter hits
               make any attack counter, so those show as "off a chOnHit pose". A combo started on a
               chOnHit pose without a counter hit is marked "(no counter hit on a chOnHit pose)":
-              an attack without canCounterHit, or an object's.
+              an attack without canCounterHit, or an object's. Marks go only on hits that change
+              the attacker's combo values, not on a defender moving between hitstun actions.
               Under it, "boxes then": the attacker's attack and hurt boxes and the defender's hurt
               boxes as the game keeps them that frame (boxData), with both positions: placed on the
               stage and mirrored for a character facing left (pose box 24..118 is -118..-24 from

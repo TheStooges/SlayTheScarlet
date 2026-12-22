@@ -259,6 +259,12 @@ community wiki (see `debug/property_probe/README.txt` for the log). Names are So
 - **Landing lag:** Komachi's j6A lands for 7 frames either way, with the same images, but on a whiff in
   its own sequence 1 (`stand cancellable`, no `guardAvailable`, so she cannot block) and on a hit in the
   normal landing, action 10 (`guardAvailable`). The lag is the loss of blocking, not extra frames.
+- **Spirit Strike Talisman** (system card, action 695, seen on Komachi) is one sequence of 16 poses, all
+  data a mod could change: invulnerable to melee, bullets and grabs on poses 0-5 (frames 1-13, by frame
+  flags); one attack box on pose 5, -140,-280 to 140,0 around the user (frames 12-13); damage 0, ratio
+  500 (50% proration), limit 60, untech 40, `canCounterHit`; recovery 45 frames over poses 6-15
+  (durations 2, 4, 4, 11, then 4 six times); never cancellable; locks moveLock 10, actionLock 150.
+  Whether a cancel's rank is those locks or the action number is not known.
 - **Counter hits.** A hit counters when the defender's pose has the `chOnHit` frame flag and the attack
   has the attack flag SokuLib calls `crashHit` (0x400), which means the attack can counter-hit (the probe
   prints it as `canCounterHit`). Komachi's attacks without it, 5A (300), 2A (303) and DA (305), are the

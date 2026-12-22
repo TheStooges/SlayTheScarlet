@@ -1362,6 +1362,18 @@ static int player_field_index(const char *name) {
     return -1;
 }
 
+/* Whether the player's combo values changed since the previous frame, as a real hit changes them. */
+static int combo_moved(int side, const Player *player) {
+    static const char *const names[] = {"comboCount", "comboDamage", "comboLimit", "comboRate"};
+
+    for (size_t wau = 0; wau < sizeof names / sizeof names[0]; wau++) {
+        int index = player_field_index(names[wau]);
+        if (index >= 0 && g_player_fields[index].read(player) != g_previous[side][index])
+            return 1;
+    }
+    return 0;
+}
+
 /* One line for a hit or block that lands: the attacker's action and move, and what it changed of both
  * players' values (damage as hp, red HP, limit, rate, card gauge gained, spirit lost on block, ...),
  * against the previous frame. */
@@ -1382,7 +1394,9 @@ static void write_hit(int side, unsigned frame, const Player *player, const Play
     int hit = !strcmp(landed, "hit");
     /* comboModifiers.counter is set for a whole combo that began with a counter hit, so it is read as
      * the combo starts (comboCount 1), not only when it changes. */
-    int combo_start = hit && player->comboCount == 1;
+    /* A defender going from one hitstun action to another also lands here, changing none of the
+     * attacker's combo values: only a hit that changes them counts. */
+    int combo_start = hit && player->comboCount == 1 && combo_moved(side, player);
     int counter = combo_start && (player->comboModifiers.value & 0x20);
     /* A hit counters when the defender's pose has chOnHit and the attack has the canCounterHit flag
      * (SokuLib's crashHit). In Dust Storm any attack with the flag counters, whatever the pose, and
