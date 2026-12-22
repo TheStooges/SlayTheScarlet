@@ -89,7 +89,7 @@ between the games of a set, apart from its offers.
 
 Under the offers are four buttons, each usable once per run (the settings can turn them off): Skip
 leaves your deck as it is, Reroll swaps the offers for other cards, Pin sets one aside to take after
-a later match, and Ban replaces one and keeps it from being offered again. They are not there when
+a later match, and Ban takes one away and keeps it from being offered again. They are not there when
 the offered card is picked at random.
 
 An offer is saved, so closing the game brings back the same cards, not new ones. If the connection
