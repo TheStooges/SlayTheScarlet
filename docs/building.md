@@ -41,8 +41,11 @@ cmake --build . --target SlayTheScarlet
 - The effect probe, for finding which sprites a card effect is drawn from: in Practice mode it writes
   `effects.log` beside the DLL; see `debug/effect_probe/README.txt`. `-DSTS_EFFECT_PROBE=OFF` leaves it
   out.
+- The property probe, for finding which value to change in a move or a player's stats: in Practice mode
+  it writes `properties.log` beside the DLL; see `debug/property_probe/README.txt`.
+  `-DSTS_PROPERTY_PROBE=OFF` leaves it out.
 
-A Release build refuses both.
+A Release build refuses all three.
 
 ## Memory checks
 
