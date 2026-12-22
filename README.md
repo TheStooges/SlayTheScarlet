@@ -26,6 +26,7 @@ See [docs/tutorial.md](https://github.com/TheStooges/SlayTheScarlet/blob/master/
   so they are refused while either one is loaded.
 
 [Giuroll](https://github.com/Hagb/giuroll-hagb) is supported for online play.
+Compatibility with other mods is not guaranteed.
 
 ## Install
 
