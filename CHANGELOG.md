@@ -3,13 +3,20 @@
 What changed in each release of Slay the Scarlet. Releases are on the
 [Releases page](https://github.com/TheStooges/SlayTheScarlet/releases).
 
-## Unreleased
+## 0.9.4 - 2026-12-22
 
 ### Changed
 
 - **Ban takes the offer away**, as Pin does, instead of putting another card in its place.
 - **Rare skill cards, Sword of Scarlet Perception and Illness Recovery Charm come with at least 2
-  copies** in rewards, so they are worth taking over A Penny Saved, which can still come alone.
+  copies** in rewards, to entice taking them over A Penny Saved, which can still come alone.
+
+### Upgrading
+
+- Runs, `settings.ini` and finished runs from 0.9.3 carry on unchanged. A card pinned under 0.9.3
+  with only 1 copy that now needs 2 comes back with 2.
+- Both players should update, so that both get rewards under the same copy rules. Character select
+  warns when your versions differ.
 
 ## 0.9.3 - 2026-12-20
 

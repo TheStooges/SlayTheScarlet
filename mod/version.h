@@ -3,6 +3,6 @@
 #ifndef STS_VERSION_H
 #define STS_VERSION_H
 
-#define STS_MOD_VERSION "0.9.3"
+#define STS_MOD_VERSION "0.9.4"
 
 #endif
