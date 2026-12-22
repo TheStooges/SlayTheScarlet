@@ -279,13 +279,16 @@ community wiki (see `debug/property_probe/README.txt` for the log). Names are So
   j2A, j8A 20/30; 5AA 10/30, 5AAA 10/50, 5AAAA 10/100; B moves 30/40; C moves 40/50; skills 50/100;
   spells 100/150; Spirit Strike Talisman 10/150; system card 692 0/0. In 23 kinds of move-to-move cancel
   (normals to normals, B, C, skills and spells; B and C to C, skills and spells; C to skills; up to 5AAAA
-  and skills to spells) the new move's `actionLock` was always higher than the old one's: a move can be
-  cancelled into one of higher `actionLock`, during the old move's `cancellable` frames. A move with the
-  spells' 150 cancels like a spell. `moveLock` is what the game passes to its movement and system-card
-  checks (SokuLib: `handleGroundDash(moveLock, ...)`, `handleHJInput`, the air dashes, flight,
-  `useSystemCard(moveLock)`), so it likely ranks the move for cancels into movement and system cards (C,
-  40, cancelled into system card 692); how it is compared is not known. Only cancels that happened are
-  logged, not refused ones, so equal values are untested.
+  and skills to spells) the new move's `actionLock` was always higher than the old one's, during the old
+  move's `cancellable` frames. That is a gate, not the whole rule: 4A and 5A both have 20 and 5AA 30, yet
+  only 5A leads to 5AA, and each step of the chain only to the next, for every character (by the user's
+  account), as pressing A during 5A becomes 5AA in the character's code; which moves an input reaches
+  from the current one (chains like 5A to 5AAAA) is decided there. A move with the spells' 150 ranks like
+  a spell. `moveLock` is what the game passes to its movement and system-card checks (SokuLib:
+  `handleGroundDash(moveLock, ...)`, `handleHJInput`, the air dashes, flight, `useSystemCard(moveLock)`),
+  so it likely ranks the move for cancels into movement and system cards (C, 40, cancelled into system
+  card 692); how it is compared is not known. Only cancels that happened are logged, not refused ones, so
+  equal values are untested.
 - **Counter hits.** A hit counters when the defender's pose has the `chOnHit` frame flag and the attack
   has the attack flag SokuLib calls `crashHit` (0x400), which means the attack can counter-hit (the probe
   prints it as `canCounterHit`). Komachi's attacks without it, 5A (300), 2A (303) and DA (305), are the
