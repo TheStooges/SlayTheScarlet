@@ -145,13 +145,11 @@ What the log holds (one line each, starting with the frame and P1 or P2)
               instead. "(counter hit)" when a combo starts (comboCount 1) with the attacker's
               comboModifiers.counter set, which stays set for the whole combo and until a combo
               starts without one; it says whether the defender's pose had chOnHit. A hit counters
-              when the defender's pose has chOnHit and the attacker's move can counter-hit; in Dust
-              Storm every move that can, does, and Meiling's forced counter hits make any move
-              counter, so those show as "off a chOnHit pose". A combo started on a chOnHit pose
-              without one is marked "(no counter hit on a chOnHit pose: this move cannot
-              counter-hit)".
-              Meiling's skill 530 sets forcedCounterHits to 1, and her next hit uses it up as a
-              counter hit.
+              when the defender's pose has chOnHit and the attack has canCounterHit (SokuLib's
+              crashHit); in Dust Storm every attack with it does, and Meiling's forced counter hits
+              make any attack counter, so those show as "off a chOnHit pose". A combo started on a
+              chOnHit pose without a counter hit is marked "(no counter hit on a chOnHit pose)":
+              an attack without canCounterHit, or an object's.
               Under it, "boxes then": the attacker's attack and hurt boxes and the defender's hurt
               boxes as the game keeps them that frame (boxData), with both positions: placed on the
               stage and mirrored for a character facing left (pose box 24..118 is -118..-24 from
