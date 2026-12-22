@@ -264,7 +264,28 @@ community wiki (see `debug/property_probe/README.txt` for the log). Names are So
   flags); one attack box on pose 5, -140,-280 to 140,0 around the user (frames 12-13); damage 0, ratio
   500 (50% proration), limit 60, untech 40, `canCounterHit`; recovery 45 frames over poses 6-15
   (durations 2, 4, 4, 11, then 4 six times); never cancellable; locks moveLock 10, actionLock 150.
-  Whether a cancel's rank is those locks or the action number is not known.
+- **Untech** (how long the defender cannot tech): a hit sets the defender's `untech` to the attack's
+  `untech` times the combo's `comboRate` (proration) before the hit, rounded down; it replaces the timer,
+  not adds to it. The first hit of a combo, or one that restarts it, uses the attack's value unscaled.
+  Komachi: 6A and 5AA 45 at 0.94 gave 42; 5AAA 45 at 0.846 gave 38; 5AAAA 60 at 0.7191 gave 43; f5A 45 at
+  0.80 and 0.6112 gave 36 and 27; j5A 25 at 0.64 gave 16; j8A 45 at 0.4096 gave 18. So an attack's untech
+  and the `ratio` of the hits before it, both data, decide it. At 100% limit the defender cannot tech,
+  whatever the timer: hits that took `realLimit` past 100 set untech the same way (f5A on Cirno, 80 to
+  120: untech 27), yet she went launched (74), falling (78), knocked down (97) and lying still (98) with
+  no tech. The game checks the limit in code; the threshold is not data, the limit each hit adds
+  (`limit`) is.
+- **Cancel rank is data**: `moveLock` and `actionLock` on each sequence (SokuLib's
+  `CharacterSequenceData`, loaded from the character's files). Komachi's: 5A, f5A, j5A, 4A 10/20; 6A, 3A,
+  j2A, j8A 20/30; 5AA 10/30, 5AAA 10/50, 5AAAA 10/100; B moves 30/40; C moves 40/50; skills 50/100;
+  spells 100/150; Spirit Strike Talisman 10/150; system card 692 0/0. In 23 kinds of move-to-move cancel
+  (normals to normals, B, C, skills and spells; B and C to C, skills and spells; C to skills; up to 5AAAA
+  and skills to spells) the new move's `actionLock` was always higher than the old one's: a move can be
+  cancelled into one of higher `actionLock`, during the old move's `cancellable` frames. A move with the
+  spells' 150 cancels like a spell. `moveLock` is what the game passes to its movement and system-card
+  checks (SokuLib: `handleGroundDash(moveLock, ...)`, `handleHJInput`, the air dashes, flight,
+  `useSystemCard(moveLock)`), so it likely ranks the move for cancels into movement and system cards (C,
+  40, cancelled into system card 692); how it is compared is not known. Only cancels that happened are
+  logged, not refused ones, so equal values are untested.
 - **Counter hits.** A hit counters when the defender's pose has the `chOnHit` frame flag and the attack
   has the attack flag SokuLib calls `crashHit` (0x400), which means the attack can counter-hit (the probe
   prints it as `canCounterHit`). Komachi's attacks without it, 5A (300), 2A (303) and DA (305), are the
