@@ -9,7 +9,7 @@ Files
   effect_probe.cpp, effect_probe.h   The probe, for debug builds only (release builds compile it to
                                      nothing). In Practice mode it writes effects.log beside the
                                      mod: each player's action as it changes, each distinct frame of
-                                     both players' objects (action, sequence, pose, image index,
+                                     both players and their objects (action, sequence, pose, image index,
                                      rectangle, blend, colour, offset from the player), and every
                                      pose change and the end of the objects whose actions watched()
                                      names (856 and 858; change them for another effect).

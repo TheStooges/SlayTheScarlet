@@ -124,7 +124,7 @@ data/          Data files: cards.csv (the card table, no text), rarity.csv, card
 docs/          design.md, findings.md, roadmap.md, building.md, code_map.md, and the README's images.
 tools/         Release scripts (build_release.bat, package_release.py).
 debug/         Development probes, in every Debug DLL and never released: sound_probe/ (always
-               logging) and effect_probe/ (Practice mode only), each with a README.txt.
+               logging), effect_probe/ and property_probe/ (Practice mode only), each with a README.txt.
 lib/           SokuLib, as a git submodule. Run: git submodule update --init
 ```
 

@@ -179,6 +179,169 @@ recorded here, and online logging now lives in `mod/net/netlog.cpp`.
   manager +0x88 == 6) it runs the battle manager's step (vtable +0x0C) and returns 8, character select,
   when that returns 1 (Esc), through 0x428394, where Giuroll sends its 0x6E.
 
+### Findings from the property probe (Practice, v1.10a, checked against the wiki's frame data)
+
+Checked with Komachi's 4A, 5A, DB (dash B), 5C and the Spiritual Strike Talisman against the
+community wiki (see `debug/property_probe/README.txt` for the log). Names are SokuLib's.
+
+- **Pose attack data** (`v2::CharacterFrameData`) holds what the wiki lists: `damage` as is (350, 800,
+  700, 0); `ratio` is proration times 10 (940 is 94%); `limit` is the limit in per cent (0, 40, 10,
+  60); `spiritdamage` is in spirit points, 200 to an orb (5C's 100 is the wiki's 0.5, and a blocked 5C
+  took 100 off `currentSpirit`). `comboFlags` 01 is the wiki's "Rift" modifier (DB, 5C), 00 none.
+  Guard: `midHit` and `lowHit` both set is "HL" (blockable either way), `lowHit` alone is "L" (DB).
+  `attackType` is the hit's strength, for melee and bullets alike: on every block logged, 0, 1, 2 and
+  3 put the defender in SokuLib's SMALL, MEDIUM, BIG and HUGE blockstun actions, so light, medium,
+  heavy and superheavy (2A 0; 5A, j5A and the B bullets 1; 3A, 5AA, 5AAA, 5AAAA, DB and the 5C and
+  6C bullets 2; the charged 6[A] and 3[A] 3, blocked into 157 and 153). It is not the density tier.
+  A charged normal is the same action as the uncharged one in another sequence (6[A] is 302 sequence
+  1, 3[A] 304 sequence 1), with its own attack data.
+  A bullet's attack data is on its object's pose (5C's object action 801), not the player's.
+- **Frame counts:** counting the action's first frame as frame 1, the wiki's startup is the first
+  frame with an attack box, and its total is the frames until the action ends: 4A and 5A 9 / 3 / 26,
+  DB 13 / 22 / 54, talisman 12 / 2 / 58, 5C's bullet from frame 25 of 65, all as the wiki says.
+- **Frame flags:** the wiki's "motion cancel" is `highJumpCancellable` (5C from frame 33, as listed);
+  `cancellable` runs from the first active frame on (4A and 5A 9-26). The talisman's invincibility, 1-13,
+  is `meleeInvincible`, `projectileInvincible` and `grabInvincible` together. DB's `graze` flag runs 4-34
+  on every DB logged (14 in one battle alone, facing both ways), where the wiki says 3-34: most likely
+  the wiki is a frame off. Boxes come from the pose's pattern data, one set whatever the facing, so the
+  probe's boxes read as facing right (the game must mirror them for a character facing left; not
+  checked).
+- **Advantage** matches the wiki once taken on the first active frame (5A -2, DB -20 on right block
+  and -14 on wrong block, 5C -19), so the wiki's numbers assume the hit lands on its first active
+  frame; a later one gains the frames in between.
+- **Density and graze resistance** behave as `GameObject::checkProjectileHit` and `checkGrazed` in
+  SokuLib say. Two 5C bullets (B1) met as `BULLET_COLLIDE_SAME_DENSITY` and both went; a B bullet erased
+  Komachi's 5B bullets (action 800, lower tier) as `BULLET_COLLIDE_HIGH_DENSITY`; a grazed 5C bullet went
+  on its tenth graze frame (`grazeCounter` 1 a frame while `collisionType` is `GRAZED`). The counter's
+  last step happens as the bullet goes, so a probe sees one less. Where the tier itself is kept is still
+  unknown (not `attackType`, which is the strength). A used-up bullet is not always removed at once: its
+  `collisionLimit` reaches 0 when the density number or graze resistance is reached, and Reimu's
+  Cautionary Border then stayed on screen about 25 frames more, its `grazeCounter` still counting (to 35,
+  against a resistance of 10). Each contact or graze frame lowers `collisionLimit` for a frame and the
+  game puts it back unless the bullet is used up, so it is used up when the limit stays at 0. A contact
+  of the other kind can leave the limit lowered: a Border that took three same-tier contacts reached 0 on
+  its first graze frame. The probe reads the counts when the limit stays at 0 ("used up" line).
+- **Spirit regeneration** (the state line's refill rate, Komachi): 6 points a frame, so an orb (200) in
+  about 34 frames and all five in about 167; in Hail 12 a frame. The delay before it starts
+  (`spiritRegenDelay`, set one less than the frames waited) is 45 frames after a B bullet, 60 after a C
+  bullet, 120 after a skill, and 300 after Hakurouken (card 3: two orbs, 800 to 400, from the dash it is
+  played in).
+- **Blue Sky** halves a skill's spirit cost at each skill cancel: four skills chained cost 200, 100, 50
+  and 25 (an orb, then a half, a quarter and an eighth; `skillCancelCount` 1 to 4); outside Blue Sky
+  every skill logged cost 200 (none was a skill cancel, so the cost of one there is still to see). The
+  count is back to 0 once the player is free.
+- **Guard crush** puts the defender in action 143 (`ACTION_GROUND_CRUSHED`, 145 in the air), not a
+  blockstun action, for about 60 frames (sequences 0 to 2), with hitstop 9 and `untech` 16384. Each of
+  five crushes by the charged 6[A] and 3[A] took one orb (`maxSpirit` 200 less, though 6[A]'s
+  `spiritdamage` is 400) and so did two by Komachi's 5AAAA; a crush also fills the orbs left, as
+  `currentSpirit` becomes the new `maxSpirit` (600 to 800 when a 5AAAA took `maxSpirit` from 1000 to
+  800). Advantage on crush, on the first active frame: 5AAAA +25, Suika's 3[A] +14. A broken orb mends
+  when `timeWithBrokenOrb` passes about 4790 (mended at 4790 to 4795): it goes back to 0, `maxSpirit`
+  gains 200, and it climbs again while orbs are still broken. It climbs faster the more orbs are broken:
+  5 a frame with one, 7 with two, 10 with three, 18 with four and 28 with all five (two players, every
+  orb broken and mended one by one: 959, 685, 479, 266 and 164 frames). It is not reset when another orb
+  breaks, only sped up, and it pauses in hitstop. Blocked the right way with one orb left, 6[A] and 3[A]
+  took no spirit and did not crush (as 5AAAA, right-blocked, took none).
+- **Magic Potion** (card 1, action 694) mends every broken orb at once (`maxSpirit` up 200 a frame to
+  1000) and, for 360 frames (`magicPotionTimeLeft`, 360 down to 0), regenerates 10 points a frame instead
+  of 6, from the frame after spirit is spent: `spiritRegenDelay` is still set but no longer holds it
+  back.
+- **Other system cards' fields** (SokuLib's names, each seen once): `stopwatchTimeLeft` is set to 50 and
+  counts down. `sacrificialDolls`, `controlRod`, `tenguFans` and `drops` count the cards used, up to 4
+  (`drops` reached 3, and all went back to 0 at the next battle). Each `drops` card adds about 420 frames
+  of `dropInvulTimeLeft` to what is left (420, then 835, then 1251). `dragonStarTimeLeft` is set to 240
+  and counts down.
+- **Photosynthesis** (Patchouli's card 210, action 610) gives the same regeneration as Magic Potion, 10 a
+  frame with no delay, while Patchouli is in its zone (a refill partly outside it averaged 8.13); how
+  long the zone lasts is not measured yet. In it `currentSpirit` went past 1000 (to 1140, 1190 and 1390),
+  and fell back when spirit was next spent; this is a base-game bug of Photosynthesis, not intended, but
+  the game's own behaviour: leave it as it is.
+- **Landing lag:** Komachi's j6A lands for 7 frames either way, with the same images, but on a whiff in
+  its own sequence 1 (`stand cancellable`, no `guardAvailable`, so she cannot block) and on a hit in the
+  normal landing, action 10 (`guardAvailable`). The lag is the loss of blocking, not extra frames.
+- **Spirit Strike Talisman** (system card, action 695, seen on Komachi) is one sequence of 16 poses, all
+  data a mod could change: invulnerable to melee, bullets and grabs on poses 0-5 (frames 1-13, by frame
+  flags); one attack box on pose 5, -140,-280 to 140,0 around the user (frames 12-13); damage 0, ratio
+  500 (50% proration), limit 60, untech 40, `canCounterHit`; recovery 45 frames over poses 6-15
+  (durations 2, 4, 4, 11, then 4 six times); never cancellable; locks moveLock 10, actionLock 150.
+- **Untech** (how long the defender cannot tech): a hit sets the defender's `untech` to the attack's
+  `untech` times the combo's `comboRate` (proration) before the hit, rounded down; it replaces the timer,
+  not adds to it. The first hit of a combo, or one that restarts it, uses the attack's value unscaled.
+  Komachi: 6A and 5AA 45 at 0.94 gave 42; 5AAA 45 at 0.846 gave 38; 5AAAA 60 at 0.7191 gave 43; f5A 45 at
+  0.80 and 0.6112 gave 36 and 27; j5A 25 at 0.64 gave 16; j8A 45 at 0.4096 gave 18. So an attack's untech
+  and the `ratio` of the hits before it, both data, decide it. At 100% limit the defender cannot tech,
+  whatever the timer: hits that took `realLimit` past 100 set untech the same way (f5A on Cirno, 80 to
+  120: untech 27), yet she went launched (74), falling (78), knocked down (97) and lying still (98) with
+  no tech. The game checks the limit in code; the threshold is not data, the limit each hit adds
+  (`limit`) is.
+- **Cancel rank is data**: `moveLock` and `actionLock` on each sequence (SokuLib's
+  `CharacterSequenceData`, loaded from the character's files). Komachi's: 5A, f5A, j5A, 4A 10/20; 6A, 3A,
+  j2A, j8A 20/30; 5AA 10/30, 5AAA 10/50, 5AAAA 10/100; B moves 30/40; C moves 40/50; skills 50/100;
+  spells 100/150; Spirit Strike Talisman 10/150; system card 692 0/0. In 23 kinds of move-to-move cancel
+  (normals to normals, B, C, skills and spells; B and C to C, skills and spells; C to skills; up to 5AAAA
+  and skills to spells) the new move's `actionLock` was always higher than the old one's, during the old
+  move's `cancellable` frames. That is a gate, not the whole rule: 4A and 5A both have 20 and 5AA 30, yet
+  only 5A leads to 5AA, and each step of the chain only to the next, for every character (by the user's
+  account), as pressing A during 5A becomes 5AA in the character's code; which moves an input reaches
+  from the current one (chains like 5A to 5AAAA) is decided there. A move with the spells' 150 ranks like
+  a spell. `moveLock` is what the game passes to its movement and system-card checks (SokuLib:
+  `handleGroundDash(moveLock, ...)`, `handleHJInput`, the air dashes, flight, `useSystemCard(moveLock)`),
+  so it likely ranks the move for cancels into movement and system cards (C, 40, cancelled into system
+  card 692); how it is compared is not known. Only cancels that happened are logged, not refused ones, so
+  equal values are untested.
+- **Counter hits.** A hit counters when the defender's pose has the `chOnHit` frame flag and the attack
+  has the attack flag SokuLib calls `crashHit` (0x400), which means the attack can counter-hit (the probe
+  prints it as `canCounterHit`). Komachi's attacks without it, 5A (300), 2A (303) and DA (305), are the
+  ones the user says cannot counter-hit; f5A, 6A, 3A, 4A (330), 5AA to 5AAAA (320-322), j5A to j8A
+  (306-309), DB (408) and DC (418) have it and can. Two things override the pose: in Dust Storm every
+  attack with the flag counter-hits whatever the defender is doing, and those without it do not (tested
+  on all the Komachi attacks above); and Meiling's charge-up skill and spell make any attack counter-hit
+  (her 4A, 330, has no flag and did), each forced counter using one of her `forcedCounterHits` (skill 530
+  sets 1, spell 611 sets 256). A counter hit deals 4/3 of the attack's damage times the attacker's
+  `counterHitDmgMultiplier`: it is 1, and 2 during Meiling's spell 611 (for 533 frames from the spell's
+  start). Meiling's 4A: 200 plain, 266 forced by the skill, 532 forced by the spell; Komachi in Dust
+  Storm 600 to 800, 900 to 1200, 1200 to 1600. Dust Storm does not change the multiplier. The attacker's
+  `comboModifiers.counter` (bit 0x20) is set when a combo starts with a counter hit and left set until a
+  combo starts without one. Two hits that restarted a combo on a still-damaged defender did not fit (746
+  from 200, 1172 from 450, against 532 and 1200 on a fresh one); not explained.
+- **Boxes in play** (`boxData` on the object, the probe's "boxes then" line) are the pose's boxes placed
+  on the stage and mirrored for a character facing left: Tenshi's 5A box 24..118 became -118..-24 from
+  her position. The pose data itself is written facing right.
+- **`gpShort` and `gpFloat`** on the player are scratch values each character's code uses as a move needs
+  (several change in flight, action 214, and in bullet moves), not lasting state. Read them while
+  studying one move.
+- **Density tier** is not `attackType`, `power` or the attack flags: over 17 kinds of clashing bullet
+  (Komachi, Reimu, Sakuya, Suwako) none of these orders the winners above the losers. The pose values
+  SokuLib has not named (`extra1-3`, `unknownA0/A2/A4`) were all 0 on the spell bullets compared.
+- **Density number and tier are not kept on the bullet.** Reimu's Cautionary Border (skill 520, object
+  815 seq 3, tier B) was erased by same-tier bullets (Komachi's 825 and 826) at density number 4 at level
+  0, 5 at level 1 and 6 at level MAX, as the wiki says, and grazed out after 10 frames. Of everything the
+  probe writes on the object (its fields, the unnamed ones, its creation data `customData`), only
+  `collisionLimit` moved with the level (2, 3, 4 at creation), and it is not the density number
+  (Komachi's 5C: density 1 with `collisionLimit` 1). So, as SokuLib's reimplementation of the check
+  (`GameObject::checkProjectileHit(int density)`) has it, the density number is an argument the
+  character's object code passes each frame, here chosen by the skill level; and the tier is decided
+  where the game sets `collisionType` to HIGH or SAME density, in its code. Changing either means finding
+  that code in th123.exe (SokuLib has no address for it), not changing data.
+- **Subterranean Sun** (Utsuho's spell, action 612, objects 862 and an 855) recreates itself at once when
+  erased, so against a same-tier bullet such as Iku's Swimming Oarfish Shot (action 660, object 860) it
+  hits every frame until the limit: base-game behaviour, not the spell's usual one. Most of the ~200
+  same-tier erasures of Iku's 860 in that test were this. Leave it as it is.
+- **Spell cards:** the superflash sets the caster's `timeStop` to 40. On block, as the probe measures
+  them on the first active frame: Komachi's 2A -4, 5AAA -24, spell 201 (action 601) -39.
+- **Skill cards:** a skill's index (`skillIndex`, `effectiveSkillLevel[]`) is its card id minus 100.
+  Playing card 104 (the other version of Komachi's first skill) set `[4]` to level 1 (`skilledSkillLevel`
+  1) and `skilledSkillLevel[0]` to -1, and the skill's moves then ran with `skillIndex` 4.
+- **Cancels are not all in the data:** 4A and 5A have the same `cancellable` frames and the same
+  sequence locks (`moveLock` 10, `actionLock` 20), yet only 5A cancels into a dash: that is decided in
+  the character's code. Locks seen: normals 10/20 or 20/30, bullets 40/50, DB 50/100, the talisman
+  10/150.
+- **The player's `collisionType`** is left over from the previous move and reset as an action starts
+  (bullet moves start at HIT), so it only shows the move meeting something when it changes during it.
+- **Practice can keep cards from being used up**, a setting: with it on the hand stays full, so a card
+  leaving the hand is never seen. Turn it off to log cards. The Spiritual Strike Talisman is card 0,
+  and its move is action 695.
+
 ### Findings from netplay (loopback, modded against an install without the mod, Giuroll on both)
 
 - **A deck written to memory reaches the opponent.** With the run deck written to `profile1`, as host
