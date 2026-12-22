@@ -142,12 +142,16 @@ What the log holds (one line each, starting with the frame and P1 or P2)
               comboRate, untech, hitStop, comboModifiers.counter, forcedCounterHits. So the damage
               dealt, limit added, rate after, meter gained and spirit lost on block, for checking a
               changed move. If a value moves a frame after the hit, it is on the next state line
-              instead. Two ways of telling a counter hit are marked until one is shown to match the
-              game: "(counter hit: comboModifiers)" when a combo starts (comboCount 1) with the
-              attacker's comboModifiers.counter set, which stays set for the whole combo and until a
-              combo starts without one; and "(counter hit: chOnHit)" when the defender's pose on
-              the frame before had chOnHit. Meiling's skill 530 sets forcedCounterHits to 1, and
-              her next hit uses it up as a counter hit.
+              instead. "(counter hit)" when a combo starts (comboCount 1) with the attacker's
+              comboModifiers.counter set, which stays set for the whole combo and until a combo
+              starts without one; it says whether the defender's pose had chOnHit. A hit counters
+              when the defender's pose has chOnHit and the attacker's move can counter-hit; in Dust
+              Storm every move that can, does, and Meiling's forced counter hits make any move
+              counter, so those show as "off a chOnHit pose". A combo started on a chOnHit pose
+              without one is marked "(no counter hit on a chOnHit pose: this move cannot
+              counter-hit)".
+              Meiling's skill 530 sets forcedCounterHits to 1, and her next hit uses it up as a
+              counter hit.
               Under it, "boxes then": the attacker's attack and hurt boxes and the defender's hurt
               boxes as the game keeps them that frame (boxData), with both positions: placed on the
               stage and mirrored for a character facing left (pose box 24..118 is -118..-24 from
@@ -180,15 +184,17 @@ What the log holds (one line each, starting with the frame and P1 or P2)
               (unknown360, unknown362, gpShort[0-5], gpFloat[0-2], unknown384 as four words, and
               customData[0-3], the floats the character's code made it with; the last ones may read
               past what it was given),
-              "used up" when another bullet or grazing brings its collisionLimit to 0: a same-tier
+              "used up" when another bullet or grazing brings its collisionLimit to 0 and it stays
+              there the next frame (each contact or graze lowers it for a frame): a same-tier
               bullet after its density number of contacts, grazing after its graze resistance in
               frames, a higher-tier bullet at once, with the kinds of object the other player had
-              out (one of which did it). A used-up bullet can stay on screen a while (Reimu's
-              Cautionary Border), still counting grazes, so these counts are read as it is used
-              up. Then "gone" with how many frames it lasted, how it last met something, and its
-              otherProjectileHit and grazeCounter then; for a bullet that went the frame it was
-              used up, unseen, the gone line gives the numbers instead, as the counts plus one
-              (5C: "density number 1", "graze resistance 10 frames", as the wiki).
+              out (one of which did it). If contacts of the other kind came first, the line says
+              so, as the count is then not the bullet's number. A used-up bullet can stay on screen
+              a while (Reimu's Cautionary Border), still counting grazes, so these counts are read
+              as it reaches 0. Then "gone" with how many frames it lasted, how it last met
+              something, and its otherProjectileHit and grazeCounter then; for a bullet that went
+              the frame it was used up, unseen, the gone line gives the numbers instead, as the
+              counts plus one (5C: "density number 1", "graze resistance 10 frames", as the wiki).
               #N tells objects apart within a battle.
 
 Reading it

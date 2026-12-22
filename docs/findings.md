@@ -217,8 +217,10 @@ community wiki (see `debug/property_probe/README.txt` for the log). Names are So
   unknown (not `attackType`, which is the strength). A used-up bullet is not always removed at once: its
   `collisionLimit` reaches 0 when the density number or graze resistance is reached, and Reimu's
   Cautionary Border then stayed on screen about 25 frames more, its `grazeCounter` still counting (to 35,
-  against a resistance of 10). The probe now reads the counts as `collisionLimit` reaches 0 ("used up"
-  line).
+  against a resistance of 10). Each contact or graze frame lowers `collisionLimit` for a frame and the
+  game puts it back unless the bullet is used up, so it is used up when the limit stays at 0. A contact
+  of the other kind can leave the limit lowered: a Border that took three same-tier contacts reached 0 on
+  its first graze frame. The probe reads the counts when the limit stays at 0 ("used up" line).
 - **Spirit regeneration** (the state line's refill rate, Komachi): 6 points a frame, so an orb (200) in
   about 34 frames and all five in about 167; in Hail 12 a frame. The delay before it starts
   (`spiritRegenDelay`, set one less than the frames waited) is 45 frames after a B bullet, 60 after a C
@@ -241,11 +243,13 @@ community wiki (see `debug/property_probe/README.txt` for the log). Names are So
   breaks, only sped up, and it pauses in hitstop. Blocked the right way with one orb left, 6[A] and 3[A]
   took no spirit and did not crush (as 5AAAA, right-blocked, took none).
 - **Magic Potion** (card 1, action 694) mends every broken orb at once (`maxSpirit` up 200 a frame to
-  1000) and, for about 360 to 400 frames, regenerates 10 points a frame instead of 6, from the frame
-  after spirit is spent: `spiritRegenDelay` is still set but no longer holds it back. SokuLib names its
-  timer `magicPotionTimeLeft`, now in the probe (with the other system cards' `stopwatchTimeLeft`,
-  `dragonStarTimeLeft`, `sacrificialDolls`, `controlRod`, `tenguFans` and `drops`), not yet seen in a
-  log.
+  1000) and, for 360 frames (`magicPotionTimeLeft`, 360 down to 0), regenerates 10 points a frame instead
+  of 6, from the frame after spirit is spent: `spiritRegenDelay` is still set but no longer holds it
+  back.
+- **Other system cards' fields** (SokuLib's names, each seen once): `stopwatchTimeLeft` is set to 50 and
+  counts down. `sacrificialDolls`, `controlRod`, `tenguFans` and `drops` count the cards used, up to 4
+  (`drops` reached 3, and all went back to 0 at the next battle). Each `drops` card adds about 420 frames
+  of `dropInvulTimeLeft` to what is left (420, then 835, then 1251). `dragonStarTimeLeft` was not seen.
 - **Photosynthesis** (Patchouli's card 210, action 610) gives the same regeneration as Magic Potion, 10 a
   frame with no delay, while Patchouli is in its zone (a refill partly outside it averaged 8.13); how
   long the zone lasts is not measured yet. In it `currentSpirit` went past 1000 (to 1140, 1190 and 1390),
@@ -255,13 +259,25 @@ community wiki (see `debug/property_probe/README.txt` for the log). Names are So
   its own sequence 1 (`stand cancellable`, no `guardAvailable`, so she cannot block) and on a hit in the
   normal landing, action 10 (`guardAvailable`). The lag is the loss of blocking, not extra frames.
 - **Counter hits** deal about 4/3 of the pose's damage (Remilia 800 to 1066, Udonge 850 to 1133, Meiling
-  800 to 1066, 750 to 1000 and 600 to 800; one Suwako hit, 200 to 320, is unexplained). The attacker's
-  `comboModifiers.counter` (bit 0x20) is a combo modifier: set when a combo starts with a counter hit and
-  left set until a combo starts without one, so several counter hits in a row show no change. Meiling's
+  800 to 1066, 750 to 1000 and 600 to 800, Komachi 900 to 1200; one Suwako hit, 200 to 320, is
+  unexplained). The attacker's `comboModifiers.counter` (bit 0x20) tells them: set when a combo starts
+  with a counter hit and left set until a combo starts without one, so several counter hits in a row show
+  no change. A hit counters when the defender's pose has the `chOnHit` frame flag and the attacker's move
+  can counter-hit; some moves cannot (Komachi's 5A, by the user's account). Both of Komachi's hits on
+  Reimu's Cautionary Border (action 520 seq 2, a `chOnHit` pose) show it: 3A (304) countered, 5A did its
+  plain 350. The likely sign is the attack flag SokuLib calls `crashHit` (0x400): of Komachi's moves
+  logged, the one the user says cannot counter-hit (5A, 300) is the only one without it, and those that
+  can (f5A 301, 6A 302, 3A 304, j5A 306, j6A 307, j2A 308, j8A 309, 5AA 320) all have it. Not yet checked
+  on 2A and DA, which should lack it, nor on 4A, 5AAA, 5AAAA, DB and DC; Meiling's 4A (330) lacks it too.
+  Two things override the pose, by the user's account: in Dust Storm every move that can counter-hit
+  does, whatever the defender's pose; and Meiling's charge-up skill and spell make any move counter-hit,
+  even one that cannot. The log agrees on the second: under her spell 611 her 4A (330, no `crashHit`)
+  counter-hit. The probe's hit line says whether a counter hit was on a `chOnHit` pose or off one
+  (forced, or Dust Storm), and marks combos started on a `chOnHit` pose without a counter hit. Meiling's
   skill 530 sets her `forcedCounterHits` to 1, and her next hit uses it up as a counter hit; her spell
-  611 sets it to 256. The defender's `chOnHit` frame flag, read on the frame before, marked one counter
-  hit (an Iku spell) and missed Meiling's; not settled. `counterHitDmgMultiplier` changes only with Dust
-  Storm and Meiling's charge-up cards, by the user's account (not yet seen).
+  611 sets it to 256, one used per hit, and sets her `counterHitDmgMultiplier` from 1 to 2 for 533
+  frames. Her counter hits under it did more than 4/3 (200 to 746), not yet explained. Dust Storm, the
+  other way the multiplier changes by the user's account, is not yet seen.
 - **Boxes in play** (`boxData` on the object, the probe's "boxes then" line) are the pose's boxes placed
   on the stage and mirrored for a character facing left: Tenshi's 5A box 24..118 became -118..-24 from
   her position. The pose data itself is written facing right.

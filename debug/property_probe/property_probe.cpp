@@ -329,7 +329,10 @@ typedef struct {
     void *object;
     unsigned action;
     unsigned sequence;   /* its sequence when last seen */
-    int spent;           /* 1 once another bullet or grazing used it up (its collisionLimit reached 0) */
+    int spent;           /* 1 once another bullet or grazing used it up (its collisionLimit stayed at 0) */
+    int pending;         /* its collisionLimit reached 0 last frame by a bullet or grazing, not yet known to stay */
+    unsigned pending_frame;
+    int pending_type, pending_density, pending_graze;
     int id;          /* counted from 1 in each battle, to tell objects apart in the log */
     unsigned born;
     unsigned origin; /* when the first of its parents was born, to know which move made it */
@@ -435,12 +438,12 @@ static double g_previous[2][PLAYER_FIELD_COUNT];   /* the players' values on the
 static field_state g_weather_state;
 static seen_object g_objects[2][OBJECTS_MAX];
 static seen_object g_objects_now[OBJECTS_MAX];
-static int g_counter_hittable[2];   /* the player's pose on the previous frame had chOnHit */
-static int g_counter_hittable_now[2];
 static shown_object g_shown[2][OBJECTS_MAX];   /* the player's objects this frame, for the move */
 static int g_shown_count[2];
 static int g_object_count[2];
 static int g_next_object_id = 1;
+static int g_counter_hittable[2];   /* the player's pose on the previous frame had chOnHit */
+static int g_counter_hittable_now[2];
 static move_tracker g_moves[2];
 
 /* A card that left the hand, until a move claims it. */
@@ -497,6 +500,8 @@ static void reset(void) {
     g_full_noted = 0;
     memset(g_player_action, 0xFF, sizeof g_player_action);
     memset(g_player_state, 0, sizeof g_player_state);
+    memset(g_counter_hittable, 0, sizeof g_counter_hittable);
+    memset(g_counter_hittable_now, 0, sizeof g_counter_hittable_now);
     memset(g_character_state, 0, sizeof g_character_state);
     memset(g_refills, 0, sizeof g_refills);
     memset(&g_weather_state, 0, sizeof g_weather_state);
@@ -505,8 +510,6 @@ static void reset(void) {
     memset(g_moves, 0, sizeof g_moves);
     memset(g_last_action, 0xFF, sizeof g_last_action);
     memset(g_move_uses, 0, sizeof g_move_uses);
-    memset(g_counter_hittable, 0, sizeof g_counter_hittable);
-    memset(g_counter_hittable_now, 0, sizeof g_counter_hittable_now);
     memset(g_advantages, 0, sizeof g_advantages);
     memset(g_hands, 0, sizeof g_hands);
     for (int wau = 0; wau < 2; wau++) {
@@ -752,26 +755,53 @@ static void write_used_up(int side, int type, int density_number, int graze_resi
         write_rivals(1 - side);
 }
 
-/* An object whose collisionLimit just reached 0 by a bullet or grazing is used up, though it may stay on
- * screen a while (Reimu's Cautionary Border): the counts are read now, as grazing goes on counting. The
+static void write_used_up_line(int side, const seen_object *object) {
+    fprintf(g_file, "%u P%d object #%d action %u seq %u used up after %u frames", object->pending_frame, side + 1,
+            object->id, object->action, object->sequence, object->pending_frame - object->born);
+    write_used_up(side, object->pending_type, object->pending_density, object->pending_graze);
+    /* Contacts of the other kind leave the limit lowered (Border: three same-tier contacts, then 0 on its
+     * first graze frame, though its graze resistance is 10), so the count is not its number then. */
+    int contacts = object->pending_density - 1, grazes = object->pending_graze;
+    if (object->pending_type == GameObjectBase::COLLISION_TYPE_GRAZED && contacts > 0)
+        fprintf(g_file, " (after %d bullet contact(s): not its graze resistance)", contacts);
+    else if (object->pending_type == GameObjectBase::COLLISION_TYPE_BULLET_COLLIDE_SAME_DENSITY && grazes > 0)
+        fprintf(g_file, " (after %d graze frame(s): not its density number)", grazes);
+    fputc('\n', g_file);
+}
+
+/* An object is used up when another bullet or grazing brings its collisionLimit to 0 and it stays there,
+ * though the object may stay on screen a while (Reimu's Cautionary Border). Each contact or graze lowers
+ * the limit for a frame and the game puts it back unless the object is used up, so a 0 is held for a
+ * frame before it counts. The counts are read as it reaches 0, as grazing goes on counting after; the
  * contact that used it up is counted a frame later, the graze the same frame. */
 static void check_used_up(int side, unsigned frame, seen_object *now, double limit_before) {
-    if (now->spent || limit_before <= 0 || object_value(now, "collisionLimit") != 0)
+    int limit = (int)object_value(now, "collisionLimit");
+
+    if (now->pending) {
+        now->pending = 0;
+        if (limit == 0) {
+            write_used_up_line(side, now);
+            now->spent = 1;
+        }
+        return;
+    }
+    if (now->spent || limit_before <= 0 || limit != 0)
         return;
     int type = (int)object_value(now, "collisionType");
     if (type != GameObjectBase::COLLISION_TYPE_BULLET_COLLIDE_SAME_DENSITY
         && type != GameObjectBase::COLLISION_TYPE_BULLET_COLLIDE_HIGH_DENSITY
         && type != GameObjectBase::COLLISION_TYPE_GRAZED)
         return;   /* spent on a hit, or by its own code */
-    fprintf(g_file, "%u P%d object #%d action %u seq %u used up after %u frames", frame, side + 1, now->id,
-            now->action, now->sequence, frame - now->born);
-    write_used_up(side, type, (int)object_value(now, "otherProjectileHit") + 1,
-                  (int)object_value(now, "grazeCounter"));
-    fputc('\n', g_file);
-    now->spent = 1;
+    now->pending = 1;
+    now->pending_frame = frame;
+    now->pending_type = type;
+    now->pending_density = (int)object_value(now, "otherProjectileHit") + 1;
+    now->pending_graze = (int)object_value(now, "grazeCounter");
 }
 
 static void write_gone(int side, unsigned frame, const seen_object *old) {
+    if (old->pending)
+        write_used_up_line(side, old);   /* went the frame after its limit reached 0 */
     int type = (int)object_value(old, "collisionType");
     int contacts = (int)object_value(old, "otherProjectileHit"), grazes = (int)object_value(old, "grazeCounter");
 
@@ -779,7 +809,7 @@ static void write_gone(int side, unsigned frame, const seen_object *old) {
                     "otherProjectileHit %d, grazeCounter %d", frame, side + 1, old->id, old->action, old->sequence,
             frame - old->born, collision_name(type), contacts, grazes);
     /* Gone before the probe saw it used up: its last contact or graze frame is counted as it goes. */
-    if (old->spent)
+    if (old->spent || old->pending)
         fprintf(g_file, "; used up earlier");
     else
         write_used_up(side, type, contacts + 1, grazes + 1);
@@ -1352,13 +1382,22 @@ static void write_hit(int side, unsigned frame, const Player *player, const Play
     int hit = !strcmp(landed, "hit");
     /* comboModifiers.counter is set for a whole combo that began with a counter hit, so it is read as
      * the combo starts (comboCount 1), not only when it changes. */
-    int counter_bit = hit && player->comboCount == 1 && (player->comboModifiers.value & 0x20);
-    int counter_pose = hit && g_counter_hittable[1 - side];
+    int combo_start = hit && player->comboCount == 1;
+    int counter = combo_start && (player->comboModifiers.value & 0x20);
+    /* A hit counters when the defender's pose has chOnHit and the attacker's move can counter-hit, so a
+     * combo started on a chOnHit pose without one marks a move that cannot (Komachi's 5A). In Dust Storm
+     * any move that can counter-hit does, whatever the pose, and Meiling's forced counter hits make any
+     * move counter: those are the counter hits off a chOnHit pose. */
+    const char *mark = "";
+    if (counter)
+        mark = g_counter_hittable[1 - side] ? " (counter hit on a chOnHit pose)"
+                                            : " (counter hit off a chOnHit pose: forced, or Dust Storm)";
+    else if (combo_start && g_counter_hittable[1 - side])
+        mark = " (no counter hit on a chOnHit pose: this move cannot counter-hit)";
 
-    fprintf(g_file, "%u P%d %s%s%s by action %u seq %u pose %u (move action %u):", frame, side + 1, landed,
-            counter_bit ? " (counter hit: comboModifiers)" : "", counter_pose ? " (counter hit: chOnHit)" : "",
-            player->frameState.actionId, player->frameState.sequenceId,
-            player->frameState.poseId, g_moves[side].action);
+    fprintf(g_file, "%u P%d %s%s by action %u seq %u pose %u (move action %u):", frame, side + 1, landed, mark,
+            player->frameState.actionId, player->frameState.sequenceId, player->frameState.poseId,
+            g_moves[side].action);
     for (int who = 0; who < 2; who++) {
         int player_side = who ? 1 - side : side;
         const Player *someone = who ? opponent : player;
