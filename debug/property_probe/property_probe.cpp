@@ -347,7 +347,7 @@ static const char *const g_frame_flag_names[32] = {
     "flipVelocity", "highJumpCancellable", NULL, NULL, "atkAsHit"
 };
 static const char *const g_attack_flag_names[32] = {
-    NULL, "midHit", "lowHit", "airBlockable", "unblockable", NULL, NULL, "grab", NULL, NULL, "crashHit", NULL,
+    NULL, "midHit", "lowHit", "airBlockable", "unblockable", NULL, NULL, "grab", NULL, NULL, "canCounterHit", NULL,
     NULL, NULL, NULL, "knockBack", NULL, NULL, NULL, "guardCrush", "hitsAll", "stagger", "grazable"
 };
 
@@ -1384,16 +1384,17 @@ static void write_hit(int side, unsigned frame, const Player *player, const Play
      * the combo starts (comboCount 1), not only when it changes. */
     int combo_start = hit && player->comboCount == 1;
     int counter = combo_start && (player->comboModifiers.value & 0x20);
-    /* A hit counters when the defender's pose has chOnHit and the attacker's move can counter-hit, so a
-     * combo started on a chOnHit pose without one marks a move that cannot (Komachi's 5A). In Dust Storm
-     * any move that can counter-hit does, whatever the pose, and Meiling's forced counter hits make any
-     * move counter: those are the counter hits off a chOnHit pose. */
+    /* A hit counters when the defender's pose has chOnHit and the attack has the canCounterHit flag
+     * (SokuLib's crashHit). In Dust Storm any attack with the flag counters, whatever the pose, and
+     * Meiling's forced counter hits make any attack counter: those are the counter hits off a chOnHit
+     * pose. A combo started on a chOnHit pose without one is marked: an attack without the flag, or one
+     * from an object, whose flags this line does not show. */
     const char *mark = "";
     if (counter)
         mark = g_counter_hittable[1 - side] ? " (counter hit on a chOnHit pose)"
                                             : " (counter hit off a chOnHit pose: forced, or Dust Storm)";
     else if (combo_start && g_counter_hittable[1 - side])
-        mark = " (no counter hit on a chOnHit pose: this move cannot counter-hit)";
+        mark = " (no counter hit on a chOnHit pose)";
 
     fprintf(g_file, "%u P%d %s%s by action %u seq %u pose %u (move action %u):", frame, side + 1, landed, mark,
             player->frameState.actionId, player->frameState.sequenceId, player->frameState.poseId,

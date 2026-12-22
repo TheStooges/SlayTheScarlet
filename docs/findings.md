@@ -249,7 +249,8 @@ community wiki (see `debug/property_probe/README.txt` for the log). Names are So
 - **Other system cards' fields** (SokuLib's names, each seen once): `stopwatchTimeLeft` is set to 50 and
   counts down. `sacrificialDolls`, `controlRod`, `tenguFans` and `drops` count the cards used, up to 4
   (`drops` reached 3, and all went back to 0 at the next battle). Each `drops` card adds about 420 frames
-  of `dropInvulTimeLeft` to what is left (420, then 835, then 1251). `dragonStarTimeLeft` was not seen.
+  of `dropInvulTimeLeft` to what is left (420, then 835, then 1251). `dragonStarTimeLeft` is set to 240
+  and counts down.
 - **Photosynthesis** (Patchouli's card 210, action 610) gives the same regeneration as Magic Potion, 10 a
   frame with no delay, while Patchouli is in its zone (a refill partly outside it averaged 8.13); how
   long the zone lasts is not measured yet. In it `currentSpirit` went past 1000 (to 1140, 1190 and 1390),
@@ -258,26 +259,21 @@ community wiki (see `debug/property_probe/README.txt` for the log). Names are So
 - **Landing lag:** Komachi's j6A lands for 7 frames either way, with the same images, but on a whiff in
   its own sequence 1 (`stand cancellable`, no `guardAvailable`, so she cannot block) and on a hit in the
   normal landing, action 10 (`guardAvailable`). The lag is the loss of blocking, not extra frames.
-- **Counter hits** deal about 4/3 of the pose's damage (Remilia 800 to 1066, Udonge 850 to 1133, Meiling
-  800 to 1066, 750 to 1000 and 600 to 800, Komachi 900 to 1200; one Suwako hit, 200 to 320, is
-  unexplained). The attacker's `comboModifiers.counter` (bit 0x20) tells them: set when a combo starts
-  with a counter hit and left set until a combo starts without one, so several counter hits in a row show
-  no change. A hit counters when the defender's pose has the `chOnHit` frame flag and the attacker's move
-  can counter-hit; some moves cannot (Komachi's 5A, by the user's account). Both of Komachi's hits on
-  Reimu's Cautionary Border (action 520 seq 2, a `chOnHit` pose) show it: 3A (304) countered, 5A did its
-  plain 350. The likely sign is the attack flag SokuLib calls `crashHit` (0x400): of Komachi's moves
-  logged, the one the user says cannot counter-hit (5A, 300) is the only one without it, and those that
-  can (f5A 301, 6A 302, 3A 304, j5A 306, j6A 307, j2A 308, j8A 309, 5AA 320) all have it. Not yet checked
-  on 2A and DA, which should lack it, nor on 4A, 5AAA, 5AAAA, DB and DC; Meiling's 4A (330) lacks it too.
-  Two things override the pose, by the user's account: in Dust Storm every move that can counter-hit
-  does, whatever the defender's pose; and Meiling's charge-up skill and spell make any move counter-hit,
-  even one that cannot. The log agrees on the second: under her spell 611 her 4A (330, no `crashHit`)
-  counter-hit. The probe's hit line says whether a counter hit was on a `chOnHit` pose or off one
-  (forced, or Dust Storm), and marks combos started on a `chOnHit` pose without a counter hit. Meiling's
-  skill 530 sets her `forcedCounterHits` to 1, and her next hit uses it up as a counter hit; her spell
-  611 sets it to 256, one used per hit, and sets her `counterHitDmgMultiplier` from 1 to 2 for 533
-  frames. Her counter hits under it did more than 4/3 (200 to 746), not yet explained. Dust Storm, the
-  other way the multiplier changes by the user's account, is not yet seen.
+- **Counter hits.** A hit counters when the defender's pose has the `chOnHit` frame flag and the attack
+  has the attack flag SokuLib calls `crashHit` (0x400), which means the attack can counter-hit (the probe
+  prints it as `canCounterHit`). Komachi's attacks without it, 5A (300), 2A (303) and DA (305), are the
+  ones the user says cannot counter-hit; f5A, 6A, 3A, 4A (330), 5AA to 5AAAA (320-322), j5A to j8A
+  (306-309), DB (408) and DC (418) have it and can. Two things override the pose: in Dust Storm every
+  attack with the flag counter-hits whatever the defender is doing, and those without it do not (tested
+  on all the Komachi attacks above); and Meiling's charge-up skill and spell make any attack counter-hit
+  (her 4A, 330, has no flag and did), each forced counter using one of her `forcedCounterHits` (skill 530
+  sets 1, spell 611 sets 256). A counter hit deals 4/3 of the attack's damage times the attacker's
+  `counterHitDmgMultiplier`: it is 1, and 2 during Meiling's spell 611 (for 533 frames from the spell's
+  start). Meiling's 4A: 200 plain, 266 forced by the skill, 532 forced by the spell; Komachi in Dust
+  Storm 600 to 800, 900 to 1200, 1200 to 1600. Dust Storm does not change the multiplier. The attacker's
+  `comboModifiers.counter` (bit 0x20) is set when a combo starts with a counter hit and left set until a
+  combo starts without one. Two hits that restarted a combo on a still-damaged defender did not fit (746
+  from 200, 1172 from 450, against 532 and 1200 on a fresh one); not explained.
 - **Boxes in play** (`boxData` on the object, the probe's "boxes then" line) are the pose's boxes placed
   on the stage and mirrored for a character facing left: Tenshi's 5A box 24..118 became -118..-24 from
   her position. The pose data itself is written facing right.
