@@ -950,6 +950,8 @@ void test_offer_copy_odds(void) {
     int counts[5];
 
     offer_settings.copies_max = 4;
+    /* Alice's spells only: none comes with more than copies_min (sts_offer_copies_min), so the odds show alone. */
+    offer_settings.type_mask = STS_TYPE_BIT(STS_CARD_SPELL);
 
     /* Even: each number a quarter of the offers. */
     count_copies(&rules, &offer_settings, ROLLS, counts);
@@ -1020,6 +1022,9 @@ void test_offer_shared_copies(void) {
     sts_rng_seed(&capped_rng, 33, 3);
     offer_settings.copies_max = 4;
     offer_settings.copy_odds = STS_COPY_ODDS_TAPERING;
+    /* Alice's spells only: none comes with more than copies_min (sts_offer_copies_min), which could keep a
+     * player from the shared total. */
+    offer_settings.type_mask = STS_TYPE_BIT(STS_CARD_SPELL);
     capped_rules.copy_limit = 2;   /* this player's offers take 1 or 2 copies, 3 to 6 in all */
     memset(counts, 0, sizeof counts);
 
@@ -1035,7 +1040,7 @@ void test_offer_shared_copies(void) {
                                                      capped, 8);
         CHECK_EACH(first_count == 3 && second_count == 3 && capped_count == 3);
         int target = copies_total(first, first_count);
-        CHECK_EACH(target >= 3 && target <= 12);
+        CHECK_EACH(target >= 4 && target <= 12);   /* never 1 + 1 + 1 */
         CHECK_EACH(copies_total(second, second_count) == target);
         /* Too many for the capped player: the nearest total they can take. */
         CHECK_EACH(copies_total(capped, capped_count) == (target < 6 ? target : 6));
@@ -1050,9 +1055,11 @@ void test_offer_shared_copies(void) {
     }
     CHECK_EACH_DONE();
     CHECK(spreads_differ);
-    /* A shared total, then a spread weighted by the odds, still gives each offer the copy odds. */
-    CHECK(near_share(counts[1], OFFERS, 6, 12) && near_share(counts[2], OFFERS, 3, 12));
-    CHECK(near_share(counts[3], OFFERS, 2, 12) && near_share(counts[4], OFFERS, 1, 12));
+    /* A shared total, then a spread weighted by the odds, gives each offer the copy odds, less the rolls where
+     * all three offers have 1 copy (1/8 of them): 1 copy then has (1/2 * 3/4) / (7/8) = 3/7, the others their
+     * own odds over 7/8, so 9:6:4:2. */
+    CHECK(near_share(counts[1], OFFERS, 9, 21) && near_share(counts[2], OFFERS, 6, 21));
+    CHECK(near_share(counts[3], OFFERS, 4, 21) && near_share(counts[4], OFFERS, 2, 21));
 
     /* A fixed count of copies has nothing to spread. */
     offer_settings.copies_max = 1;
@@ -1060,25 +1067,86 @@ void test_offer_shared_copies(void) {
     CHECK(first_count == 3 && copies_total(first, first_count) == 3);
 }
 
-/* With rarity on, rare skill and system cards other than A Penny Saved come with at least 2 copies, so they
- * are worth taking over it; A Penny Saved, rare spells and the other tiers can still come alone. The
- * draft, whose copies are always 1, is unchanged. */
-void test_offer_rare_copies(void) {
-    enum { ROLLS = 400 };
+/* Cards that must come with 2 copies or more do not keep the two players of a match from the same total of
+ * copies: each pick leaves room for the offers after it. Every character, every type, the default rules. */
+void test_offer_shared_copies_raised(void) {
+    enum { ROLLS = 3000 };
     sts_settings settings;
-    int penny_alone = 0;
+    sts_offer first[8];
+    sts_offer second[8];
+    sts_deck deck;
+    sts_rng first_rng;
+    sts_rng second_rng;
+    int raised_seen = 0;
+
+    sts_settings_defaults(&settings);
+    uint32_t rarity_total = (uint32_t)(settings.reward.rarity_weights[STS_RARITY_COMMON]
+                                       + settings.reward.rarity_weights[STS_RARITY_UNCOMMON]
+                                       + settings.reward.rarity_weights[STS_RARITY_RARE]);
+    sts_deck_clear(&deck);
+    add_copies(&deck, 1, 4);   /* Magic Potion: one card, so REPLACE has something to take out */
+    for (int character = 0; character < STS_NUM_CHARACTERS; character++) {
+        sts_offer_context context = { .db = &g_db, .character = character, .deck = &deck, .rules = &settings.rules,
+                                      .settings = &settings.reward };
+
+        sts_rng_seed(&first_rng, 71, (uint64_t)character);
+        sts_rng_seed(&second_rng, 72, (uint64_t)character);
+        for (uint32_t roll = 0; roll < ROLLS; roll++) {
+            int first_count = sts_offer_generate_rolled(&context, roll * 2654435761u, &first_rng, first, 8);
+            int second_count = sts_offer_generate_rolled(&context, roll * 2654435761u, &second_rng, second, 8);
+
+            CHECK_EACH(first_count == 3 && second_count == 3);
+            CHECK_EACH(copies_total(first, first_count) == copies_total(second, second_count));
+            for (int wau = 0; wau < first_count; wau++) {
+                const sts_card *card = sts_card_db_find(&g_db, character, first[wau].id);
+                raised_seen += sts_offer_copies_min(&context, card) == STS_NEW_CARD_COPIES_MIN;
+            }
+
+            /* A reroll keeps the total too, given cards enough: in the small rare tier it may only reach it
+             * with the cards it replaces, which it puts off until the tier has no others. */
+            int rerolled = sts_offer_generate_instead(&context, first, first_count, &second_rng, second, 8);
+            CHECK_EACH(rerolled == 3);
+            if (roll * 2654435761u % rarity_total < (uint32_t)settings.reward.rarity_weights[STS_RARITY_COMMON])
+                CHECK_EACH(copies_total(second, rerolled) == copies_total(first, first_count));
+        }
+    }
+    CHECK_EACH_DONE();
+    CHECK(raised_seen > 0);
+}
+
+/* Whether a reward offer of this card, which the deck has none of, comes with at least 2 copies: written out
+ * here apart from offer.c, so a slip in its table shows. */
+static int expect_raised(int character, const sts_card *card) {
+    static const uint16_t system_ids[] = { 4, 5, 10, 14, 15, 18, 19 };
+
+    if (card->type == STS_CARD_SKILL)
+        return 1;
+    if (card->type == STS_CARD_SYSTEM) {
+        for (size_t wau = 0; wau < sizeof system_ids / sizeof system_ids[0]; wau++)
+            if (system_ids[wau] == card->id)
+                return 1;
+        return 0;
+    }
+    return (character == 7 && card->id == 219) || (character == 10 && card->id == 209);
+}
+
+/* In rewards, a card that works better with more than one copy (every skill, some system cards and the spells
+ * that level up) comes with at least 2 copies if the deck has none of it, whether rarity is on or not. Other
+ * cards, and those the deck already has, can still come alone. The draft, whose copies are always 1, is
+ * unchanged. */
+void test_offer_new_card_copies(void) {
+    enum { ROLLS = 400 };
+    /* System cards none of which is raised: 2 copies each make a deck of 20. */
+    static const uint16_t filler_ids[] = { 1, 2, 3, 6, 7, 8, 9, 16, 17, 20 };
+    sts_settings settings;
+    int single_seen = 0;
     int raised_seen = 0;
 
     sts_settings_defaults(&settings);
     const sts_offer_settings *reward = &settings.reward;
-    uint32_t rare_roll = (uint32_t)(reward->rarity_weights[STS_RARITY_COMMON]
-                                    + reward->rarity_weights[STS_RARITY_UNCOMMON]);
-    uint32_t total = rare_roll + (uint32_t)reward->rarity_weights[STS_RARITY_RARE];
     const sts_card *penny = sts_card_db_find(&g_db, 0, STS_CARD_A_PENNY_SAVED);
 
     CHECK(penny != NULL && penny->type == STS_CARD_SYSTEM && sts_card_tier(penny) == STS_RARITY_RARE);
-    CHECK(sts_offer_copies_min(reward, penny) == 1);
-    CHECK(sts_offer_copies_min(&settings.draft, penny) == 1);
     for (int character = 0; character < STS_NUM_CHARACTERS; character++) {
         const sts_card_list *lists[2] = { &g_db.system, &g_db.characters[character] };
         sts_offer_settings rarity_off = *reward;
@@ -1087,50 +1155,61 @@ void test_offer_rare_copies(void) {
         sts_rng rng;
 
         rarity_off.rarity = 0;
+        sts_deck_clear(&deck);
+        for (size_t wau = 0; wau < sizeof filler_ids / sizeof filler_ids[0]; wau++)
+            add_copies(&deck, filler_ids[wau], 2);
+        sts_offer_context context = { .db = &g_db, .character = character, .deck = &deck, .rules = &settings.rules,
+                                      .settings = reward };
+        sts_offer_context draft = context;
+        sts_offer_context plain = context;
+        draft.settings = &settings.draft;
+        plain.settings = &rarity_off;
+
         for (int list_index = 0; list_index < 2; list_index++)
             for (int wau = 0; wau < lists[list_index]->count; wau++) {
                 const sts_card *card = &lists[list_index]->cards[wau];
-                int raised = sts_card_tier(card) == STS_RARITY_RARE && card->type != STS_CARD_SPELL && card != penny;
-                int expected = raised ? STS_RARE_COPIES_MIN : 1;
+                int expected = sts_deck_count_of(&deck, card->id) == 0 && expect_raised(character, card)
+                    ? STS_NEW_CARD_COPIES_MIN : 1;
 
-                CHECK_EACH(sts_offer_copies_min(reward, card) == expected);
-                CHECK_EACH(sts_offer_copies_min(&settings.draft, card) == 1);
-                CHECK_EACH(sts_offer_copies_min(&rarity_off, card) == 1);
+                CHECK_EACH(sts_offer_copies_min(&context, card) == expected);
+                CHECK_EACH(sts_offer_copies_min(&plain, card) == expected);
+                CHECK_EACH(sts_offer_copies_min(&draft, card) == 1);
             }
 
-        /* A starting deck of 20 cards that holds none of the rare ones. */
-        sts_deck_clear(&deck);
-        for (int wau = 0; wau < g_db.system.count && deck.count < settings.rules.deck_max; wau++)
-            if (sts_card_tier(&g_db.system.cards[wau]) != STS_RARITY_RARE)
-                add_copies(&deck, g_db.system.cards[wau].id, 2);
-        sts_offer_context context = { .db = &g_db, .character = character, .deck = &deck, .rules = &settings.rules,
-                                      .settings = reward };
         sts_rng_seed(&rng, 53, (uint64_t)character);
         for (uint32_t roll = 0; roll < ROLLS; roll++) {
-            int count = sts_offer_generate_rolled(&context, rare_roll + roll * total, &rng, offer, 8);
+            int count = sts_offer_generate_rolled(&context, roll, &rng, offer, 8);
 
             CHECK_EACH(count == 3);
             for (int wau = 0; wau < count; wau++) {
                 const sts_card *card = sts_card_db_find(&g_db, character, offer[wau].id);
-                int fewest = sts_offer_copies_min(reward, card);
+                int fewest = sts_offer_copies_min(&context, card);
 
                 CHECK_EACH(offer[wau].copies >= fewest && sts_offer_is_valid(&context, &offer[wau]));
-                penny_alone += card == penny && offer[wau].copies == 1;
-                raised_seen += fewest == STS_RARE_COPIES_MIN;
+                single_seen += offer[wau].copies == 1;
+                raised_seen += fewest == STS_NEW_CARD_COPIES_MIN;
             }
         }
 
-        /* An offer below the fewest is not one the generator makes; a pinned one is raised to it. */
+        /* An offer below the fewest is not one the generator makes; a pinned one is raised to it. Once the
+         * deck has a copy, the card can come alone. */
         for (int wau = 0; wau < g_db.characters[character].count; wau++) {
             const sts_card *card = &g_db.characters[character].cards[wau];
             sts_offer single = { card->id, card->type, 1 };
+            sts_deck holding = deck;
+            sts_offer_context held = context;
 
-            if (sts_offer_copies_min(reward, card) != STS_RARE_COPIES_MIN)
+            if (card->type != STS_CARD_SKILL)
                 continue;
             CHECK_EACH(!sts_offer_is_valid(&context, &single));
-            CHECK_EACH(sts_offer_fit(&context, &single) && single.copies == STS_RARE_COPIES_MIN);
+            CHECK_EACH(sts_offer_fit(&context, &single) && single.copies == STS_NEW_CARD_COPIES_MIN);
+            single.copies = 1;
+            sts_deck_remove_one(&holding, filler_ids[0]);
+            add_copies(&holding, card->id, 1);
+            held.deck = &holding;
+            CHECK_EACH(sts_offer_copies_min(&held, card) == 1 && sts_offer_is_valid(&held, &single));
         }
     }
     CHECK_EACH_DONE();
-    CHECK(penny_alone > 0 && raised_seen > 0);
+    CHECK(single_seen > 0 && raised_seen > 0);
 }

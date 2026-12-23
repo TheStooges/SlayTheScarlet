@@ -17,8 +17,10 @@ Still to play: the set seed across machines (14) and player 2 in local VS. Chang
 rarity and before items: deck sizes other than 20 with the add and remove rewards (4, 5), and a copy
 limit above 4; both need patches to the game's checks, and full mode online. Scarlet cards (19), and
 the status cards they bring (16), come after those deck sizes (decided 2026-12-16). Pausing a run that
-cannot be played against an opponent without the mod comes with those deck sizes (5). estarting a run
+cannot be played against an opponent without the mod comes with those deck sizes (5). Restarting a run
 from after the draft (20) is mod-only and not yet placed: it needs none of these, so it can come sooner.
+Borrowed spells (21) change the match and share Scarlet cards' plumbing, so they come after that
+probe (19); not yet placed beyond that.
 
 1. (done) `core/`: deck model, validation (size/copy rules from settings), offer generator with
    pool filter, draft logic, settings, run save format, `.pf` deck reader (real profiles make
@@ -580,6 +582,39 @@ from after the draft (20) is mod-only and not yet placed: it needs none of these
    `sts_run_deck_after` with index -1 works it out from the history, but only until that drops its oldest
    match (`STS_RUN_HISTORY_MAX`, 100). Open: whether it is counted apart from starting over, and whether a
    finished run can be restarted this way.
+
+21. (idea, 2026-12-23; after Scarlet cards' first probe (19), not yet placed beyond that) Borrowed spells:
+   some character-specific spell cards usable by any character. Limits, by the idea: spell cards only, no
+   skills for now; only install spells, which give a buff for a while; no new sprites or assets unless
+   needed; the buff's values and duration stay as on the owner; the active character uses a pose of their
+   own in place of the owner's.
+   Which installs can be borrowed is decided by where the effect lives, not by being an install. Most
+   keep their state in the owner's subclass in SokuLib's `Player.hpp` (`fantasyHeavenTimer`,
+   `orreriesTimer`, `worldTimer`, `psTimer`, `philStoneTimer`, `millVampireTimer`, `mppTimer`,
+   `kanakoTimer`, and so on), read only by the owner's own moves: on another character nothing reads it,
+   and the subclasses differ, so writing that offset would overwrite another field. Those would need new
+   move code, out of scope as in 16. The ones that can be borrowed change only values of the base `Player`
+   that the shared engine reads for every character (`attackPower`, `defensePower`, `spellDmgMultiplier`,
+   `meterGainMultiplier`, `speedXMultiplier`, `speedYMultiplier`, `counterHitDmgMultiplier`, the
+   invulnerability timers): the mod sets the value and counts the frames down, and no foreign code runs.
+   Known example: Meiling's spell 611 sets `counterHitDmgMultiplier` to 2 for 533 frames (findings). The
+   borrowable cards and their effects (owner, card, value, amount, frames) would be listed in a data file
+   like `data/rarity.csv`, for the community to balance.
+   Frame data: only the effect keeps the owner's numbers. Startup and the superflash come from the pose,
+   which is the active character's, so a borrowed spell comes out at a different speed than on its owner.
+   The superflash and spell background are shared (`playSpellBackground`); owner-only auras are left out.
+   Card art, name and cost come from the owner's files in the player's own game, as in 19.
+   Shared with Scarlet cards (19): card IDs overlap between characters (Reimu's 200 is not Meiling's 200),
+   so a deck needs a new encoding; a deck with a card its character lacks is silently dropped (findings),
+   so deck loading must be patched; the hand must show the owner's card. So full mode only, spectators and
+   replays need the mod, and both machines must know both decks before the first frame. The buff's countdown
+   must survive rollback: kept in game memory, or saved through Giuroll's `addRollbackCb`, as for items (6).
+   Integer maths where it could differ between machines.
+   First steps: 19's probe (a card ID the game does not have, loaded, drawn and used up); then a Practice
+   mode probe for a pose every character has that the mod can start safely (their own spell declare, or
+   the pose for using a system card), and for which install spells change only base `Player` values (the
+   property probe can measure them). Open: how borrowed spells are offered (any character's, or a pool per
+   run), and whether a borrowed card is a separate rarity tier.
 
 ## Open questions
 
