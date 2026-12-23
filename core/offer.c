@@ -60,13 +60,46 @@ static int replace_capacity(const sts_offer_context *context, const sts_card *ca
     return best;
 }
 
-int sts_offer_copies_min(const sts_offer_settings *settings, const sts_card *card) {
-    int raised = settings->rarity && sts_card_tier(card) == STS_RARITY_RARE && card->type != STS_CARD_SPELL
-                 && !(card->type == STS_CARD_SYSTEM && card->id == STS_CARD_A_PENNY_SAVED);
+/* Cards that work better with more than one copy, beside every skill card and the rare system cards other than
+ * A Penny Saved (see sts_offer_copies_min). Character 7 is Yuyuko and 10 is Reisen (sts_character_name). */
+static const uint16_t g_multi_system_ids[] = {
+    4,    /* Sacrificial Doll */
+    5,    /* Grimoire */
+    10,   /* Tengu Fan */
+    18,   /* Control Rod */
+    19    /* Three Heavenly Drops */
+};
+static const struct {
+    int character;
+    uint16_t id;
+} g_multi_spells[] = {
+    { 7, 219 },    /* Yuyuko: "Resurrection Butterflies" */
+    { 10, 209 }    /* Reisen: Life Elixir "Grand Patriot's Elixir" */
+};
 
-    if (!raised)
+static int works_better_multiple(int character, const sts_card *card) {
+    if (card->type == STS_CARD_SKILL)
+        return 1;
+    if (card->type == STS_CARD_SYSTEM) {
+        if (sts_card_tier(card) == STS_RARITY_RARE && card->id != STS_CARD_A_PENNY_SAVED)
+            return 1;
+        for (size_t wau = 0; wau < sizeof g_multi_system_ids / sizeof g_multi_system_ids[0]; wau++)
+            if (g_multi_system_ids[wau] == card->id)
+                return 1;
+        return 0;
+    }
+    for (size_t wau = 0; wau < sizeof g_multi_spells / sizeof g_multi_spells[0]; wau++)
+        if (g_multi_spells[wau].character == character && g_multi_spells[wau].id == card->id)
+            return 1;
+    return 0;
+}
+
+int sts_offer_copies_min(const sts_offer_context *context, const sts_card *card) {
+    const sts_offer_settings *settings = context->settings;
+
+    if (sts_deck_count_of(context->deck, card->id) > 0 || !works_better_multiple(context->character, card))
         return settings->copies_min;
-    return max_int(settings->copies_min, min_int(STS_RARE_COPIES_MIN, settings->copies_max));
+    return max_int(settings->copies_min, min_int(STS_NEW_CARD_COPIES_MIN, settings->copies_max));
 }
 
 /* The most copies of this card that the mode allows, ignoring the fewest. */
@@ -132,7 +165,7 @@ static void collect_candidates(const sts_offer_context *context, const sts_card_
             continue;
         if (offer_settings->rarity && offer_settings->rarity_weights[tier] <= 0)
             continue;
-        int min_copies = sts_offer_copies_min(offer_settings, card);
+        int min_copies = sts_offer_copies_min(context, card);
         int max_copies = max_copies_for(context, card);
         if (max_copies < min_copies)
             continue;
@@ -264,17 +297,44 @@ static int roll_copies(const sts_offer_settings *offer_settings, int min_copies,
 #define SPREAD_OFFER_MAX 4
 #define SPREAD_TOTAL_MAX (STS_OFFER_MAX * SPREAD_OFFER_MAX)
 
-/* The total of copies a match's offers give, the same on both machines: offer_count offers' copies,
- * rolled over the whole range from the match's roll. */
+/* The total of copies a match's offers give, the same on both machines: each total weighs as it would if
+ * offer_count offers' copies were rolled one by one with the copy odds, except that with 2 offers or more,
+ * the total that leaves every offer at copies_min is never rolled (by decision, 2026-12-23): so low a total
+ * would leave no room for a card that must come with more (sts_offer_copies_min). */
 static int shared_copies_total(const sts_offer_settings *offer_settings, uint32_t match_roll) {
+    uint64_t weights[SPREAD_TOTAL_MAX + 1];
+    uint64_t next[SPREAD_TOTAL_MAX + 1];
+    int count = min_int(offer_settings->offer_count, STS_OFFER_MAX);
+    int highest = min_int(offer_settings->copies_max, SPREAD_OFFER_MAX);
+    int fewest_total = count * offer_settings->copies_min;
+    uint64_t sum = 0;
     sts_rng rng;
-    int total = 0;
 
+    memset(weights, 0, sizeof weights);
+    weights[0] = 1;
+    for (int wau = 0; wau < count; wau++) {
+        memset(next, 0, sizeof next);
+        for (int total = 0; total <= SPREAD_TOTAL_MAX; total++)
+            for (int copies = offer_settings->copies_min; copies <= highest && total + copies <= SPREAD_TOTAL_MAX;
+                 copies++)
+                next[total + copies] += weights[total] * (uint64_t)weight_of_copies(offer_settings, copies);
+        memcpy(weights, next, sizeof weights);
+    }
+    if (count >= 2 && highest > offer_settings->copies_min)
+        weights[fewest_total] = 0;
+    for (int total = 0; total <= SPREAD_TOTAL_MAX; total++)
+        sum += weights[total];
+    if (sum == 0)
+        return fewest_total;
     /* Its own stream, so the total says nothing about the tier the roll's remainder picked. */
     sts_rng_seed(&rng, match_roll, 0x636F70696573uLL);
-    for (int wau = 0; wau < offer_settings->offer_count && wau < STS_OFFER_MAX; wau++)
-        total += roll_copies(offer_settings, offer_settings->copies_min, offer_settings->copies_max, &rng);
-    return total;
+    uint64_t roll = sts_rng_below64(&rng, sum);
+    for (int total = 0; total <= SPREAD_TOTAL_MAX; total++) {
+        if (roll < weights[total])
+            return total;
+        roll -= weights[total];
+    }
+    return fewest_total;   /* not reached: the roll is below the sum */
 }
 
 /* Gives count offers copies that add up to target, or the nearest total their limits allow (the
@@ -332,6 +392,26 @@ static int offers_total(const sts_offer *offers, int count) {
     return total;
 }
 
+/* The cards of these lists whose fewest copies leave room for the offers still to come within the target
+ * total: room is what the target leaves once this pick and those after it take their fewest, this one aside. */
+static void fitting_candidates(const candidate_list *by_type, int room, candidate_list *out) {
+    for (int type = 0; type < 3; type++) {
+        out[type].count = 0;
+        for (int wau = 0; wau < by_type[type].count; wau++)
+            if (by_type[type].items[wau].min_copies <= room)
+                out[type].items[out[type].count++] = by_type[type].items[wau];
+    }
+}
+
+/* Takes this card out of its list, so one set of offers never repeats a card. */
+static void take_candidate(candidate_list *list, const sts_card *card) {
+    for (int wau = 0; wau < list->count; wau++)
+        if (list->items[wau].card == card) {
+            list->items[wau] = list->items[--list->count];
+            return;
+        }
+}
+
 static int generate(const sts_offer_context *context, const uint32_t *tier_roll, const replaced_offers *replaced,
                     sts_rng *rng, sts_offer *out, int max_out) {
     const sts_card_db *db = context->db;
@@ -339,8 +419,10 @@ static int generate(const sts_offer_context *context, const uint32_t *tier_roll,
     const sts_offer_settings *settings = context->settings;
     tier_candidates tiers[STS_TIER_COUNT];
     tier_candidates reserve[STS_TIER_COUNT];
+    static candidate_list fitting[3];
     int min_copies[STS_OFFER_MAX];
     int max_copies[STS_OFFER_MAX];
+    int fewest_taken = 0;
     int wau;
     int tier;
 
@@ -360,6 +442,10 @@ static int generate(const sts_offer_context *context, const uint32_t *tier_roll,
     collect_candidates(context, &db->characters[character], replaced, tiers, reserve);
 
     int want = min_int(replaced ? replaced->count : settings->offer_count, max_out);
+    /* The total of copies the offers should give, shared with the other player of the match or kept from the
+     * offers replaced; -1 for none. */
+    int target = replaced ? offers_total(replaced->offers, replaced->count)
+               : tier_roll ? shared_copies_total(settings, *tier_roll) : -1;
     tier = want <= 0 ? -1 : replaced ? offer_tier(context, &replaced->offers[0]) : roll_tier(settings, tier_roll, rng);
     for (wau = 0; wau < want; wau++) {
         if (tier >= 0 && tier_card_count(&tiers[tier]) == 0) {
@@ -369,15 +455,23 @@ static int generate(const sts_offer_context *context, const uint32_t *tier_roll,
         if (tier >= 0 && tier_card_count(&tiers[tier]) == 0)
             tier = fallback_tier(tiers, tier);
         /* No tier with a card left, or no type: nothing more can be offered. */
-        int position = replaced ? replaced->offers[wau].type : wau;   /* one of each: the type it had */
-        int type = tier < 0 ? -1 : choose_type(settings, tiers[tier].by_type, position, rng);
-        if (type < 0 || tiers[tier].by_type[type].count <= 0)   /* a chosen type always has a card */
+        if (tier < 0)
             break;
-        /* Taken out of its list, so one set of offers never repeats a card. */
-        candidate_list *list = &tiers[tier].by_type[type];
-        int j = (int)sts_rng_below(rng, (uint32_t)list->count);
-        candidate picked = list->items[j];
-        list->items[j] = list->items[--list->count];
+        int position = replaced ? replaced->offers[wau].type : wau;   /* one of each: the type it had */
+        /* With a target, only cards that still let the offers reach it, unless none does: then the nearest
+         * total the offers can take (spread_copies). */
+        const candidate_list *choices = tiers[tier].by_type;
+        if (target >= 0) {
+            fitting_candidates(choices, target - fewest_taken - (want - wau - 1) * settings->copies_min, fitting);
+            if (fitting[0].count + fitting[1].count + fitting[2].count > 0)
+                choices = fitting;
+        }
+        int type = choose_type(settings, choices, position, rng);
+        if (type < 0 || choices[type].count <= 0)   /* a chosen type always has a card */
+            break;
+        candidate picked = choices[type].items[sts_rng_below(rng, (uint32_t)choices[type].count)];
+        take_candidate(&tiers[tier].by_type[type], picked.card);
+        fewest_taken += picked.min_copies;
 
         out[wau].id = picked.card->id;
         out[wau].type = picked.card->type;
@@ -387,12 +481,8 @@ static int generate(const sts_offer_context *context, const uint32_t *tier_roll,
             max_copies[wau] = picked.max_copies;
         }
     }
-    if ((tier_roll || replaced) && wau > 0 && wau <= STS_OFFER_MAX) {
-        int total = replaced ? offers_total(replaced->offers, replaced->count)
-                             : shared_copies_total(settings, *tier_roll);
-
-        spread_copies(settings, total, min_copies, max_copies, wau, rng, out);
-    }
+    if (target >= 0 && wau > 0 && wau <= STS_OFFER_MAX)
+        spread_copies(settings, target, min_copies, max_copies, wau, rng, out);
     return wau;
 }
 
@@ -421,7 +511,7 @@ int sts_offer_fit(const sts_offer_context *context, sts_offer *offer) {
     if (!card)
         return 0;
     fitted.copies = max_int(min_int(offer->copies, max_copies_for(context, card)),
-                            sts_offer_copies_min(context->settings, card));
+                            sts_offer_copies_min(context, card));
     if (!sts_offer_is_valid(context, &fitted))
         return 0;
     *offer = fitted;
@@ -436,7 +526,7 @@ int sts_offer_is_valid(const sts_offer_context *context, const sts_offer *offer)
         return 0;
     if (settings->rarity && settings->rarity_weights[sts_card_tier(card)] <= 0)
         return 0;
-    return offer->copies >= sts_offer_copies_min(settings, card)
+    return offer->copies >= sts_offer_copies_min(context, card)
         && offer->copies <= max_copies_for(context, card);
 }
 

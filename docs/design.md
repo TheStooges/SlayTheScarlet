@@ -79,10 +79,13 @@ of them has no cards of that tier and falls back. A match played while offers wa
 with the owed reward (save format 4). Re-rolled offers after a rule change use the run's own state.
 
 The total of copies over a reward's offers is shared too (by decision, 2026-12-03), but not how it is
-spread: 4/1/1 for one player can be 2/2/2 for the other. The total is `offer_count` offers' copies
-rolled with the copy odds from the match's roll, on a stream of its own so it says nothing about the
-tier. Each player's own random state then spreads it over their offers, each way as likely as the
-copy odds would make it offer by offer, so each offer's copies still follow the copy odds. A player
+spread: 4/1/1 for one player can be 2/2/2 for the other. The total is rolled from the match's roll,
+on a stream of its own so it says nothing about the tier, each total as likely as rolling
+`offer_count` offers' copies one by one with the copy odds would make it, except that with 2 offers or
+more the total leaving every offer at `copies_min` (1/1/1) is never rolled (by decision, 2026-12-23; see
+the fewest copies below). Each player's own random state then spreads it over their offers, each way as
+likely as the copy odds would make it offer by offer, so each offer's copies follow the copy odds less
+the all-at-fewest case: tapering's 6:3:2:1 becomes 9:6:4:2 over three offers. A player
 whose cards cannot take the total (near the copy limit, or with fewer offers than `offer_count`)
 gets the nearest total they can take, the lower one if two are as near. The cards come from each
 run's own random state.
@@ -92,12 +95,37 @@ developer's choice for the default since 2026-12-03, in place of 8:4:2:1), over 
 card that can only take part of the range (near the copy limit, or by_type's largest type) keeps the
 proportions of the numbers that fit: tapering gives 1 or 2 copies 2:1, falling 4:3. The draft has none, its copies being always 1.
 
-Rare skill and system cards other than A Penny Saved come with at least 2 copies (`STS_RARE_COPIES_MIN`,
-`sts_offer_copies_min`; by decision 2026-12-21, after playtesting), so they are worth taking over A Penny
-Saved, the rare tier's usual pick. Not a setting: the new behaviour, the same for everyone. Such a card
-is only offered when 2 copies fit, and its copies keep the proportions of 2 to 4 (tapering 3:2:1). The
-draft, whose copies are always 1, is unchanged. A card pinned before the rule with 1 copy comes back
-with 2.
+In rewards, a card the deck has none of comes with at least 2 copies (`STS_NEW_CARD_COPIES_MIN`,
+`sts_offer_copies_min`; by decision 2026-12-23) if it works better with more than one copy: every skill
+card; the system cards Sacrificial Doll, Grimoire, Tengu Fan, Control Rod, Three Heavenly Drops and the
+rare ones other than A Penny Saved (Sword of Scarlet Perception, Illness Recovery Charm); and the spells
+that level up, Yuyuko's "Resurrection Butterflies" and Reisen's "Grand Patriot's Elixir". Rarity on or
+off makes no difference. Once the deck has a copy, the card can come alone again. This replaces the rule
+of 2026-12-21 that raised only rare skill and system cards, whether or not the deck held them. Not a
+setting: the new behaviour, the same for everyone. Such a card is only offered when 2 copies fit, and its
+copies keep the proportions of 2 to 4 (tapering 3:2:1). The draft, whose copies are always 1, is
+unchanged. A pinned card that comes back when the deck has none of it comes with at least 2.
+
+So that these raised minimums keep the shared total of copies (above), the offers are picked against it:
+a card is only eligible if its fewest copies leave room for the offers still to come, each at
+`copies_min` (`fitting_candidates`). Only if no card in the tier fits does the pick ignore the total,
+and the player gets the nearest total they can take. When the total binds nothing, the offers are what
+they would be without it. This is an attempt, not a guarantee (by decision, 2026-12-23): before it, the
+two players' totals differed in about 28% of rewards (default rules); now they agree whenever the tier
+has cards that fit (`test_offer_shared_copies_raised`).
+
+A total of 3 over 3 offers would leave no room for any such card, and 4 for only one, and the share a
+skipped card loses goes to its tier's other cards of its type, so within the system cards a 1-copy card
+came up more often than a 2-copy card one tier below it (A Penny Saved about 1.3 times as often as Three
+Heavenly Drops or Tengu Fan). Never rolling the all-at-fewest total (above) is the fix chosen, with the
+copy odds kept at tapering: falling or even would let more of these cards through but change how many
+copies every reward gives. Measured over every character with a deck holding none of these cards: they
+make up 40% of offers (44% if the totals could differ, 35% with 1/1/1 allowed), no card comes up more
+often than a card of its type one tier below, and an offer gives 1.95 copies on average (1.83 before).
+
+A reroll aims for its own earlier total the same way, but still puts off the cards it replaces: in the
+small rare tier those can be the only ones that fit, and a different card matters more there than the
+same total.
 
 Rule interpretations in `core/` that may need revisiting with the community:
 

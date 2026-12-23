@@ -1521,10 +1521,12 @@ static int copies_offered(const sts_run *run) {
 
 /* The fewest copies the offers on screen can give together (sts_offer_copies_min). */
 static int fewest_offered(const sts_run *run, const sts_settings *settings) {
+    sts_offer_context context = { .db = &g_db, .character = run->character, .deck = &run->deck,
+                                  .rules = &settings->rules, .settings = &settings->reward };
     int total = 0;
 
     for (int wau = 0; wau < run->offer_count; wau++)
-        total += sts_offer_copies_min(&settings->reward, sts_card_db_find(&g_db, run->character, run->offers[wau].id));
+        total += sts_offer_copies_min(&context, sts_card_db_find(&g_db, run->character, run->offers[wau].id));
     return total;
 }
 
@@ -1824,9 +1826,15 @@ static void test_pin(void) {
             next_reward(&run, &settings);
             CHECK_EACH(sts_run_validate(&run, &g_db, &settings) == STS_RUN_OK);
             CHECK_EACH(save_and_load(&run, &loaded) && runs_equal(&run, &loaded));
-            /* The deck has not gained any of it, so all its copies always fit. */
+            /* The deck has not gained any of it, so all its copies always fit; if it has lost its last
+             * one, the card may now come with more (sts_offer_copies_min). */
+            sts_offer_context context = { .db = &g_db, .character = run.character, .deck = &run.deck,
+                                          .rules = &settings.rules, .settings = &settings.reward };
+            const sts_card *card = sts_card_db_find(&g_db, run.character, pinned.id);
+            int expected = card && sts_offer_copies_min(&context, card) > pinned.copies
+                ? sts_offer_copies_min(&context, card) : pinned.copies;
             int index = sts_run_pinned_offer(&run);
-            CHECK_EACH(index == 3 && run.offer_count == 4 && run.offers[3].copies == pinned.copies);
+            CHECK_EACH(index == 3 && run.offer_count == 4 && run.offers[3].copies == expected);
             shown += index == 3;
             CHECK_EACH(!sts_run_can_use_action(&run, &settings, STS_ACTION_BAN, index));
         }
@@ -1842,8 +1850,9 @@ static void test_pin(void) {
 
         /* Taking it uses up the reward and the pin. */
         int had = sts_deck_count_of(&run.deck, pinned.id);
+        int giving = run.offers[last].copies;
         CHECK_EACH(sts_run_reward_pick(&run, &g_db, &settings, last, NULL) == STS_RUN_OK);
-        CHECK_EACH(sts_deck_count_of(&run.deck, pinned.id) == had + pinned.copies);
+        CHECK_EACH(sts_deck_count_of(&run.deck, pinned.id) == had + giving);
         CHECK_EACH(run.pinned.copies == 0 && run.phase == STS_PHASE_READY);
         next_reward(&run, &settings);
         CHECK_EACH(run.offer_count == 3 && sts_run_pinned_offer(&run) == -1);

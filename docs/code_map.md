@@ -1,6 +1,6 @@
 # Slay the Scarlet: code map
 
-A map of the source as of 2026-12-22 (v0.9.4): what each file and each block
+A map of the source as of 2026-12-23 (v0.9.4): what each file and each block
 of code is for, and how they call each other. Section 3 follows the code through what a player does;
 sections 4 and 5 go file by file. Function names are as in the source, so Ctrl+Shift+F finds them.
 
@@ -658,7 +658,7 @@ Portable C, no game or Windows headers, built as the `sts_core` library and test
 ### core/offer.c / offer.h: card offers
 | Block | Functions | Purpose |
 |---|---|---|
-| Making offers | `sts_offer_generate`, `sts_offer_generate_rolled`, `sts_offer_generate_instead` (internally `generate`, `collect_candidates`, `is_excluded`, `is_among`, `offer_tier`, `offers_total`, `roll_tier`, `fallback_tier`, `type_weight`, `roll_copies`, `weight_of_copies`, `shared_copies_total`), `sts_offer_copies_min` | Filters the pool first (type, copy limit, deck size, tier, each card's fewest copies: 2 for a rare skill or system card other than A Penny Saved), then rolls. The rolled version takes the tier and total copies from the match's shared roll, and the instead version from the offers it replaces |
+| Making offers | `sts_offer_generate`, `sts_offer_generate_rolled`, `sts_offer_generate_instead` (internally `generate`, `collect_candidates`, `fitting_candidates`, `take_candidate`, `is_excluded`, `is_among`, `offer_tier`, `offers_total`, `roll_tier`, `fallback_tier`, `type_weight`, `roll_copies`, `weight_of_copies`, `shared_copies_total`, which never rolls every offer at its fewest), `sts_offer_copies_min` | Filters the pool first (type, copy limit, deck size, tier, each card's fewest copies: 2 for one the deck has none of that works better with more than one, with `works_better_multiple`), then rolls. The rolled version takes the tier and total copies from the match's shared roll, picking only cards whose fewest copies leave room for the rest within that total, and the instead version from the offers it replaces |
 | Checking | `sts_offer_is_valid`, `sts_offer_fit` | Could the generator have made this offer under the current rules (for saved offers); a pinned offer cut to the copies that fit, or raised to the card's fewest |
 | Applying | `sts_offer_apply_add`, `sts_offer_apply_remove`, `sts_offer_replace_chosen`, `sts_offer_replace_by_type`, `sts_offer_replace_random` | Work on a copy; change the deck only if the result is legal |
 | Replace helpers | `sts_replace_count_of_type`, `sts_replace_types_available` | Which types can give up cards, for the "by type" screen |
