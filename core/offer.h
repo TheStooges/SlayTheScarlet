@@ -86,11 +86,14 @@ typedef struct {
     int excluded_count;
 } sts_offer_context;
 
-/* The fewest copies an offer of this card gives: copies_min, or with rarity on, for a rare skill or
- * system card other than A Penny Saved, STS_RARE_COPIES_MIN (as far as copies_max allows, so one-card draft picks are
- * unchanged). By decision (2026-12-21), so that those cards are worth taking over A Penny Saved. */
-#define STS_RARE_COPIES_MIN 2
-int sts_offer_copies_min(const sts_offer_settings *settings, const sts_card *card);
+/* The fewest copies an offer of this card gives: copies_min, or STS_NEW_CARD_COPIES_MIN (as far as copies_max
+ * allows, so one-card draft picks are unchanged) for a card the deck has none of that works better with more
+ * than one copy: every skill card; the system cards Sacrificial Doll, Grimoire, Tengu Fan, Control Rod, Three
+ * Heavenly Drops and the rare ones other than A Penny Saved; and the spells that level up, Yuyuko's
+ * "Resurrection Butterflies" and Reisen's "Grand Patriot's Elixir". By decision (2026-12-23), in place of
+ * the rule of 2026-12-21 that raised only rare skill and system cards, whatever the deck held. */
+#define STS_NEW_CARD_COPIES_MIN 2
+int sts_offer_copies_min(const sts_offer_context *context, const sts_card *card);
 
 /* Fills out with up to min(offer_count, max_out) offers for distinct cards. A card is
  * only eligible if at least its fewest copies (sts_offer_copies_min) fit; copies are then rolled
@@ -114,15 +117,19 @@ int sts_offer_generate(const sts_offer_context *context, sts_rng *rng, sts_offer
  * the offers, come from tier_roll (any number) instead of rng, so the two players of a match get the
  * same. Its remainder by the total weight picks the tier: two players with the same weights get the
  * same tier, even when one of them then falls back for lack of cards. The total is offer_count
- * offers' copies rolled from tier_roll with the copy odds; each player's own rng then spreads it over
- * their offers, weighted by the copy odds, so 4/1/1 for one player can be 2/2/2 for the other. If a
- * player's cards cannot take that total (near the copy limit, or with fewer offers), theirs is the
- * nearest total they can take, the lower one if two are as near. Cards still come from rng. */
+ * offers' copies rolled from tier_roll with the copy odds, except that with 2 offers or more it never
+ * leaves every offer at copies_min; each player's own rng then spreads it over their offers, weighted by
+ * the copy odds, so 4/1/1 for one player can be 2/2/2 for the other. Each card
+ * is picked only if its fewest copies leave the offers after it room within the total, so cards that come
+ * with 2 or more (sts_offer_copies_min) are passed over when the total is low. If a player's cards cannot
+ * take that total even so (near the copy limit, or with fewer offers), theirs is the nearest total they can
+ * take, the lower one if two are as near. Cards still come from rng. */
 int sts_offer_generate_rolled(const sts_offer_context *context, uint32_t tier_roll, sts_rng *rng, sts_offer *out,
                               int max_out);
 
 /* Rolls stand-ins for `count` offers already made: as many again, of the first one's tier (a tier with
- * too few cards falls back as usual), with the same total of copies, or the nearest they can take. With
+ * too few cards falls back as usual), with the same total of copies, picking cards as the rolled version
+ * does, or the nearest total they can take. With
  * one offer of each type, each keeps its own type. The cards replaced come back only if their tier has
  * no other card left; context's excluded cards never do. Returns as sts_offer_generate. */
 int sts_offer_generate_instead(const sts_offer_context *context, const sts_offer *replaced, int count, sts_rng *rng,
