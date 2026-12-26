@@ -1,6 +1,6 @@
 # Slay the Scarlet: code map
 
-A map of the source as of 2026-12-23 (v0.9.4): what each file and each block
+A map of the source as of 2026-12-27 (v0.9.4): what each file and each block
 of code is for, and how they call each other. Section 3 follows the code through what a player does;
 sections 4 and 5 go file by file. Function names are as in the source, so Ctrl+Shift+F finds them.
 
@@ -177,7 +177,7 @@ Inside the screen, one frame looks like this:
 ```mermaid
 %%{init: {'theme': 'dark'}}%%
 flowchart LR
-    U["screen_update(input)<br/>screen.cpp"] --> T1["run_tick<br/>animations, reward clock, deck timer"]
+    U["screen_update(input)<br/>screen.cpp"] --> T1["run_tick<br/>animations, reward clock, confirm delay, deck timer"]
     U --> T2["choose_tick<br/>random character roulette"]
     U --> T3["opponent_tick<br/>waiting for the opponent's change"]
     U --> T4["card_sounds_tick<br/>plays sounds that are due"]
@@ -430,6 +430,9 @@ Details worth knowing:
   match's seed in `GAME_MATCH` (`netlog_match_seed`, `sts_match_tier_roll`), so both players get the
   same tier and number of copies. If no seed was seen, the roll is local and the log warns that the
   players' tiers and copies may differ (`match_tier_roll`).
+- **Confirm delay.** `show_reward` sets `g_confirm_frames_left` to `REWARD_CONFIRM_DELAY_FRAMES` (36),
+  `run_tick` counts it down, and `on_run_event` ignores confirm until it reaches 0, so the Melee presses
+  players mash to skip the game's screen after a match do not take the first offer.
 - **Owed rewards.** If offers are already on screen when another match ends (a disconnect during an
   offer), the new match's reward is owed behind them (`owe_reward_behind_open_screen`) and comes up
   when they are taken. Core keeps the queue (`owed_won`, `owed_roll`).

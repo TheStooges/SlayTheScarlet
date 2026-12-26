@@ -31,6 +31,11 @@ static int g_deck_art_dirty = 1;   /* the deck screen's card images must be load
 #define DECK_SCREEN_FRAMES (15 * 60)
 static int g_deck_frames_left = 0;
 
+/* Players mash Melee to skip the game's own screen after a match, so for this long after a reward
+ * opens the confirm button does nothing, or the first offer would be taken by accident. */
+#define REWARD_CONFIRM_DELAY_FRAMES 36
+static int g_confirm_frames_left = 0;
+
 /* With a time limit, the deck screen after a reward moves on by itself. */
 static void start_deck_timer() {
     g_deck_frames_left = g_settings.time_limit > 0 ? DECK_SCREEN_FRAMES : 0;
@@ -285,6 +290,7 @@ static void show_reward(int new_match) {
     g_error[0] = 0;
     g_status[0] = 0;
     g_close_after_deck = 1;
+    g_confirm_frames_left = REWARD_CONFIRM_DELAY_FRAMES;
     SokuLib::playSEWaveBuffer(SokuLib::SFX_MENU_CONFIRM);
     if (new_match && roulette_for_rolled_pick())
         return;
@@ -479,6 +485,8 @@ static void on_deck_event(screen_event event);
  * goes on from where it was, and the deck screen's. */
 void run_tick() {
     tick_animations();
+    if (g_confirm_frames_left > 0)
+        g_confirm_frames_left--;
     if (reward_seconds_left() >= 0) {
         g_run.offer_frames++;
         if (g_run.offer_frames % 60 == 0) {
@@ -1125,6 +1133,8 @@ void mark_deck_card(int index) {
 }
 
 void on_run_event(screen_event event) {
+    if (event == EV_CONFIRM && g_confirm_frames_left > 0)
+        return;
     /* Use Card plays the card under the cursor, the same on the offers and the deck screen. */
     if (event == EV_CARD && (g_state == ST_DRAFT || g_state == ST_REWARD || g_state == ST_DECK)) {
         card_sounds_play_under_cursor();
