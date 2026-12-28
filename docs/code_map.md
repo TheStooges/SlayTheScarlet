@@ -716,7 +716,8 @@ same numbers on every machine.
 
 ### core/util.c / util.h: shared helpers
 `sts_read_file` (whole file into memory, with `file_size`), `sts_parse_digits` (strict number parsing),
-`sts_next_line`, `sts_append` (bounded formatted append for the save formats), `sts_fnv1a` (hashing).
+`sts_next_line`, `sts_csv_line_skipped` (the blank lines and header rows the CSV parsers skip),
+`sts_append` (bounded formatted append for the save formats), `sts_fnv1a` (hashing).
 
 ---
 
@@ -947,6 +948,7 @@ as `sts_tests.exe`, printing "N checks, M failed". `test_util.h` has the check m
 | `card_sounds.csv` | `sts_sounds_parse`, embedded |
 | `lang/ja.txt` (UTF-8) | `sts_lang_parse` after conversion, embedded |
 | `settings.ini` | Shipped beside the DLL; the defaults with comments |
+| `README.md` | What each CSV's columns mean, and the rules that keep GitHub showing them as tables |
 
 **tools/**:
 - `build_release.bat`: checks the x86 compiler, runs the tests, builds the Release DLL, and checks

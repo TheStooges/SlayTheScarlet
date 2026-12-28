@@ -17,6 +17,10 @@ int sts_parse_digits(const char *text, const char *end, int max, int *out);
  * its length without the newline or a carriage return before it. *pos moves past the newline. */
 size_t sts_next_line(const char *text, size_t len, size_t *pos, size_t *length);
 
+/* 1 if the data files' parsers skip this line (of length bytes): a blank line, or the CSV header row,
+ * which starts with "owner,". The files take no comments, so that GitHub can show them as tables. */
+int sts_csv_line_skipped(const char *line, size_t length);
+
 /* Lets clang and GCC check a printf-style format against its arguments, as they do printf's. */
 #if defined(__GNUC__) || defined(__clang__)
 #define STS_PRINTF_FORMAT(format_index, first_argument) __attribute__((format(printf, format_index, first_argument)))

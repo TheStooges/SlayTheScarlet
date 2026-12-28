@@ -23,10 +23,11 @@ static sts_db_status parse_with_extra(const char *extra, int *err_line) {
 void test_card_db_parse(void) {
     int err = 0;
 
-    /* Comments, blank lines, CRLF endings and a missing final newline are all fine. */
-    size_t count = minimal_db_text(g_text, sizeof g_text);
+    /* A header row, blank lines, CRLF endings and a missing final newline are all fine. */
+    size_t count = (size_t)snprintf(g_text, sizeof g_text, "owner,id,type,cost_or_slot\n");
+    count += minimal_db_text(g_text + count, sizeof g_text - count);
     count += (size_t)snprintf(g_text + count, sizeof g_text - count,
-                              "# comment\n\r\n\nReimu,100,skill,2\r\nCirno,213,spell,5");
+                              "\r\n\nReimu,100,skill,2\r\nCirno,213,spell,5");
     CHECK(sts_card_db_parse(g_text, count, &g_db2, &err) == STS_DB_OK);
     CHECK(g_db2.system.count == 1 && g_db2.characters[0].count == 2 && g_db2.characters[16].count == 2);
     CHECK(sts_card_db_find(&g_db2, 0, 100) != NULL && sts_card_db_find(&g_db2, 0, 100)->cost_or_slot == 2);
@@ -42,6 +43,7 @@ void test_card_db_parse(void) {
     CHECK(parse_with_extra("Reimu,70000,skill,1\n", &err) == STS_DB_BAD_LINE);
     CHECK(parse_with_extra("Reimu,100,skill,300\n", &err) == STS_DB_BAD_LINE);
     CHECK(parse_with_extra("Reimu,200,spell,3\n", &err) == STS_DB_DUPLICATE && err == 22);
+    CHECK(parse_with_extra("# comment\n", &err) == STS_DB_BAD_LINE && err == 22);
 
     /* The same ID under different owners is normal, not a duplicate. */
     CHECK(parse_with_extra("", &err) == STS_DB_OK);
@@ -166,12 +168,12 @@ static size_t minimal_rarity_text(char *out, size_t size, const char *reimu) {
     size_t count = 0;
 
     count += (size_t)snprintf(out + count, size - count,
-                              "# owner,id,rarity,name\nsystem,0,starter,Spiritual Strike Talisman\n");
+                              "owner,id,rarity,name\nsystem,0,starter,Spiritual Strike Talisman\n");
     for (int character = 0; character < STS_NUM_CHARACTERS; character++) {
         if (character == 0)
             count += (size_t)snprintf(out + count, size - count, "%s", reimu);
         else
-            count += (size_t)snprintf(out + count, size - count, "%s,200,rare,Sign \"One, Two\"\r\n",
+            count += (size_t)snprintf(out + count, size - count, "%s,200,rare,\"Sign \"\"One, Two\"\"\"\r\n",
                                       sts_character_name(character));
     }
     return count;

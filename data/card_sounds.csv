@@ -1,15 +1,4 @@
-# Which sounds each card makes in a match, for the offer screens and the gallery. Collected by
-# playing each card in the game with a sound probe, then tuned by ear (the probe and its scripts are
-# in debug/sound_probe/).
-# Only numbers are kept: the mod loads the sounds themselves from the game.
-# owner,id,sounds
-#   sounds: each play, in order, as folder/number@frame. The folder is the character's
-#   (data/se/<folder>/NNN.wav) or common (data/se/NNN.wav); the frame is how far after the card's
-#   move started it plays. A sound played several times is listed each time. A card whose sounds
-#   vary lists each outcome in full, separated by >: the gallery plays each in turn, and the offer
-#   screens play the first.
-#   common/54 is the card-use sound of skills and system cards, and common/23 the spell card
-#   declaration: the defaults for a card with no row.
+owner,id,sounds
 system,0,common/55@11
 system,1,common/56@20
 system,2,common/73@59

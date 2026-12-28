@@ -77,7 +77,7 @@ static sts_db_status parse_card_line(char *line, sts_card_db *db, void *context)
 
 typedef sts_db_status (*line_parser)(char *line, sts_card_db *db, void *context);
 
-/* Hands each line that is not blank or a comment to parse, stopping at the first error. */
+/* Hands each line that is not blank or the header row to parse, stopping at the first error. */
 static sts_db_status parse_lines(const char *text, size_t len, sts_card_db *db, line_parser parse, void *context,
                                  int *err_line) {
     size_t pos = 0;
@@ -91,7 +91,7 @@ static sts_db_status parse_lines(const char *text, size_t len, sts_card_db *db, 
         size_t start = sts_next_line(text, len, &pos, &length);
 
         line_no++;
-        if (length == 0 || text[start] == '#')
+        if (sts_csv_line_skipped(text + start, length))
             continue;
         if (length >= MAX_LINE) {
             if (err_line)

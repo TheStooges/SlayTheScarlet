@@ -98,6 +98,11 @@ void test_util(void) {
     start = sts_next_line(lines, sizeof lines - 1, &pos, &length);
     CHECK(start == 14 && length == 4 && pos == sizeof lines - 1);
 
+    /* The data files' parsers skip blank lines and the header row, and nothing else. */
+    CHECK(sts_csv_line_skipped("", 0) && sts_csv_line_skipped("owner,id,type", 13));
+    CHECK(!sts_csv_line_skipped("owner", 5) && !sts_csv_line_skipped("# owner,id", 10));
+    CHECK(!sts_csv_line_skipped("system,0,system,1", 17));
+
     /* Appending stops, adding nothing, at what does not fit. */
     CHECK(sts_append(buf, sizeof buf, &offset, "%d", 12) && offset == 2 && strcmp(buf, "12") == 0);
     CHECK(sts_append(buf, sizeof buf, &offset, "%s", "abcd") && offset == 6 && strcmp(buf, "12abcd") == 0);

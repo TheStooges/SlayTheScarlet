@@ -1,6 +1,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "util.h"
 
 int sts_parse_digits(const char *text, const char *end, int max, int *out) {
@@ -30,6 +31,12 @@ size_t sts_next_line(const char *text, size_t len, size_t *pos, size_t *length) 
         end--;
     *length = end - start;
     return start;
+}
+
+int sts_csv_line_skipped(const char *line, size_t length) {
+    static const char header[] = "owner,";
+
+    return length == 0 || (length >= sizeof header - 1 && memcmp(line, header, sizeof header - 1) == 0);
 }
 
 int sts_append(char *buf, size_t cap, size_t *offset, const char *format, ...) {
