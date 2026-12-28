@@ -77,18 +77,11 @@ You may then proceed to the next match as usual, with your deck automatically up
 
 ### Settings
 
-Currently, the settings default to runs being endless, so you can continue playing as much as
-you'd like on a single run.
-
-You may edit this and various other settings in the `Settings` menu.
+You may edit various settings in the `Settings` menu.
 
 ![The settings menu](images/tutorial-8.png)
 
-For example, if you desire to have a run end after 5 matches, you can edit this setting in `Runs`.
-
-![The runs menu](images/tutorial-9.png)
-
-There are many other settings, so tune as you see fit!
+There are many settings, so tune as you see fit!
 
 ---
 
@@ -97,11 +90,11 @@ There are many other settings, so tune as you see fit!
 You may also view a gallery of all of the cards you've collected with the mod in the `Gallery`
 menu.
 
-![The gallery menu](images/tutorial-10.png)
+![The gallery menu](images/tutorial-9.png)
 
 From this menu, you can view each card's description, and play each card's sound(s) as well.
 
-![System cards in the gallery menu](images/tutorial-11.png)
+![System cards in the gallery menu](images/tutorial-10.png)
 
 Try to find all the cards!
 
