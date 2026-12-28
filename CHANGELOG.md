@@ -3,6 +3,31 @@
 What changed in each release of Slay the Scarlet. Releases are on the
 [Releases page](https://github.com/TheStooges/SlayTheScarlet/releases).
 
+## 0.9.5 - 2026-12-28
+
+### Changed
+
+- **More cards come with at least 2 copies** in rewards when your deck has none of them yet: every
+  skill card; Sacrificial Doll, Grimoire, Tengu Fan, Control Rod and Three Heavenly Drops; the spells
+  that level up, Yuyuko's "Resurrection Butterflies" and Reisen's "Grand Patriot's Elixir"; and, as
+  in 0.9.4, Sword of Scarlet Perception and Illness Recovery Charm. Once your deck has a copy, they
+  can come alone again. This replaces the 0.9.4 rule, which raised only rare skill and system cards,
+  whether your deck held them or not.
+- **A reward's offers never all come with 1 copy** when there are 2 offers or more, so those cards
+  have room to be offered. An offer now gives about 1.95 copies on average (1.83 before).
+- **Online, you and your opponent now get the same total of copies** whenever your offers' rarity has
+  cards that fit it. Before, the totals differed in about a quarter of rewards.
+- **The reward screen ignores Melee for a short time**, so mashing Melee after a match no longer 
+  takes the first offer by accident.
+
+### Upgrading
+
+- Runs, `settings.ini` and finished runs from 0.9.4 carry on unchanged. Offers already on screen
+  stay as they were saved; the next reward follows the new rules. A pinned card that comes back when
+  your deck has none of it comes with at least 2.
+- Both players should update, so that both get rewards under the same copy rules. Character select
+  warns when your versions differ.
+
 ## 0.9.4 - 2026-12-22
 
 ### Changed
