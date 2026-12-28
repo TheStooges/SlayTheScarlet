@@ -63,19 +63,9 @@ LATER_EFFECT = 900
 # start a few frames later one time than another (seen: 4 frames on Iku's Dragon God's Wrath).
 TOLERANCE = 5
 
-# Only for a new table: an existing table keeps the comments at its top, which are tuned by hand.
-HEADER = """# Which sounds each card makes in a match, for the offer screens and the gallery. Collected by
-# playing each card in the game with the sound probe (debug/sound_probe/), then tuned by ear.
-# Only numbers are kept: the mod loads the sounds themselves from the game.
-# owner,id,sounds
-#   sounds: each play, in order, as folder/number@frame. The folder is the character's
-#   (data/se/<folder>/NNN.wav) or common (data/se/NNN.wav); the frame is how far after the card's
-#   move started it plays. A sound played several times is listed each time. A card whose sounds
-#   vary lists each outcome in full, separated by >: the gallery plays each in turn, and the offer
-#   screens play the first.
-#   common/54 is the card-use sound of skills and system cards, and common/23 the spell card
-#   declaration: the defaults for a card with no row.
-"""
+# The table's header row. The table takes no comments, so that GitHub can show it as a table: what
+# its columns mean is in data/README.md.
+HEADER = "owner,id,sounds\n"
 
 
 def read_cards():
@@ -83,7 +73,7 @@ def read_cards():
     cards = collections.defaultdict(list)
     for line in open(CARDS, encoding="ascii"):
         line = line.strip()
-        if not line or line.startswith("#"):
+        if not line or line.startswith("owner,"):
             continue
         owner, card_id, card_type, _ = line.split(",")
         cards[owner].append((int(card_id), card_type))
@@ -98,7 +88,7 @@ def read_table():
         return table
     for line in open(TABLE, encoding="ascii"):
         line = line.strip()
-        if not line or line.startswith("#"):
+        if not line or line.startswith("owner,"):
             continue
         owner, card_id, sounds = line.split(",")
         if ">" in sounds:
@@ -108,21 +98,14 @@ def read_table():
     return table
 
 
-def table_header():
-    """The comment lines at the top of the table as it is, or HEADER for a new one."""
-    if not os.path.isfile(TABLE):
-        return HEADER
-    header = []
-    for line in open(TABLE, encoding="ascii"):
-        if not line.startswith("#"):
-            break
-        header.append(line)
-    return "".join(header) or HEADER
+def plays_text(plays):
+    """Plays as the table writes them: folder/number@frame, separated by spaces."""
+    return " ".join("%s@%d" % play for play in plays)
 
 
 def write_table(table):
     order = {owner: position for position, owner in enumerate(["system"] + CHARACTERS)}
-    lines = [table_header()]
+    lines = [HEADER]
     for owner, card_id in sorted(table, key=lambda key: (order.get(key[0], 99), key[1])):
         if isinstance(table[(owner, card_id)], str):
             lines.append("%s,%d,%s\n" % (owner, card_id, table[(owner, card_id)]))
@@ -130,7 +113,7 @@ def write_table(table):
         # By frame only: the sort is stable, so sounds on the same frame keep their order in the table.
         plays = sorted(table[(owner, card_id)], key=lambda play: play[1])
         if plays:
-            lines.append("%s,%d,%s\n" % (owner, card_id, " ".join("%s@%d" % play for play in plays)))
+            lines.append("%s,%d,%s\n" % (owner, card_id, plays_text(plays)))
     with open(TABLE, "w", encoding="ascii", newline="\n") as file:
         file.writelines(lines)
 
@@ -388,10 +371,10 @@ def main():
         elif before and len(after) < len(set(before)):
             dropped = [play for play in before if play not in after]
             if dropped:
-                note = "   (dropped from the table: %s)" % " ".join("%s@%d" % play for play in dropped)
+                note = "   (dropped from the table: %s)" % plays_text(dropped)
         table[card] = after
         print("%-8s %3d, used %d time%s: %s%s" % (card[0], card[1], len(uses[card]), "" if len(uses[card]) == 1 else "s",
-                                                " ".join("%s@%d" % play for play in sorted(after, key=lambda play: play[1]))
+                                                plays_text(sorted(after, key=lambda play: play[1]))
                                                 or "(no sounds)", note))
     print("%d cards in this log." % len(uses))
 

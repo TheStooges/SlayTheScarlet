@@ -167,8 +167,8 @@ Which hook drives the screen depends on the scene:
 | Scene | Process hook | Render hook | Notes |
 |---|---|---|---|
 | Title | `on_title_process`: F7 or the Use Card button opens the screen (`screen_open`); while open, `screen_update` reads input and the game's menu sees blanked input | `on_title_render`: `screen_render(0)` over the title, or `screen_render_title_hint` | Only from the bare main menu |
-| Character select (offline) | `on_select_process`: while open, `screen_update`, and the scene is paused by returning `g_select_stay` | `on_select_render` | `g_wait_for_release` stops the closing press from also picking a character |
-| The screen after a match (`CMenuEnd`) | `on_result_process`: rewards start here; while open, `screen_update` | `on_result_render`: `screen_render(1)`, opaque | The game's unlock list is never shown during a run |
+| Character select (offline) | `on_select_process`: while open, `screen_update`, and the scene is paused by returning `g_select_stay` | `on_select_render` | `g_wait_for_release` stops the closing press from also picking a character (`waiting_for_release`: every button, at most 2 seconds) |
+| The screen after a match (`CMenuEnd`) | `on_result_process`: rewards start here; while open, `screen_update` | `on_result_render`: `screen_render(1)`, opaque | The game's unlock list is never shown during a run. Closing waits for every button to be let go (`g_result_wait_for_release`, at most 2 seconds), or a held Dash picks random at online character select |
 | Network menu after a disconnect | `on_connect_process` | `on_connect_render` | Swaps the menu's vtable so other mods' network-menu code pauses too |
 | Spectator loading | (logging only) | `on_LoadingWatch_render`: `screen_watch_render` | No input |
 
@@ -716,7 +716,8 @@ same numbers on every machine.
 
 ### core/util.c / util.h: shared helpers
 `sts_read_file` (whole file into memory, with `file_size`), `sts_parse_digits` (strict number parsing),
-`sts_next_line`, `sts_append` (bounded formatted append for the save formats), `sts_fnv1a` (hashing).
+`sts_next_line`, `sts_csv_line_skipped` (the blank lines and header rows the CSV parsers skip),
+`sts_append` (bounded formatted append for the save formats), `sts_fnv1a` (hashing).
 
 ---
 
@@ -729,7 +730,8 @@ same numbers on every machine.
 | Online scene macros | `NET_SELECT_HOOK`, `NET_LOADING_HOOK`, `NET_BATTLE_HOOK`, `NET_SELECT_RENDER_HOOK` | Each online scene: logs it, keeps the run deck in place, sends changes, handles the win quote, draws warnings |
 | Spectator renders | `on_LoadingWatch_render`, `on_BattleWatch_render` | The Deck changes screen while loading; the fallback at the start of the battle |
 | Title | `on_title_process`, `on_title_render`, `game_has_focus` | Loads data, feeds the handshake, opens the screen on F7 or Use Card, blanks the menu's input while it is open |
-| Character select | `on_select_process`, `on_select_render`, `log_select_stage` | Pauses the scene while the screen is open |
+| Character select | `on_select_process`, `on_select_render`, `log_select_stage` | Pauses the scene while the screen is open; logs each pick with the buttons held and the random flags |
+| Waiting for release | `waiting_for_release`, with `any_button_held` | Character select, the screen after a match and the network menu wait for every button (not the directions) to be let go after the mod's screen, for at most `RELEASE_WAIT_FRAMES` (2 seconds) |
 | Battle | `on_battle_process` | `deck_on_battle_frame`; with `STS_SOUND_PROBE`, `sound_probe_battle_frame` too, with `STS_EFFECT_PROBE`, `effect_probe_frame`, and with `STS_PROPERTY_PROBE`, `property_probe_frame` |
 | The screen after a match | `on_result_process`, `on_result_render`, `done_with_result` | Starts rewards, shows the screen in the unlock list's place, closes the menu by pressing confirm for the player |
 | Network menu | `on_connect_process`, `on_connect_render`, `install_connect_hooks`, `set_connect_vtable` | An offer interrupted by a disconnect shows over the network menu |
@@ -947,6 +949,7 @@ as `sts_tests.exe`, printing "N checks, M failed". `test_util.h` has the check m
 | `card_sounds.csv` | `sts_sounds_parse`, embedded |
 | `lang/ja.txt` (UTF-8) | `sts_lang_parse` after conversion, embedded |
 | `settings.ini` | Shipped beside the DLL; the defaults with comments |
+| `README.md` | What each CSV's columns mean, and the rules that keep GitHub showing them as tables |
 
 **tools/**:
 - `build_release.bat`: checks the x86 compiler, runs the tests, builds the Release DLL, and checks

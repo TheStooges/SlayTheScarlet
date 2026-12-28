@@ -1,19 +1,4 @@
-# Card rarity for offers, one line per card, built into the mod (see docs/design.md). These tiers
-# are a draft for the community to balance. Every card needs exactly one line.
-#
-# owner,id,rarity,name
-#   owner and id as in cards.csv. rarity: common, uncommon, rare or starter. name is the rest of
-#   the line (it may hold commas), only for people editing this file: English, from th123e. The
-#   mod always takes names from the game.
-#
-# starter marks Spiritual Strike Talisman, Divine Raiment of the Dragon Fish, and each
-# character's starter skill and spell. In offers, the two system cards count as uncommon and the
-# skills and spells as common.
-#
-# How the draft was made: it started from card usage across about 10.6 million games
-# (card_scores.csv, not in this repository), with each skill ranked against the character's
-# other skills and each spell against their other spells, and a system card given one rarity for
-# every character. The tiers were then adjusted by hand.
+owner,id,rarity,name
 system,0,starter,Spiritual Strike Talisman
 system,1,common,Magic Potion
 system,2,common,Stopwatch
@@ -47,16 +32,16 @@ Reimu,108,common,Spread Amulet
 Reimu,109,rare,Permanent Border
 Reimu,110,uncommon,Instant Dimensional Rift
 Reimu,111,common,Rain Dance
-Reimu,200,starter,Spirit Sign "Fantasy Orb"
-Reimu,201,rare,Divine Spirit "Fantasy Seal"
-Reimu,204,common,Dream Sign "Demon Binding Array"
-Reimu,206,common,Divine Arts "Demon Binding Circle"
-Reimu,207,common,Boundary "Expanding Boundary"
-Reimu,208,common,Jewel Sign "Concealed Orbs of Light"
-Reimu,209,uncommon,Treasure Sign "Ying-Yang Orb"
-Reimu,210,rare,Holy Relic "Ying-Yang Sanctifier Orb"
-Reimu,214,uncommon,Divine Arts "Wind God Kick"
-Reimu,219,uncommon,"Fantasy Heaven"
+Reimu,200,starter,"Spirit Sign ""Fantasy Orb"""
+Reimu,201,rare,"Divine Spirit ""Fantasy Seal"""
+Reimu,204,common,"Dream Sign ""Demon Binding Array"""
+Reimu,206,common,"Divine Arts ""Demon Binding Circle"""
+Reimu,207,common,"Boundary ""Expanding Boundary"""
+Reimu,208,common,"Jewel Sign ""Concealed Orbs of Light"""
+Reimu,209,uncommon,"Treasure Sign ""Ying-Yang Orb"""
+Reimu,210,rare,"Holy Relic ""Ying-Yang Sanctifier Orb"""
+Reimu,214,uncommon,"Divine Arts ""Wind God Kick"""
+Reimu,219,uncommon,"""Fantasy Heaven"""
 Marisa,100,rare,Witch Leyline
 Marisa,101,rare,Miasma Sweep
 Marisa,102,starter,Grand Stardust
@@ -69,20 +54,20 @@ Marisa,108,common,Up Sweeper
 Marisa,109,common,Stellar Missile
 Marisa,110,uncommon,Magical Reusable Bomb
 Marisa,111,common,Green Spread
-Marisa,200,rare,Love Sign "Master Spark"
-Marisa,202,uncommon,Magicannon "Final Spark"
-Marisa,203,uncommon,Star Sign "Dragon Meteor"
-Marisa,204,common,Love Sign "Non-Directional Laser"
-Marisa,205,common,Magic Sign "Stardust Reverie"
-Marisa,206,common,Star Sign "Escape Velocity"
-Marisa,207,common,Comet "Blazing Star"
-Marisa,208,common,Star Sign "Meteonic Shower"
-Marisa,209,rare,Star Sign "Gravity Beat"
-Marisa,211,uncommon,Light Sign "Luminous Strike"
-Marisa,212,starter,Light Sign "Earthlight Ray"
-Marisa,214,uncommon,Magical Research "Deep Ecological Bomb"
-Marisa,215,common,Ritual Sign "Orreries Sun"
-Marisa,219,common,Perversion "Sure-Fire Master Spark"
+Marisa,200,rare,"Love Sign ""Master Spark"""
+Marisa,202,uncommon,"Magicannon ""Final Spark"""
+Marisa,203,uncommon,"Star Sign ""Dragon Meteor"""
+Marisa,204,common,"Love Sign ""Non-Directional Laser"""
+Marisa,205,common,"Magic Sign ""Stardust Reverie"""
+Marisa,206,common,"Star Sign ""Escape Velocity"""
+Marisa,207,common,"Comet ""Blazing Star"""
+Marisa,208,common,"Star Sign ""Meteonic Shower"""
+Marisa,209,rare,"Star Sign ""Gravity Beat"""
+Marisa,211,uncommon,"Light Sign ""Luminous Strike"""
+Marisa,212,starter,"Light Sign ""Earthlight Ray"""
+Marisa,214,uncommon,"Magical Research ""Deep Ecological Bomb"""
+Marisa,215,common,"Ritual Sign ""Orreries Sun"""
+Marisa,219,common,"Perversion ""Sure-Fire Master Spark"""
 Sakuya,100,uncommon,Close-Up Magic
 Sakuya,101,rare,Bounce No-Bounce
 Sakuya,102,starter,Magic Star Sword
@@ -95,19 +80,19 @@ Sakuya,108,common,Dancing Star Sword
 Sakuya,109,common,Misdirection
 Sakuya,110,common,Parallel Brane
 Sakuya,111,common,Time Paradox
-Sakuya,200,rare,Illusion Sign "Killing Doll"
-Sakuya,201,rare,Time Sign "Private Square"
-Sakuya,202,common,Wound Sign "Inscribed Red Soul"
-Sakuya,203,uncommon,Buriallusion "Phantasmic Killer"
+Sakuya,200,rare,"Illusion Sign ""Killing Doll"""
+Sakuya,201,rare,"Time Sign ""Private Square"""
+Sakuya,202,common,"Wound Sign ""Inscribed Red Soul"""
+Sakuya,203,uncommon,"Buriallusion ""Phantasmic Killer"""
 Sakuya,204,common,Sakuya's World
-Sakuya,205,rare,Scarred Soul "Soul Sculpture"
-Sakuya,206,starter,Silver Sign "Silver Bound"
-Sakuya,207,common,Conjuring "Eternal Meek"
-Sakuya,208,uncommon,Speed Sign "Luminous Ricochet"
-Sakuya,209,common,Time Sign "Sakuya's Special Stopwatch"
-Sakuya,210,common,Lightspeed "C. Ricochet"
-Sakuya,211,uncommon,Time Sign "Imaginary Vertical Time"
-Sakuya,212,uncommon,Watch "Luna Dial"
+Sakuya,205,rare,"Scarred Soul ""Soul Sculpture"""
+Sakuya,206,starter,"Silver Sign ""Silver Bound"""
+Sakuya,207,common,"Conjuring ""Eternal Meek"""
+Sakuya,208,uncommon,"Speed Sign ""Luminous Ricochet"""
+Sakuya,209,common,"Time Sign ""Sakuya's Special Stopwatch"""
+Sakuya,210,common,"Lightspeed ""C. Ricochet"""
+Sakuya,211,uncommon,"Time Sign ""Imaginary Vertical Time"""
+Sakuya,212,uncommon,"Watch ""Luna Dial"""
 Alice,100,starter,Doll Placement
 Alice,101,common,Volatile Doll
 Alice,102,common,Doll Arrangement
@@ -120,18 +105,18 @@ Alice,108,common,Doll Ambush
 Alice,109,uncommon,Edo High-Explosive Pawn
 Alice,110,common,Doll Archers
 Alice,111,common,Seeker Wire
-Alice,200,uncommon,Magic Sign "Artful Sacrifice"
-Alice,201,rare,War Sign "Little Legion"
-Alice,202,common,Curse Sign "Shanghai Doll"
-Alice,203,rare,Demonic Control "Return Inanimate"
-Alice,204,common,War Command "Dolls of War"
-Alice,205,uncommon,Curse Sign "Hourai Doll"
-Alice,206,starter,Spy Sign "Seeker Dolls"
-Alice,207,common,Crimson Sign "Holland Doll"
-Alice,208,uncommon,Doll "Futuristic Puppet"
-Alice,209,common,Focus Power "Trip Wire"
-Alice,210,common,Lance Sign "Cute Phalanx"
-Alice,211,common,Dolls "Lemmings' Parade"
+Alice,200,uncommon,"Magic Sign ""Artful Sacrifice"""
+Alice,201,rare,"War Sign ""Little Legion"""
+Alice,202,common,"Curse Sign ""Shanghai Doll"""
+Alice,203,rare,"Demonic Control ""Return Inanimate"""
+Alice,204,common,"War Command ""Dolls of War"""
+Alice,205,uncommon,"Curse Sign ""Hourai Doll"""
+Alice,206,starter,"Spy Sign ""Seeker Dolls"""
+Alice,207,common,"Crimson Sign ""Holland Doll"""
+Alice,208,uncommon,"Doll ""Futuristic Puppet"""
+Alice,209,common,"Focus Power ""Trip Wire"""
+Alice,210,common,"Lance Sign ""Cute Phalanx"""
+Alice,211,common,"Dolls ""Lemmings' Parade"""
 Patchouli,100,rare,Summer Red
 Patchouli,101,uncommon,Winter Element
 Patchouli,102,common,Spring Wind
@@ -147,18 +132,18 @@ Patchouli,111,common,Sticky Bubbles
 Patchouli,112,common,Static Green
 Patchouli,113,uncommon,Fall Slasher
 Patchouli,114,common,Diamond Hardness
-Patchouli,200,uncommon,Fire Metal Sign "St Elmo's Pillar"
-Patchouli,201,uncommon,Earth Water Sign "Noachian Deluge"
-Patchouli,202,rare,Metal Wood Sign "Elemental Harvester"
-Patchouli,203,rare,Sun Sign "Royal Flare"
-Patchouli,204,uncommon,Moon Sign "Silent Selene"
-Patchouli,205,common,Five Elements "Philosopher's Stone"
-Patchouli,206,common,Water Sign "Jellyfish Princess"
-Patchouli,207,common,Moon Wood Sign "Satellite Sunflower"
-Patchouli,210,common,Sun Wood Sign "Photosynthesis"
-Patchouli,211,common,Fire Water Sign "Phlogistic Pillar"
-Patchouli,212,starter,Earth Metal Sign "Emerald Megalopolis"
-Patchouli,213,common,Sun Moon Sign "Royal Diamond Ring"
+Patchouli,200,uncommon,"Fire Metal Sign ""St Elmo's Pillar"""
+Patchouli,201,uncommon,"Earth Water Sign ""Noachian Deluge"""
+Patchouli,202,rare,"Metal Wood Sign ""Elemental Harvester"""
+Patchouli,203,rare,"Sun Sign ""Royal Flare"""
+Patchouli,204,uncommon,"Moon Sign ""Silent Selene"""
+Patchouli,205,common,"Five Elements ""Philosopher's Stone"""
+Patchouli,206,common,"Water Sign ""Jellyfish Princess"""
+Patchouli,207,common,"Moon Wood Sign ""Satellite Sunflower"""
+Patchouli,210,common,"Sun Wood Sign ""Photosynthesis"""
+Patchouli,211,common,"Fire Water Sign ""Phlogistic Pillar"""
+Patchouli,212,starter,"Earth Metal Sign ""Emerald Megalopolis"""
+Patchouli,213,common,"Sun Moon Sign ""Royal Diamond Ring"""
 Youmu,100,uncommon,Netherworld Reflection Slash
 Youmu,101,rare,Crescent Moon Slash
 Youmu,102,starter,Slash of Life and Death
@@ -171,16 +156,16 @@ Youmu,108,rare,Phosphoric Slash
 Youmu,109,uncommon,Insightful Sword
 Youmu,110,uncommon,Slashing a Flower Upon One's Head
 Youmu,111,common,Strange Half-Body
-Youmu,200,starter,Human Sign "Slash of Present"
-Youmu,201,uncommon,Life Ending Sword "Meditation"
-Youmu,202,uncommon,Soul Sign "Ghostly Wheel of Pain"
-Youmu,203,rare,Obsessor "Slash of Eternity"
-Youmu,204,rare,Enlightened Sword "Rise from Delusion"
-Youmu,205,common,Spirit "Secret of Life and Death"
-Youmu,206,common,Sword Skill "Thousand Cherry Blossoms"
-Youmu,207,uncommon,Soul Cutting "Ascension to Nirvana"
-Youmu,208,common,Empty Perception "6-root Cleansing"
-Youmu,212,common,Reincarnation Sword "Sword of Cycles"
+Youmu,200,starter,"Human Sign ""Slash of Present"""
+Youmu,201,uncommon,"Life Ending Sword ""Meditation"""
+Youmu,202,uncommon,"Soul Sign ""Ghostly Wheel of Pain"""
+Youmu,203,rare,"Obsessor ""Slash of Eternity"""
+Youmu,204,rare,"Enlightened Sword ""Rise from Delusion"""
+Youmu,205,common,"Spirit ""Secret of Life and Death"""
+Youmu,206,common,"Sword Skill ""Thousand Cherry Blossoms"""
+Youmu,207,uncommon,"Soul Cutting ""Ascension to Nirvana"""
+Youmu,208,common,"Empty Perception ""6-root Cleansing"""
+Youmu,212,common,"Reincarnation Sword ""Sword of Cycles"""
 Remilia,100,starter,Demon Lord Walk
 Remilia,101,uncommon,Servant Flier
 Remilia,102,rare,Demon Lord Cradle
@@ -193,16 +178,16 @@ Remilia,108,common,Trickster Devil
 Remilia,109,common,Demon's Dinner Fork
 Remilia,110,common,Vampire Kiss
 Remilia,111,common,Stigmanizer
-Remilia,200,uncommon,Scarlet Sign "Red the Nightless Castle"
-Remilia,201,starter,Critical "Heart Break"
-Remilia,202,common,Midnight Sign "Demon King Cradle"
-Remilia,203,uncommon,Scarlet Devil "Scarlet Devil"
-Remilia,204,rare,Divine Spear "Spear the Gungnir"
-Remilia,205,rare,Midnight King "Dracula Cradle"
-Remilia,206,uncommon,Midnight Sign "Bad Lady Scramble"
-Remilia,207,common,Destiny "Miserable Fate"
-Remilia,208,common,"Millenium Vampire"
-Remilia,209,common,Demon "Remilia Stretch"
+Remilia,200,uncommon,"Scarlet Sign ""Red the Nightless Castle"""
+Remilia,201,starter,"Critical ""Heart Break"""
+Remilia,202,common,"Midnight Sign ""Demon King Cradle"""
+Remilia,203,uncommon,"Scarlet Devil ""Scarlet Devil"""
+Remilia,204,rare,"Divine Spear ""Spear the Gungnir"""
+Remilia,205,rare,"Midnight King ""Dracula Cradle"""
+Remilia,206,uncommon,"Midnight Sign ""Bad Lady Scramble"""
+Remilia,207,common,"Destiny ""Miserable Fate"""
+Remilia,208,common,"""Millenium Vampire"""
+Remilia,209,common,"Demon ""Remilia Stretch"""
 Yuyuko,100,uncommon,Ghostly Butterfly
 Yuyuko,101,starter,Light of the Undead
 Yuyuko,102,uncommon,Eternal Wandering
@@ -215,20 +200,20 @@ Yuyuko,108,rare,Sphere Bloom
 Yuyuko,109,common,Land of Death
 Yuyuko,110,common,Gifts to the Deceased
 Yuyuko,111,common,Sense of Elegance
-Yuyuko,200,starter,Death Sign "Ghastly Dream"
-Yuyuko,201,uncommon,Nether Sign "Passage to the Underworld"
-Yuyuko,202,rare,Ghost Sign "Ageless Dream"
-Yuyuko,203,common,Deadly Butterfly "Endless Nap"
-Yuyuko,204,common,Lost Again "Gensokyo's Hell"
-Yuyuko,205,rare,Life Limit "Ticket to the Netherworld"
-Yuyuko,206,common,Psyche "As the Butterfly Flies"
-Yuyuko,207,common,Butterfly Sign "Death Lance"
-Yuyuko,208,uncommon,Elegance "Invitation to the Afterlife"
-Yuyuko,209,common,Cherry Sign "Sense of Cherry Blossom"
-Yuyuko,219,uncommon,"Resurrection Butterflies"
-Yukari,100,starter,Open, Lamented Box of Urashima
+Yuyuko,200,starter,"Death Sign ""Ghastly Dream"""
+Yuyuko,201,uncommon,"Nether Sign ""Passage to the Underworld"""
+Yuyuko,202,rare,"Ghost Sign ""Ageless Dream"""
+Yuyuko,203,common,"Deadly Butterfly ""Endless Nap"""
+Yuyuko,204,common,"Lost Again ""Gensokyo's Hell"""
+Yuyuko,205,rare,"Life Limit ""Ticket to the Netherworld"""
+Yuyuko,206,common,"Psyche ""As the Butterfly Flies"""
+Yuyuko,207,common,"Butterfly Sign ""Death Lance"""
+Yuyuko,208,uncommon,"Elegance ""Invitation to the Afterlife"""
+Yuyuko,209,common,"Cherry Sign ""Sense of Cherry Blossom"""
+Yuyuko,219,uncommon,"""Resurrection Butterflies"""
+Yukari,100,starter,"Open, Lamented Box of Urashima"
 Yukari,101,uncommon,Ghostly Butterfly Hidden in Zen Temple
-Yukari,102,uncommon,Ride the Waves, Fight the Ocean
+Yukari,102,uncommon,"Ride the Waves, Fight the Ocean"
 Yukari,103,common,Illusional Rift
 Yukari,104,rare,Bound to the Grave
 Yukari,105,common,Illusion Manji Parasol
@@ -238,16 +223,16 @@ Yukari,108,common,Bewitching Bait
 Yukari,109,common,Border between Brains and Feet
 Yukari,110,uncommon,Eye of Changes
 Yukari,111,common,Wings of the Chimera
-Yukari,200,common,Border Sign "Quadruple Barrier"
-Yukari,201,rare,Shikigami "Ran Yakumo"
-Yukari,202,uncommon,Boundary "Border Between 2D and 3D"
-Yukari,203,rare,Boundary "Charming Quadruple Barrier"
-Yukari,204,starter,Shikigami "Chen"
-Yukari,205,uncommon,Boundary "Objective Border"
-Yukari,206,common,Fantasy Nest "Nest of Fireflies"
-Yukari,207,common,Aerial Bait "Laced With Venom"
-Yukari,208,common,Magic Eye "The Magic Eye of Laplace"
-Yukari,215,uncommon,Obsolete Line "Trip to the Old Station"
+Yukari,200,common,"Border Sign ""Quadruple Barrier"""
+Yukari,201,rare,"Shikigami ""Ran Yakumo"""
+Yukari,202,uncommon,"Boundary ""Border Between 2D and 3D"""
+Yukari,203,rare,"Boundary ""Charming Quadruple Barrier"""
+Yukari,204,starter,"Shikigami ""Chen"""
+Yukari,205,uncommon,"Boundary ""Objective Border"""
+Yukari,206,common,"Fantasy Nest ""Nest of Fireflies"""
+Yukari,207,common,"Aerial Bait ""Laced With Venom"""
+Yukari,208,common,"Magic Eye ""The Magic Eye of Laplace"""
+Yukari,215,uncommon,"Obsolete Line ""Trip to the Old Station"""
 Suika,100,uncommon,Spectre -Dense-
 Suika,101,starter,Gnome -Dense-
 Suika,102,common,Spectre -Thin-
@@ -260,16 +245,16 @@ Suika,108,common,Foot Bellows
 Suika,109,rare,Fire Oni
 Suika,110,common,Ignis Fatuus
 Suika,111,common,Kidnapping Oni
-Suika,200,uncommon,Gather Sign "Throwing Mt. Togakushi"
-Suika,201,starter,Drunk Sign "Art of Oni Binding"
-Suika,202,rare,Oni Sign "Missing Power"
-Suika,203,rare,Gathering Oni "Throwing Atlas"
-Suika,204,common,Drunken Dream "Art of Gaki Binding"
-Suika,205,uncommon,Great Oni "Missing Purple Power"
-Suika,206,common,Mist Sign "Gathering and Dissipating"
-Suika,207,common,Will-o-wisp "Superdense Conflagration"
-Suika,208,uncommon,Oni Sign "Massacre on Mt.Ooe"
-Suika,212,common,Secret of Kings "3-Step Destruction"
+Suika,200,uncommon,"Gather Sign ""Throwing Mt. Togakushi"""
+Suika,201,starter,"Drunk Sign ""Art of Oni Binding"""
+Suika,202,rare,"Oni Sign ""Missing Power"""
+Suika,203,rare,"Gathering Oni ""Throwing Atlas"""
+Suika,204,common,"Drunken Dream ""Art of Gaki Binding"""
+Suika,205,uncommon,"Great Oni ""Missing Purple Power"""
+Suika,206,common,"Mist Sign ""Gathering and Dissipating"""
+Suika,207,common,"Will-o-wisp ""Superdense Conflagration"""
+Suika,208,uncommon,"Oni Sign ""Massacre on Mt.Ooe"""
+Suika,212,common,"Secret of Kings ""3-Step Destruction"""
 Reisen,100,rare,Mind Explosion
 Reisen,101,starter,Illusionary Blast
 Reisen,102,common,Ultrared Field
@@ -282,17 +267,17 @@ Reisen,108,common,Mind Dropping
 Reisen,109,rare,Ripple Vision
 Reisen,110,uncommon,Undersense Break
 Reisen,111,common,Acura Spectral
-Reisen,200,common,Charming Look "Corolla Vision"
-Reisen,202,common,Illusion Bomb "Mind Starmine"
-Reisen,203,starter,Fascination "Crown Vision"
-Reisen,204,rare,Red Eyes "Lunatic Blast"
+Reisen,200,common,"Charming Look ""Corolla Vision"""
+Reisen,202,common,"Illusion Bomb ""Mind Starmine"""
+Reisen,203,starter,"Fascination ""Crown Vision"""
+Reisen,204,rare,"Red Eyes ""Lunatic Blast"""
 Reisen,205,rare,Lunatic Red Eyes
-Reisen,206,uncommon,Weak Heart "Demotivation"
-Reisen,207,uncommon,Desolation "Discarder"
-Reisen,208,common,Poison Smokescreen "Gas-Woven Orb"
-Reisen,209,uncommon,Life Elixir "Grand Patriot's Elixir"
-Reisen,210,common,Shortsight "X-Wave"
-Reisen,211,common,Farsight "Infrared Moon"
+Reisen,206,uncommon,"Weak Heart ""Demotivation"""
+Reisen,207,uncommon,"Desolation ""Discarder"""
+Reisen,208,common,"Poison Smokescreen ""Gas-Woven Orb"""
+Reisen,209,uncommon,"Life Elixir ""Grand Patriot's Elixir"""
+Reisen,210,common,"Shortsight ""X-Wave"""
+Reisen,211,common,"Farsight ""Infrared Moon"""
 Aya,100,rare,Gust Fan
 Aya,101,uncommon,Domination Dash
 Aya,102,rare,Wind Standing of the Tengu
@@ -305,16 +290,16 @@ Aya,108,common,Wind from the Maple Fan
 Aya,109,common,Tengu Felling
 Aya,110,uncommon,Tengu Drum
 Aya,111,common,Tengu's Pebbles
-Aya,200,uncommon,Whirl Sign "Maple Leaf Fan"
-Aya,201,common,Tornado "Indication to the Divine"
-Aya,202,rare,Headwind "Route Forbidden to Man"
-Aya,203,common,Thrust Sign "Tengu's Macroburst"
-Aya,205,rare,Wind Sign "Wind of the Tengu Path"
+Aya,200,uncommon,"Whirl Sign ""Maple Leaf Fan"""
+Aya,201,common,"Tornado ""Indication to the Divine"""
+Aya,202,rare,"Headwind ""Route Forbidden to Man"""
+Aya,203,common,"Thrust Sign ""Tengu's Macroburst"""
+Aya,205,rare,"Wind Sign ""Wind of the Tengu Path"""
 Aya,206,uncommon,Illusionary Dominance
-Aya,207,common,Wind Sign "Tengu Limited Special"
-Aya,208,common,Crow Sign "Dark Daymare"
-Aya,211,uncommon,Demonic Beast "Sickle Weasel Veiling"
-Aya,212,starter,Squall "Sarutahiko's Guidance"
+Aya,207,common,"Wind Sign ""Tengu Limited Special"""
+Aya,208,common,"Crow Sign ""Dark Daymare"""
+Aya,211,uncommon,"Demonic Beast ""Sickle Weasel Veiling"""
+Aya,212,starter,"Squall ""Sarutahiko's Guidance"""
 Komachi,100,common,Spirits of the Firm
 Komachi,101,starter,Bound Spirits of the Earth
 Komachi,102,common,Ritual of Ecstacy
@@ -327,15 +312,15 @@ Komachi,108,uncommon,A Human Spirit Passing By
 Komachi,109,common,Boat on the Sanzu
 Komachi,110,rare,Taste of Death
 Komachi,111,common,Scythe of Exorcism
-Komachi,200,starter,Nautical Sign "Flow of the River"
-Komachi,201,rare,Poor Fate "Short Life Expectancy"
-Komachi,202,common,Spirit Sign "Abundant Floating Spirits"
-Komachi,203,common,Death Song "Ferriage in the Deep Fog"
-Komachi,204,common,Exchange "Unpitiable, Pitiable Life"
-Komachi,205,uncommon,Malice Sign "Irresolute Bound Spirit"
-Komachi,206,uncommon,Death Sign "Scythe of Final Judgement"
-Komachi,207,common,Soul Sign "Scythe of Wandering Spirits"
-Komachi,211,rare,Hell "Narrow Confines of Avici"
+Komachi,200,starter,"Nautical Sign ""Flow of the River"""
+Komachi,201,rare,"Poor Fate ""Short Life Expectancy"""
+Komachi,202,common,"Spirit Sign ""Abundant Floating Spirits"""
+Komachi,203,common,"Death Song ""Ferriage in the Deep Fog"""
+Komachi,204,common,"Exchange ""Unpitiable, Pitiable Life"""
+Komachi,205,uncommon,"Malice Sign ""Irresolute Bound Spirit"""
+Komachi,206,uncommon,"Death Sign ""Scythe of Final Judgement"""
+Komachi,207,common,"Soul Sign ""Scythe of Wandering Spirits"""
+Komachi,211,rare,"Hell ""Narrow Confines of Avici"""
 Iku,100,common,Dragon Fish's Strike
 Iku,101,starter,Veils like Water
 Iku,102,uncommon,Dragon Fish's Wrath
@@ -344,20 +329,20 @@ Iku,104,rare,Dragon God's Strike
 Iku,105,common,Veils like Wind
 Iku,106,rare,Dragon God's Wrath
 Iku,107,uncommon,Dragon God's Lightning Flash
-Iku,108,common,Dragonfish, the Able Swimmer
+Iku,108,common,"Dragonfish, the Able Swimmer"
 Iku,109,common,The Smite of the Goddess
 Iku,110,common,Whiskers of the Dragon God
 Iku,111,uncommon,Dragon's Eye
-Iku,200,common,Electric Sign "Thunder Drum Shot"
-Iku,201,common,Fish Sign "Dragonfish Drill"
-Iku,202,uncommon,Lightning Sign "Elekiter Dragon Palace"
-Iku,203,uncommon,Star Light "Light Dragon's Sigh"
-Iku,206,starter,Lightning Fish "Swimming Thunder Shot"
-Iku,207,rare,Angel's Raiment "Veils like Sky"
-Iku,208,common,Angel's Raiment "Veils like Time"
-Iku,209,uncommon,Thorn Sign "Thundercloud Stickleback"
-Iku,210,rare,Dragonfish "Swimming Oarfish Shot"
-Iku,211,common,Orb Sign "Orb of the Five-Clawed Dragon"
+Iku,200,common,"Electric Sign ""Thunder Drum Shot"""
+Iku,201,common,"Fish Sign ""Dragonfish Drill"""
+Iku,202,uncommon,"Lightning Sign ""Elekiter Dragon Palace"""
+Iku,203,uncommon,"Star Light ""Light Dragon's Sigh"""
+Iku,206,starter,"Lightning Fish ""Swimming Thunder Shot"""
+Iku,207,rare,"Angel's Raiment ""Veils like Sky"""
+Iku,208,common,"Angel's Raiment ""Veils like Time"""
+Iku,209,uncommon,"Thorn Sign ""Thundercloud Stickleback"""
+Iku,210,rare,"Dragonfish ""Swimming Oarfish Shot"""
+Iku,211,common,"Orb Sign ""Orb of the Five-Clawed Dragon"""
 Tenshi,100,starter,Sword of the Earth
 Tenshi,101,rare,Pillars of Divine Punishment
 Tenshi,102,uncommon,Beams of Non-Perception
@@ -370,16 +355,16 @@ Tenshi,108,common,Sword of Fate
 Tenshi,109,common,Awakening of the Earth Spirits
 Tenshi,110,common,Scarlet Sword Temperament
 Tenshi,111,common,Sky Attack
-Tenshi,200,common,Earth Sign "Sword of Unletting Soil"
-Tenshi,201,common,Non-perception "Sword of Rapture"
-Tenshi,202,rare,Heaven Sign "Sword of Divine Justice"
-Tenshi,203,common,Earthquake "Sword of Worry and Joy"
-Tenshi,204,rare,Temperament "Meteorological Revelation"
-Tenshi,205,uncommon,Keystone "World Creation Press"
-Tenshi,206,uncommon,Temperament "State of Enlightenment"
-Tenshi,207,uncommon,"Scarlet Weather Rapture"
-Tenshi,208,common,Swordplay "Sword of Swagger"
-Tenshi,209,starter,Weather "Scarlet Weather Pressure"
+Tenshi,200,common,"Earth Sign ""Sword of Unletting Soil"""
+Tenshi,201,common,"Non-perception ""Sword of Rapture"""
+Tenshi,202,rare,"Heaven Sign ""Sword of Divine Justice"""
+Tenshi,203,common,"Earthquake ""Sword of Worry and Joy"""
+Tenshi,204,rare,"Temperament ""Meteorological Revelation"""
+Tenshi,205,uncommon,"Keystone ""World Creation Press"""
+Tenshi,206,uncommon,"Temperament ""State of Enlightenment"""
+Tenshi,207,uncommon,"""Scarlet Weather Rapture"""
+Tenshi,208,common,"Swordplay ""Sword of Swagger"""
+Tenshi,209,starter,"Weather ""Scarlet Weather Pressure"""
 Sanae,100,starter,Wind-Call
 Sanae,101,uncommon,Omikuji Bomb
 Sanae,102,rare,Sky-God Summon: Attack
@@ -392,15 +377,15 @@ Sanae,108,uncommon,Falling Stars
 Sanae,109,common,Cobalt Spread
 Sanae,110,common,Sky-God Summon: Onbashira
 Sanae,111,rare,Earth-God Summon: Trap
-Sanae,200,common,Prayer "Charm of Good Commerce"
-Sanae,201,uncommon,Esoterica "Grey Thaumaturgy"
-Sanae,202,common,Esoterica "Forgotten Ritual"
-Sanae,203,common,Omikuji "Random Omikuji Barrage"
-Sanae,204,rare,Sea Opening "The Day the Sea Split"
-Sanae,205,common,Sea Opening "Moses' Miracle"
-Sanae,206,starter,Miracle "Mid-Day Supernova"
-Sanae,207,rare,Miracle "Night of the Supernova Storm"
-Sanae,210,uncommon,Esoterica "9 Character Pierce"
+Sanae,200,common,"Prayer ""Charm of Good Commerce"""
+Sanae,201,uncommon,"Esoterica ""Grey Thaumaturgy"""
+Sanae,202,common,"Esoterica ""Forgotten Ritual"""
+Sanae,203,common,"Omikuji ""Random Omikuji Barrage"""
+Sanae,204,rare,"Sea Opening ""The Day the Sea Split"""
+Sanae,205,common,"Sea Opening ""Moses' Miracle"""
+Sanae,206,starter,"Miracle ""Mid-Day Supernova"""
+Sanae,207,rare,"Miracle ""Night of the Supernova Storm"""
+Sanae,210,uncommon,"Esoterica ""9 Character Pierce"""
 Cirno,100,uncommon,Icicle Shot
 Cirno,101,common,Midsummer Snowman
 Cirno,102,starter,Little Iceberg
@@ -413,17 +398,17 @@ Cirno,108,uncommon,Freezing Light
 Cirno,109,common,Ice Kick
 Cirno,110,common,Frozen Technique
 Cirno,111,rare,Icicle Sword
-Cirno,200,uncommon,Ice Sign "Icicle Machine Gun"
-Cirno,201,common,Frost Sign "Frost Columns"
-Cirno,202,common,Ice Cubes "Cold Sprinkler"
-Cirno,203,common,Cold Body "Super Ice Kick"
-Cirno,204,uncommon,Cold Sign "Perfect Freeze"
-Cirno,205,starter,Ice Sign "Fairy Spin"
-Cirno,206,common,Blowing Ice "Ice Tornado"
-Cirno,207,rare,Ice Sign "Sword Freezer"
-Cirno,208,rare,Ice Cubes "Great Crusher"
-Cirno,210,common,Frozen Sign "Freeze Atmosphere"
-Cirno,213,uncommon,Cold Sign "Insta-Freeze Beam"
+Cirno,200,uncommon,"Ice Sign ""Icicle Machine Gun"""
+Cirno,201,common,"Frost Sign ""Frost Columns"""
+Cirno,202,common,"Ice Cubes ""Cold Sprinkler"""
+Cirno,203,common,"Cold Body ""Super Ice Kick"""
+Cirno,204,uncommon,"Cold Sign ""Perfect Freeze"""
+Cirno,205,starter,"Ice Sign ""Fairy Spin"""
+Cirno,206,common,"Blowing Ice ""Ice Tornado"""
+Cirno,207,rare,"Ice Sign ""Sword Freezer"""
+Cirno,208,rare,"Ice Cubes ""Great Crusher"""
+Cirno,210,common,"Frozen Sign ""Freeze Atmosphere"""
+Cirno,213,uncommon,"Cold Sign ""Insta-Freeze Beam"""
 Meiling,100,common,Spiral-Light Steps
 Meiling,101,starter,Red Cannon
 Meiling,102,common,Yellow Quake Kick
@@ -436,17 +421,17 @@ Meiling,108,rare,Kick of Showering Brilliance
 Meiling,109,common,Tiger Chi Release
 Meiling,110,uncommon,Sky Dragon Kick
 Meiling,111,common,Colorful Rain
-Meiling,200,uncommon,Color Sign "Colorful Windchime"
-Meiling,201,rare,Ultimate Color "Mad Colorful Dance"
-Meiling,202,starter,Chi Sign "Star Bullets"
-Meiling,203,uncommon,Star Chi "Earth-moving Star Bullets"
-Meiling,204,rare,Attack Sign "Roc Fist"
-Meiling,205,uncommon,Fiery Attack "Roc-Killing Fist"
-Meiling,206,common,Rainbow Sign "Intense Rainbow Fist"
-Meiling,207,common,Chi Sign "Earth Dragon Sky Dragon Kick"
-Meiling,208,common,Colorful Brilliance "Rainbow Taichi"
-Meiling,209,common,Brilliance "Rainbow Brilliance Palm"
-Meiling,211,common,Chi Sign "Fierce Tiger Energy Release"
+Meiling,200,uncommon,"Color Sign ""Colorful Windchime"""
+Meiling,201,rare,"Ultimate Color ""Mad Colorful Dance"""
+Meiling,202,starter,"Chi Sign ""Star Bullets"""
+Meiling,203,uncommon,"Star Chi ""Earth-moving Star Bullets"""
+Meiling,204,rare,"Attack Sign ""Roc Fist"""
+Meiling,205,uncommon,"Fiery Attack ""Roc-Killing Fist"""
+Meiling,206,common,"Rainbow Sign ""Intense Rainbow Fist"""
+Meiling,207,common,"Chi Sign ""Earth Dragon Sky Dragon Kick"""
+Meiling,208,common,"Colorful Brilliance ""Rainbow Taichi"""
+Meiling,209,common,"Brilliance ""Rainbow Brilliance Palm"""
+Meiling,211,common,"Chi Sign ""Fierce Tiger Energy Release"""
 Utsuho,100,common,Flare Up
 Utsuho,101,common,Ground Melt
 Utsuho,102,starter,Break Sun
@@ -459,20 +444,20 @@ Utsuho,108,common,Melting Pummel Kick
 Utsuho,109,uncommon,Radiant Blade
 Utsuho,110,common,Hell Wave Cannon
 Utsuho,111,common,Vengeful Nuclear Spirits
-Utsuho,200,uncommon,Explosion Sign "Mega Flare"
-Utsuho,201,uncommon,Explosion Sign "Giga Flare"
-Utsuho,203,common,Burning Star "Fixed Star"
-Utsuho,204,common,Burning Star "The Ten Suns"
-Utsuho,205,common,Nuclear Sign "Creeping Sun"
-Utsuho,206,common,"Hell's Artificial Sun"
-Utsuho,207,common,Geothermal "Nuclear Blaze Geyser"
-Utsuho,208,starter,Light Energy "High-Tension Blade"
-Utsuho,209,uncommon,Crow Sign "Yatagarasu Dive"
-Utsuho,210,common,Nuclear Heat "Uncontrollable Dive"
-Utsuho,211,rare,Control "Self Tokamak"
-Utsuho,212,rare,"Subterranean Sun"
-Utsuho,213,uncommon,Light Cover "Nuclear Visor"
-Utsuho,214,common,"Abyss Nova"
+Utsuho,200,uncommon,"Explosion Sign ""Mega Flare"""
+Utsuho,201,uncommon,"Explosion Sign ""Giga Flare"""
+Utsuho,203,common,"Burning Star ""Fixed Star"""
+Utsuho,204,common,"Burning Star ""The Ten Suns"""
+Utsuho,205,common,"Nuclear Sign ""Creeping Sun"""
+Utsuho,206,common,"""Hell's Artificial Sun"""
+Utsuho,207,common,"Geothermal ""Nuclear Blaze Geyser"""
+Utsuho,208,starter,"Light Energy ""High-Tension Blade"""
+Utsuho,209,uncommon,"Crow Sign ""Yatagarasu Dive"""
+Utsuho,210,common,"Nuclear Heat ""Uncontrollable Dive"""
+Utsuho,211,rare,"Control ""Self Tokamak"""
+Utsuho,212,rare,"""Subterranean Sun"""
+Utsuho,213,uncommon,"Light Cover ""Nuclear Visor"""
+Utsuho,214,common,"""Abyss Nova"""
 Suwako,100,starter,Ancient Geyser
 Suwako,101,common,Toad God
 Suwako,102,uncommon,Lake of Great Earth
@@ -485,14 +470,14 @@ Suwako,108,common,Rain-Calling Frog
 Suwako,109,uncommon,Ms Longlimbs
 Suwako,110,common,Stone Frog God
 Suwako,111,common,Mishaguji Scourge
-Suwako,200,uncommon,Native God "Moriya God"
-Suwako,201,common,Spring Sign "Moriya Clear Water"
-Suwako,202,common,Party Start "2 bows, 2 Claps, 1 Bow"
-Suwako,203,starter,Native God "Froggy Braves the Elements"
-Suwako,204,common,Divine Instrument "Moriya's Metal Ring"
-Suwako,205,common,Spring Sign "Horrid River Jade"
-Suwako,206,common,Frog Hunt "Snake Hears And Eats Frog"
-Suwako,207,uncommon,Native God "Master Longlimbs"
-Suwako,208,uncommon,Scourge God "Mishaguchi-sama"
-Suwako,209,rare,Native God "Red Frog of Houei 4"
-Suwako,212,rare,Frog Nap "Can Always Hibernate"
+Suwako,200,uncommon,"Native God ""Moriya God"""
+Suwako,201,common,"Spring Sign ""Moriya Clear Water"""
+Suwako,202,common,"Party Start ""2 bows, 2 Claps, 1 Bow"""
+Suwako,203,starter,"Native God ""Froggy Braves the Elements"""
+Suwako,204,common,"Divine Instrument ""Moriya's Metal Ring"""
+Suwako,205,common,"Spring Sign ""Horrid River Jade"""
+Suwako,206,common,"Frog Hunt ""Snake Hears And Eats Frog"""
+Suwako,207,uncommon,"Native God ""Master Longlimbs"""
+Suwako,208,uncommon,"Scourge God ""Mishaguchi-sama"""
+Suwako,209,rare,"Native God ""Red Frog of Houei 4"""
+Suwako,212,rare,"Frog Nap ""Can Always Hibernate"""

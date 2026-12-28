@@ -9,14 +9,14 @@ HITS = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 20, 22}
 
 types = {}
 for line in open("data/cards.csv"):
-    if line.strip() and not line.startswith("#"):
+    if line.strip() and not line.startswith("owner,"):
         owner, card_id, card_type, _ = line.strip().split(",")
         types[(owner, int(card_id))] = card_type
 
 problems = collections.defaultdict(list)
 for line in open("data/card_sounds.csv"):
     line = line.strip()
-    if not line or line.startswith("#"):
+    if not line or line.startswith("owner,"):
         continue
     owner, card_id, sounds = line.split(",")
     key = "%s %s" % (owner, card_id)

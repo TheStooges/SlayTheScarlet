@@ -146,7 +146,7 @@ sts_sounds_status sts_sounds_parse(const char *text, size_t len, sts_sound_table
         sts_sounds_status status;
 
         line_no++;
-        if (length == 0 || text[start] == '#')
+        if (sts_csv_line_skipped(text + start, length))
             continue;
         if (length >= STS_SOUNDS_MAX_LINE)
             status = STS_SOUNDS_OVERFLOW;

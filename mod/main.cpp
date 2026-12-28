@@ -19,6 +19,8 @@
 
 /* The reward is done and the Result menu is being told to close. */
 static int g_result_closing = 0;
+/* The Result menu waits for the buttons to be let go before it closes: see waiting_for_release. */
+static int g_result_wait_for_release = 0;
 /* The players' deck changes have been shown on this screen after a match (see done_with_result). Cleared
  * at character select: an online battle always has a menu open, so the battle frame cannot clear it. */
 static int g_share_shown = 0;
@@ -26,18 +28,54 @@ static int g_share_shown = 0;
 /* Set when only logging: see Initialize. */
 static int g_observer = 0;
 
+/* A screen that closes waits for the player to let go of every button, or a press made on it (or a button
+ * still held) continues into what comes next: a Dash held into character select picks a random character.
+ * Not the directions, which an off-centre stick would hold for ever. A stuck button stops the wait after 2
+ * seconds, so it cannot keep the player there and the connection waiting. */
+#define RELEASE_WAIT_FRAMES 120
+static int any_button_held() {
+    const SokuLib::KeyInput &input = SokuLib::inputMgrs.input;
+
+    return input.a || input.b || input.c || input.d || input.changeCard || input.spellcard
+           || (GetAsyncKeyState(VK_ESCAPE) & 0x8000);
+}
+
+/* wait is 0 when not waiting; set it to 1 to start. Returns 1 while the wait goes on. */
+static int waiting_for_release(int *wait) {
+    const SokuLib::KeyInput &input = SokuLib::inputMgrs.input;
+
+    if (!*wait)
+        return 0;
+    if (!any_button_held()) {
+        *wait = 0;
+        return 0;
+    }
+    if (*wait <= RELEASE_WAIT_FRAMES) {
+        (*wait)++;
+        return 1;
+    }
+    slog("buttons still held after 2 seconds, going on (A %d, B %d, C %d, D %d, switch card %d, use card %d)",
+         input.a, input.b, input.c, input.d, input.changeCard, input.spellcard);
+    *wait = 0;
+    return 0;
+}
+
 /* Records each change in how far the players are through character select: when a character gets
- * picked, and whether the confirm button was down at that moment. */
+ * picked, how long each local button had been held at that moment (0 is up, 1 the frame it went down),
+ * and whether either side's pick came from random select. */
 static void log_select_stage(const SokuLib::Select &select) {
     static int last_left = -1;
     static int last_right = -1;
+    const SokuLib::KeyInput &input = SokuLib::inputMgrs.input;
 
     if (select.leftSelectionStage == last_left && select.rightSelectionStage == last_right)
         return;
     last_left = select.leftSelectionStage;
     last_right = select.rightSelectionStage;
-    slog("select stage: left %d, right %d (confirm button %d)", last_left, last_right,
-         (int)SokuLib::inputMgrs.input.a);
+    slog("select stage: left %d, right %d (held: A %d, B %d, C %d, D %d, switch card %d, use card %d; "
+         "random: left %d, right %d)",
+         last_left, last_right, input.a, input.b, input.c, input.d, input.changeCard, input.spellcard,
+         (int)select.leftRandomDeck, (int)select.rightRandomDeck);
 }
 
 /* Netplay scenes keep running exactly as normal. Pausing one, as offline character select does
@@ -154,8 +192,8 @@ static int g_f7_prev = 0;
  * different screen, the Result item on the title menu. */
 static auto &g_vtable_match_end = *reinterpret_cast<SokuLib::Menu_VTABLE<SokuLib::MenuResult> *>(0x00859528);
 
-/* Character select stays paused until the button that closed the screen is released, or
- * the same press would also pick a character. */
+/* Character select stays paused until the buttons are released (see waiting_for_release), or the
+ * press that closed the screen would also pick a character. */
 static int g_wait_for_release = 0;
 /* What character select returns to stay in its scene. Its return value is the next scene, so
  * only a value seen on two frames running is safe: the frame that starts a match returns
@@ -250,12 +288,9 @@ static int __fastcall on_select_process(SokuLib::Select *This) {
             g_wait_for_release = 1;
         return g_select_stay;
     }
-    if (g_wait_for_release) {
-        /* Esc too, which closes the screen and on character select would also leave it. */
-        if (SokuLib::inputMgrs.input.a || SokuLib::inputMgrs.input.b || (GetAsyncKeyState(VK_ESCAPE) & 0x8000))
-            return g_select_stay;
-        g_wait_for_release = 0;
-    }
+    /* Esc too, which closes the screen and on character select would also leave it. */
+    if (waiting_for_release(&g_wait_for_release))
+        return g_select_stay;
     result = (This->*g_og_select_process)();
     if (result == g_select_previous)
         g_select_stay = result;
@@ -299,6 +334,7 @@ static void done_with_result() {
         return;
     }
     g_result_closing = 1;
+    g_result_wait_for_release = 1;
 }
 
 static int __fastcall on_result_process(SokuLib::MenuResult *This) {
@@ -325,7 +361,7 @@ static int __fastcall on_result_process(SokuLib::MenuResult *This) {
         SokuLib::KeyInput saved = SokuLib::inputMgrs.input;
         int result;
 
-        if (saved.a || saved.b)
+        if (waiting_for_release(&g_result_wait_for_release))
             return 1;
 
         SokuLib::inputMgrs.input.a = 1;
@@ -379,11 +415,8 @@ static int __fastcall on_connect_process(SokuLib::MenuConnect *This) {
     }
     set_connect_vtable(This, g_connect_vtable);
     /* Or the press that closed the screen would also choose an item in the menu. */
-    if (g_connect_wait_for_release) {
-        if (SokuLib::inputMgrs.input.a || SokuLib::inputMgrs.input.b)
-            return 1;
-        g_connect_wait_for_release = 0;
-    }
+    if (waiting_for_release(&g_connect_wait_for_release))
+        return 1;
     return (This->*g_og_connect_process)();
 }
 

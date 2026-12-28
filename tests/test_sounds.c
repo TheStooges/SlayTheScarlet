@@ -15,8 +15,8 @@ static sts_sounds_status parse_text(const char *text, int *err_line) {
 void test_sounds_parse(void) {
     int err = 0;
 
-    /* Comments, blank lines, CRLF endings, extra spaces and a missing final newline are all fine. */
-    CHECK(parse_text("# comment\n\r\nsystem,0,common/54@0\r\nReimu,200,reimu/6@13  common/23@0 reimu/6@13\n"
+    /* A header row, blank lines, CRLF endings, extra spaces and a missing final newline are all fine. */
+    CHECK(parse_text("owner,id,sounds\n\r\nsystem,0,common/54@0\r\nReimu,200,reimu/6@13  common/23@0 reimu/6@13\n"
                      "Reisen,110,udonge/18@13", &err) == STS_SOUNDS_OK);
     CHECK(g_sounds.row_count == 3 && g_sounds.play_count == 5);
     const sts_sound_row *row = sts_sounds_find(&g_sounds, STS_SOUND_SYSTEM, 0);
@@ -36,6 +36,7 @@ void test_sounds_parse(void) {
     /* Each kind of damage is reported, on the right line. */
     CHECK(parse_text("system,0,common/54@0\nReimu,200\n", &err) == STS_SOUNDS_BAD_LINE && err == 2);
     CHECK(parse_text("Reimu,200,reimu/6@13,x\n", &err) == STS_SOUNDS_BAD_LINE);
+    CHECK(parse_text("owner,id,sounds\n# comment\n", &err) == STS_SOUNDS_BAD_LINE && err == 2);
     CHECK(parse_text("Nobody,200,reimu/6@13\n", &err) == STS_SOUNDS_BAD_LINE);
     CHECK(parse_text("Reimu,2x0,reimu/6@13\n", &err) == STS_SOUNDS_BAD_LINE);
     CHECK(parse_text("Reimu,200,reisen/6@13\n", &err) == STS_SOUNDS_BAD_LINE);
